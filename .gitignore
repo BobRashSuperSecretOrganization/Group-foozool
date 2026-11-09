@@ -1,0 +1,44 @@
+# Local Telegram exports and potentially identifying data
+raw-data/
+data/
+imports/
+exports/
+
+# Generated reports, analysis output, and local databases
+reports/
+artifacts/
+*.db
+*.sqlite
+*.sqlite3
+*.duckdb
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS/editor files
+.DS_Store
+.idea/
+.vscode/
+
+# Audio/media generated during processing
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.mp4
+*.zip
