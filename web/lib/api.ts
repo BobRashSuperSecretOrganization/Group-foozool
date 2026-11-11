@@ -4,18 +4,22 @@ export type Overview = {
   metrics: Record<string, number>;
   monthly_posts: { month: string; posts: number }[];
   top_tracks: { artists: string | null; title: string; n_posts: number; n_posters: number; reactions: number; genre: string | null }[];
+  date_range?: { start?: string; end?: string };
+  top_artists?: { artist: string; posts: number }[];
 };
-export type Track = { id: number; artist: string | null; title: string; genre: string | null; subgenre: string | null; language_name: string | null; release_year: number | null; n_posts: number; n_posters: number; reactions: number; match_status: string | null };
+export type Track = { id: number; artist: string | null; artists?: string | null; title: string; genre: string | null; subgenre: string | null; language_name: string | null; release_year: number | null; n_posts: number; n_posters: number; reactions: number; match_status: string | null; match_score?: number | null; popularity?: number | null };
 export type Person = { id: string; display_name: string | null; n_posts: number; n_reactions_given: number; reactions_received: number; reactions_per_post: number | null; n_messages: number };
 export type Event = { name: string; kind: string; start: string; end: string };
 export type TimeData = { heatmap: { weekday: string; values: number[] }[]; genre_share: { month: string; genre: string; share: number }[]; weekday_posts: { weekday: string; posts: number }[]; jalali_month_posts: { jmonth_name: string; posts: number }[]; events: Event[]; comparison?: { [key: string]: string | number }[] };
 export type GraphData = { metrics: Record<string, number>; mantel: { r: number | null; p: number | null }; nodes: { id: string; name: string; weight: number; community: number | null }[]; edges: { source: string; target: string; weight: number }[]; centrality: Record<string, unknown>[] };
 export type TheoryData = { note: string; n_posts: number; n_users: number; rows: number; model: { predictor: string; odds_ratio: number; ci_low: number; ci_high: number }[]; by_quintile: { taste_quintile: string; reaction_rate: number; pairs: number }[]; observed_coef: number | null; null_coefs: number[] };
 export type QualityData = { coverage_pct: Record<string, number>; reactions_attributed_pct: number; review_queue: Record<string, unknown>[] };
-export type ListResponse<T> = { items: T[]; total: number; offset?: number; limit?: number };
+export type ListResponse<T> = { items: T[]; total: number; offset?: number; limit?: number; has_more?: boolean; dataset_version?: string };
+export type Metadata = { dataset_version?: string; generated_at?: string; analysis_version?: string; public_mode?: boolean; attribution?: string[]; date_range?: { start?: string; end?: string } };
 
-export async function getApi<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, { headers: { Accept: "application/json" }, cache: "no-store" });
+export async function getApi<T>(path: string, signal?: AbortSignal): Promise<T> {
+  if (!API_URL || !/^https?:\/\//.test(API_URL)) throw new Error("The API base URL is not configured correctly.");
+  const response = await fetch(`${API_URL}${path}`, { headers: { Accept: "application/json" }, cache: "no-store", signal });
   if (!response.ok) throw new Error(`Request failed (${response.status})`);
   return response.json() as Promise<T>;
 }

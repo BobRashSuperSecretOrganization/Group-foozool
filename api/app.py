@@ -3,14 +3,17 @@ from __future__ import annotations
 
 import math
 import os
+import re
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 import networkx as nx
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, ConfigDict, Field
 
 from foozool import db as dbm
 from foozool.analysis import graph as graph_mod
@@ -28,6 +31,112 @@ app.add_middleware(
 
 _frame_cache: tuple[float, Any] | None = None
 _analysis_cache: dict[tuple[str, float, Any], Any] = {}
+ANALYSIS_VERSION = "0.1"
+PUBLIC_MODE = os.getenv("FOOZOOL_PUBLIC_MODE", "true").lower() not in {"0", "false", "no"}
+T = TypeVar("T")
+
+
+class APIModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Metadata(APIModel):
+    dataset_version: str
+    generated_at: str
+    analysis_version: str
+
+
+class ListResponse(APIModel, Generic[T]):
+    items: list[T]
+    total: int = Field(ge=0)
+    limit: int = Field(ge=1)
+    offset: int = Field(ge=0)
+    has_more: bool
+    dataset_version: str
+
+
+class HealthResponse(APIModel):
+    status: str
+
+
+class MetadataResponse(Metadata):
+    date_range: dict[str, str | None]
+    row_counts: dict[str, int]
+    public_mode: bool
+    attribution: list[str]
+
+
+class OverviewResponse(Metadata):
+    metrics: dict[str, int | float]
+    date_range: dict[str, str | None]
+    monthly_posts: list[dict[str, Any]]
+    top_tracks: list[dict[str, Any]]
+    top_artists: list[dict[str, Any]]
+
+
+class TrackListResponse(ListResponse[dict[str, Any]]):
+    pass
+
+
+class PersonListResponse(ListResponse[dict[str, Any]]):
+    pass
+
+
+class PersonDetailResponse(Metadata):
+    public_id: str
+    display_name: str
+    posts: int
+    reactions: int
+    genres_posted: dict[str, float]
+    genres_liked: dict[str, float]
+    languages_posted: dict[str, float]
+    decades_posted: dict[str, float]
+    top_artists_posted: dict[str, int]
+    top_artists_liked: dict[str, int]
+    median_popularity: float | None
+    emoji: dict[str, int]
+    hours: dict[str, int]
+
+
+class EventListResponse(ListResponse[dict[str, Any]]):
+    pass
+
+
+class TimeResponse(Metadata):
+    heatmap: list[dict[str, Any]]
+    genre_share: list[dict[str, Any]]
+    weekday_posts: list[dict[str, Any]]
+    jalali_month_posts: list[dict[str, Any]]
+    events: list[dict[str, Any]]
+    comparison: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class GraphResponse(Metadata):
+    metrics: dict[str, Any]
+    mantel: dict[str, Any]
+    nodes: list[dict[str, Any]]
+    edges: list[dict[str, Any]]
+    centrality: list[dict[str, Any]]
+
+
+class TheoryResponse(Metadata):
+    note: str
+    n_posts: int
+    n_users: int
+    rows: int
+    model: list[dict[str, Any]]
+    by_quintile: list[dict[str, Any]]
+    null_coefs: list[float]
+    observed_coef: float | None
+    inclusion_rule: str
+    limitations: list[str]
+
+
+class QualityResponse(Metadata):
+    coverage_pct: dict[str, float]
+    review_queue: list[dict[str, Any]]
+    attribution: list[str]
+    counts: dict[str, Any]
 
 
 def _mtime() -> float:
@@ -35,6 +144,52 @@ def _mtime() -> float:
         raise HTTPException(503, f"Database not found: {DB}")
     wal = DB.with_name(DB.name + "-wal")
     return max(DB.stat().st_mtime_ns, wal.stat().st_mtime_ns if wal.exists() else 0)
+
+
+def _metadata(f=None) -> Metadata:
+    stamp = _mtime()
+    generated = datetime.fromtimestamp(DB.stat().st_mtime, timezone.utc).isoformat()
+    return Metadata(dataset_version=f"sqlite-{stamp:x}", generated_at=generated,
+                    analysis_version=ANALYSIS_VERSION)
+
+
+def _public_id(account_id: Any, f) -> str:
+    if re.fullmatch(r"listener-\d{1,9}", str(account_id)):
+        return str(account_id)
+    ids = sorted(str(x) for x in f.accounts["id"].dropna())
+    try:
+        return f"listener-{ids.index(str(account_id)) + 1:03d}"
+    except ValueError:
+        return "listener-unknown"
+
+
+def _public_people(f) -> dict[str, str]:
+    return {str(account_id): _public_id(account_id, f) for account_id in f.accounts["id"].dropna()}
+
+
+def _display_name(account_id: Any, f) -> str:
+    row = f.accounts.loc[f.accounts["id"].astype(str) == str(account_id), "display_name"]
+    name = row.iloc[0] if len(row) else None
+    return str(name) if pd.notna(name) and str(name).strip() else f"Listener {_public_id(account_id, f).split('-')[-1]}"
+
+
+def _resolve_account(public_id: str, f) -> tuple[str, str]:
+    """Resolve a public participant label without accepting private IDs publicly."""
+    account_ids = {str(value) for value in f.accounts["id"].dropna()}
+    if not PUBLIC_MODE:
+        if public_id in account_ids:
+            return public_id, _public_id(public_id, f)
+        raise HTTPException(404, "Person not found")
+    if not re.fullmatch(r"listener-\d{1,9}", public_id):
+        raise HTTPException(404, "Person not found")
+    # Published datasets may already use listener-NNN as their account key.
+    if public_id in account_ids:
+        return public_id, public_id
+    reverse = {value: key for key, value in _public_people(f).items()}
+    account_id = reverse.get(public_id)
+    if account_id is None:
+        raise HTTPException(404, "Person not found")
+    return account_id, public_id
 
 
 def frames():
@@ -48,7 +203,9 @@ def frames():
     return _frame_cache[1]
 
 
-def _records(frame: pd.DataFrame) -> list[dict[str, Any]]:
+def _records(frame: pd.DataFrame, columns: list[str] | None = None) -> list[dict[str, Any]]:
+    if columns is not None:
+        frame = frame[[c for c in columns if c in frame.columns]]
     return frame.astype(object).where(pd.notna(frame), None).to_dict(orient="records")
 
 
@@ -95,31 +252,50 @@ def _tracks(f):
     return t
 
 
-@app.get("/health")
-def health() -> dict[str, str]:
+@app.get("/health", response_model=HealthResponse, summary="API health")
+def health() -> HealthResponse:
     return {"status": "ok"}
 
 
-@app.get("/api/overview")
+@app.get("/api/metadata", response_model=MetadataResponse, summary="Public dataset metadata")
+def metadata() -> dict[str, Any]:
+    f = frames()
+    posts = f.posts
+    m = _metadata(f)
+    with dbm.connect(DB) as con:
+        row_counts = {name: int(con.execute(f"SELECT count(*) FROM {name}").fetchone()[0])
+                      for name in ("message", "post", "track", "account", "reaction", "calendar_event")}
+    return {**m.model_dump(), "date_range": {
+        "start": str(posts["dt"].min()) if len(posts) else None,
+        "end": str(posts["dt"].max()) if len(posts) else None,
+    }, "row_counts": row_counts, "public_mode": PUBLIC_MODE,
+            "attribution": ["This is a public Telegram group; participant display names are shown as published in the source dataset.",
+                            "Language, genre, catalog match, and popularity are derived or provider-supplied fields.",
+                            "Reaction attribution may be incomplete in export-only data.",
+                            "Account IDs, raw messages, secrets, and provider cache contents are not public fields."]}
+
+
+@app.get("/api/overview", response_model=OverviewResponse, summary="Aggregate dashboard overview")
 def overview() -> dict[str, Any]:
     f, t = frames(), _tracks(frames())
     posts = f.posts
     main = f.track_artists[f.track_artists["role"] == "main"]
     artists = main.merge(posts[["track_id"]], on="track_id")
     top_artists = artists.groupby("artist").size().rename("posts").sort_values(ascending=False).head(20)
-    return _json({"metrics": {"song_posts": len(posts), "unique_tracks": len(t),
+    m = _metadata(f)
+    return _json({**m.model_dump(), "metrics": {"song_posts": len(posts), "unique_tracks": len(t),
         "artists": f.track_artists["artist_id"].nunique(), "people": posts["account_id"].nunique(),
         "reactions": f.reaction_counts["count"].sum(), "months": posts["month"].nunique()},
-        "date_range": {"start": posts["dt"].min(), "end": posts["dt"].max()} if len(posts) else {},
+        "date_range": {"start": posts["dt"].min() if len(posts) else None, "end": posts["dt"].max() if len(posts) else None},
         "monthly_posts": _records(posts.groupby("month").size().rename("posts").reset_index()),
         "top_tracks": _records(t.sort_values(["n_posts", "reactions"], ascending=False).head(20)[["artists", "title", "n_posts", "n_posters", "reactions", "genre"]]),
         "top_artists": _records(top_artists.reset_index())})
 
 
-@app.get("/api/tracks")
-@app.get("/api/songs")
-def tracks(q: str = Query("", max_length=100), genre: list[str] | None = Query(None), language: list[str] | None = Query(None),
-           catalog_match: str = Query("all", pattern="^(all|matched|low|none|pending)$"), limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)) -> dict[str, Any]:
+@app.get("/api/tracks", response_model=TrackListResponse, summary="Search public track catalog")
+@app.get("/api/songs", response_model=TrackListResponse, include_in_schema=False)
+def tracks(q: str = Query("", max_length=100, pattern=r"^[\w\s.,'&()+:/-]*$"), genre: list[str] | None = Query(None, max_length=30), language: list[str] | None = Query(None, max_length=20),
+           catalog_match: str = Query("all", pattern="^(all|matched|low|none|pending)$"), limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=100000)) -> dict[str, Any]:
     t = _tracks(frames())
     if q:
         mask = t["artists"].fillna("").str.contains(q, case=False, regex=False) | t["title"].fillna("").str.contains(q, case=False, regex=False)
@@ -129,36 +305,43 @@ def tracks(q: str = Query("", max_length=100), genre: list[str] | None = Query(N
     if catalog_match != "all": t = t[t["match_status"] == catalog_match]
     total = len(t)
     cols = ["id", "artist", "artists", "featuring", "title", "version_tag", "genre", "subgenre", "language_name", "country", "release_year", "duration_s", "bpm", "popularity", "n_posts", "n_posters", "reactions", "match_status", "match_score"]
-    return _json({"items": _records(t.sort_values("n_posts", ascending=False).iloc[offset:offset + limit][cols]), "total": total, "offset": offset, "limit": limit})
+    m = _metadata()
+    return _json({"items": _records(t.sort_values("n_posts", ascending=False).iloc[offset:offset + limit][cols]), "total": total, "offset": offset, "limit": limit, "has_more": offset + limit < total, "dataset_version": m.dataset_version})
 
 
-@app.get("/api/people")
-@app.get("/api/profiles")
-def people(limit: int = Query(100, ge=1, le=500)) -> dict[str, Any]:
+@app.get("/api/people", response_model=PersonListResponse, summary="List public participants")
+@app.get("/api/profiles", response_model=PersonListResponse, include_in_schema=False)
+def people(limit: int = Query(100, ge=1, le=100), offset: int = Query(0, ge=0, le=100000)) -> dict[str, Any]:
     f = frames(); a = f.accounts.set_index("id").copy()
     received = f.posts.groupby("account_id")["n_reactions"].sum()
     a["reactions_received"] = received.reindex(a.index).fillna(0).astype(int)
     a["reactions_per_post"] = (a["reactions_received"] / a["n_posts"].replace(0, np.nan)).round(2)
-    a = a[(a["n_posts"] > 0) | (a["n_reactions_given"] > 0)].sort_values("n_posts", ascending=False).head(limit)
-    return _json({"items": _records(a.reset_index()), "total": len(a)})
+    a = a[(a["n_posts"] > 0) | (a["n_reactions_given"] > 0)].sort_values("n_posts", ascending=False)
+    total = len(a)
+    a = a.iloc[offset:offset + limit].copy()
+    ids = _public_people(f)
+    a["id"] = [ids.get(str(i), "listener-unknown") for i in a.index]
+    a["display_name"] = [_display_name(account_id, f) for account_id in a.index]
+    cols = ["id", "display_name", "n_posts", "n_reactions_given", "reactions_received", "reactions_per_post"]
+    return _json({"items": _records(a.reset_index(drop=True), cols), "total": total, "limit": limit, "offset": offset, "has_more": offset + limit < total, "dataset_version": _metadata().dataset_version})
 
 
-@app.get("/api/people/{account_id}")
-@app.get("/api/profiles/{account_id}")
+@app.get("/api/people/{account_id}", response_model=PersonDetailResponse, summary="Public participant aggregate")
+@app.get("/api/profiles/{account_id}", response_model=PersonDetailResponse, include_in_schema=False)
 def person(account_id: str) -> dict[str, Any]:
     f = frames()
-    if account_id not in set(f.accounts["id"]): raise HTTPException(404, "Person not found")
-    s = taste.person_summary(f, account_id)
-    return _json({"account_id": account_id, **s})
+    internal_id, resolved_public_id = _resolve_account(account_id, f)
+    s = taste.person_summary(f, internal_id)
+    return _json({"public_id": resolved_public_id, "display_name": _display_name(internal_id, f), **s, **_metadata(f).model_dump()})
 
 
-@app.get("/api/time")
-def time_analysis(event_kind: str | None = None, compare: str = Query("genre", pattern="^(genre|language|subgenre)$")) -> dict[str, Any]:
+@app.get("/api/time", response_model=TimeResponse, summary="Aggregate posting time analysis")
+def time_analysis(event_kind: str | None = Query(None, max_length=40, pattern=r"^[\w -]*$"), compare: str = Query("genre", pattern="^(genre|language|subgenre)$")) -> dict[str, Any]:
     f = frames(); hm = temporal.heatmap(f)
     p = f.posts.merge(f.tracks[["id", "genre", "language", "subgenre"]], left_on="track_id", right_on="id", how="left")
     counts = p.dropna(subset=[compare]).groupby(["month", compare]).size().rename("posts")
     share = (counts / counts.groupby(level="month").transform("sum")).rename("share").reset_index()
-    result = {"heatmap": [{"weekday": day, "values": hm.loc[day].tolist()} for day in hm.index],
+    result = {**_metadata(f).model_dump(), "heatmap": [{"weekday": day, "values": hm.loc[day].tolist()} for day in hm.index],
               "genre_share": _records(share),
               "weekday_posts": _records(f.posts.groupby("weekday").size().reindex(temporal.WEEKDAYS, fill_value=0).rename("posts").reset_index()),
               "jalali_month_posts": _records(f.posts.groupby("jmonth_name").size().reindex(JALALI_MONTHS, fill_value=0).rename("posts").reset_index()),
@@ -168,42 +351,46 @@ def time_analysis(event_kind: str | None = None, compare: str = Query("genre", p
     return _json(result)
 
 
-@app.get("/api/events")
-def events(kind: str | None = None) -> dict[str, Any]:
+@app.get("/api/events", response_model=EventListResponse, summary="List approved calendar events")
+def events(kind: str | None = Query(None, max_length=40, pattern=r"^[\w -]*$"), limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=100000)) -> dict[str, Any]:
     e = frames().events
     if kind: e = e[e["kind"] == kind]
-    return _json({"items": _records(e), "total": len(e)})
+    total = len(e)
+    return _json({"items": _records(e.iloc[offset:offset + limit], ["name", "kind", "start", "end"]), "total": total,
+                  "limit": limit, "offset": offset, "has_more": offset + limit < total, "dataset_version": _metadata().dataset_version})
 
 
-@app.get("/api/graph")
-def graph(min_items: int = Query(15, ge=5, le=50), network: str = Query("reaction", pattern="^(reaction|taste)$"), top: int = Query(100, ge=1, le=500)) -> dict[str, Any]:
+@app.get("/api/graph", response_model=GraphResponse, summary="Bounded anonymized relationship graph")
+def graph(min_items: int = Query(15, ge=5, le=50), network: str = Query("reaction", pattern="^(reaction|taste)$"), top: int = Query(100, ge=1, le=200)) -> dict[str, Any]:
     g = _cached("graph", min_items, lambda: graph_mod.run(frames(), min_items=min_items))
     h = graph_mod.undirected(g.reaction_graph) if network == "reaction" else g.taste_graph
     degree = dict(h.degree(weight="weight")); keep = sorted(degree, key=degree.get, reverse=True)[:top]
-    edges = [{"source": u, "target": v, **d} for u, v, d in h.subgraph(keep).edges(data=True)]
-    nodes = [{"id": n, "name": d.get("name", n), "weight": degree.get(n, 0), "community": (g.reaction_communities if network == "reaction" else g.taste_communities).get(n)} for n, d in h.subgraph(keep).nodes(data=True)]
-    return _json({"metrics": g.metrics, "mantel": {"r": g.mantel_r, "p": g.mantel_p}, "nodes": nodes, "edges": edges, "centrality": _records(g.centrality.reset_index(names="account_id"))})
+    f = frames(); ids = _public_people(f)
+    public = lambda n: ids.get(str(n), "listener-unknown")
+    edges = [{"source": public(u), "target": public(v), "weight": d.get("weight")} for u, v, d in h.subgraph(keep).edges(data=True)]
+    nodes = [{"id": public(n), "name": f"Listener {public(n).split('-')[-1]}", "weight": degree.get(n, 0), "community": (g.reaction_communities if network == "reaction" else g.taste_communities).get(n)} for n, d in h.subgraph(keep).nodes(data=True)]
+    centrality = g.centrality.reset_index(names="account_id")
+    centrality["public_id"] = centrality["account_id"].map(public)
+    centrality = centrality.drop(columns=["account_id", "name"], errors="ignore")
+    return _json({**_metadata(f).model_dump(), "metrics": g.metrics, "mantel": {"r": g.mantel_r, "p": g.mantel_p}, "nodes": nodes, "edges": edges, "centrality": _records(centrality)})
 
 
-@app.get("/api/theory")
+@app.get("/api/theory", response_model=TheoryResponse, summary="Theory model coefficients and limitations")
 def theory_analysis(all_posts: bool = False) -> dict[str, Any]:
     r = _cached("theory", all_posts, lambda: theory.run(frames(), only_complete=not all_posts, n_null=5))
-    return _json({"note": r.note, "n_posts": r.n_posts, "n_users": r.n_users, "rows": len(r.rows), "model": _records(r.model.reset_index()) if not r.model.empty else [], "by_quintile": _records(r.by_quintile.reset_index()) if not r.by_quintile.empty else [], "null_coefs": r.null_coefs, "observed_coef": r.observed_coef})
+    return _json({**_metadata().model_dump(), "note": r.note, "n_posts": r.n_posts, "n_users": r.n_users, "rows": len(r.rows), "model": _records(r.model.reset_index()) if not r.model.empty else [], "by_quintile": _records(r.by_quintile.reset_index()) if not r.by_quintile.empty else [], "null_coefs": r.null_coefs, "observed_coef": r.observed_coef, "inclusion_rule": "Complete reaction attribution by default; all posts when all_posts=true.", "limitations": ["Association is not causation.", "Catalog popularity and reaction attribution may be incomplete."]})
 
 
-@app.get("/api/quality")
-@app.get("/api/data-quality")
+@app.get("/api/quality", response_model=QualityResponse, summary="Aggregate data quality coverage")
+@app.get("/api/data-quality", response_model=QualityResponse, include_in_schema=False)
 def quality(kind: str = Query("", pattern="^(|low|none|bad)$")) -> dict[str, Any]:
     frames()
     with dbm.connect(DB) as con:
         result = coverage(con)
-    if kind == "low": query = "SELECT id, display_artist AS parsed_artist, title AS parsed_title, match_score, deezer_id, n_posts FROM track WHERE match_status='low' ORDER BY n_posts DESC LIMIT 500"
-    elif kind == "none": query = "SELECT id, display_artist, title, duration_s, n_posts, match_score FROM track WHERE match_status='none' ORDER BY n_posts DESC LIMIT 500"
-    elif kind == "bad": query = "SELECT message_id, raw_performer, raw_title, file_name, norm_artists, norm_title FROM post WHERE parse_quality='bad' LIMIT 500"
-    else: query = None
-    if query:
-        with dbm.connect(DB) as con:
-            result["review_queue"] = _records(pd.read_sql_query(query, con))
-    else:
-        result["review_queue"] = []
-    return _json(result)
+    # Review rows contain raw titles, filenames, message IDs, or provider IDs.
+    # They are intentionally never serialized by the public API.
+    result["review_queue"] = []
+    return _json({**_metadata().model_dump(), "coverage_pct": result.pop("coverage_pct", {}),
+                  "counts": result, "review_queue": [],
+                  "attribution": ["Coverage is calculated from the active dataset.",
+                                  "Review queues are private and omitted in public mode."]})

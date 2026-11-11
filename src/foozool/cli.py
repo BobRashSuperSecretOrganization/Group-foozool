@@ -103,6 +103,27 @@ def report(db: Path = DB):
     typer.echo(json.dumps(coverage(con), indent=1, ensure_ascii=False))
 
 
+@app.command("publish")
+def publish_public(
+    source: Path = typer.Option(..., "--source", help="Private source SQLite database"),
+    output: Path = typer.Option(..., "--output", help="Separate public SQLite database"),
+    mapping: Path | None = typer.Option(None, "--mapping", help="Private JSON label mapping; never deploy it"),
+):
+    """Create an atomic, anonymized public snapshot and manifest."""
+    from .publish import publish
+    typer.echo(json.dumps(publish(source, output, mapping), indent=2, ensure_ascii=False))
+
+
+@app.command("audit-public")
+def audit_public(path: Path = typer.Argument(..., help="Public SQLite database or API JSON")):
+    """Audit a public artifact for forbidden fields and suspicious values."""
+    from .redaction import audit
+    errors = audit(path)
+    typer.echo(json.dumps({"ok": not errors, "errors": errors}, indent=2))
+    if errors:
+        raise typer.Exit(1)
+
+
 @app.command()
 def dash(db: Path = DB, port: int = 8501):
     """Open the dashboard."""

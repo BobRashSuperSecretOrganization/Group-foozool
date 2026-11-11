@@ -1,2 +1,3 @@
+import { Suspense } from "react";
 import { SongsPage } from "../dashboard";
-export default SongsPage;
+export default function Page() { return <Suspense fallback={<p>Loading…</p>}><SongsPage /></Suspense>; }

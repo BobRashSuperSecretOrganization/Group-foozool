@@ -1,0 +1,1 @@
+export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) { return <div className="state notice" role="alert"><div><strong>Could not connect to this archive.</strong><span>{message}</span></div>{onRetry && <button className="button" onClick={onRetry}>Retry</button>}</div>; }

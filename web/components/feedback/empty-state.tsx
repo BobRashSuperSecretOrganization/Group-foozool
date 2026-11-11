@@ -1,0 +1,1 @@
+export function EmptyState({ title = "Nothing to show yet.", children }: { title?: string; children?: React.ReactNode }) { return <div className="empty-state"><strong>{title}</strong><span>{children ?? "Try changing the filters or check back when more data is available."}</span></div>; }
