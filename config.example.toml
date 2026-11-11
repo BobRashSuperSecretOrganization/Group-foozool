@@ -1,0 +1,7 @@
+# Copy to config.local.toml (git-ignored) and fill in.
+
+[telegram]
+# https://my.telegram.org -> "API development tools" -> create an app
+api_id = 0
+api_hash = ""
+session = "data/telegram"   # login session file; treat like a password

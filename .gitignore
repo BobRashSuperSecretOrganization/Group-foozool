@@ -42,3 +42,11 @@ __pycache__/
 *.m4a
 *.mp4
 *.zip
+
+# Local config and Telegram login session
+config.local.toml
+*.session
+*.session-journal
+
+# Shared snapshot of the analysed database (no API cache); the repo is private
+!shared/foozool.db
