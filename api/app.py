@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import os
 import re
+from itertools import combinations
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Generic, TypeVar
@@ -139,6 +140,11 @@ class QualityResponse(Metadata):
     counts: dict[str, Any]
 
 
+class AnalyticsResponse(Metadata):
+    limitations: list[str]
+    data: dict[str, Any]
+
+
 def _mtime() -> float:
     if not DB.exists():
         raise HTTPException(503, f"Database not found: {DB}")
@@ -234,6 +240,36 @@ def _cached(kind: str, key: Any, fn):
     if cache_key not in _analysis_cache:
         _analysis_cache[cache_key] = fn()
     return _analysis_cache[cache_key]
+
+
+ANALYTICS_LIMITATIONS = [
+    "Results describe shared posts and attributed reactions in this dataset, not listening or streaming activity.",
+    "Reaction attribution is incomplete in export-only data; catalog genre, language, and artist credits are derived fields.",
+]
+
+
+def _analytics_response(f, data: dict[str, Any], limitations: list[str] | None = None) -> dict[str, Any]:
+    return _json({**_metadata(f).model_dump(), "data": data,
+                  "limitations": limitations or ANALYTICS_LIMITATIONS})
+
+
+def _track_posts(f):
+    return f.posts.merge(f.tracks, left_on="track_id", right_on="id", how="left", suffixes=("", "_track"))
+
+
+def _hhi(values: pd.Series) -> float | None:
+    values = values[values > 0]
+    total = values.sum()
+    return float(((values / total) ** 2).sum()) if total else None
+
+
+def _entropy(values: pd.Series) -> float | None:
+    values = values[values > 0]
+    total = values.sum()
+    if not total:
+        return None
+    p = values / total
+    return float(-(p * np.log2(p)).sum())
 
 
 def _tracks(f):
@@ -379,6 +415,162 @@ def graph(min_items: int = Query(15, ge=5, le=50), network: str = Query("reactio
 def theory_analysis(all_posts: bool = False) -> dict[str, Any]:
     r = _cached("theory", all_posts, lambda: theory.run(frames(), only_complete=not all_posts, n_null=5))
     return _json({**_metadata().model_dump(), "note": r.note, "n_posts": r.n_posts, "n_users": r.n_users, "rows": len(r.rows), "model": _records(r.model.reset_index()) if not r.model.empty else [], "by_quintile": _records(r.by_quintile.reset_index()) if not r.by_quintile.empty else [], "null_coefs": r.null_coefs, "observed_coef": r.observed_coef, "inclusion_rule": "Complete reaction attribution by default; all posts when all_posts=true.", "limitations": ["Association is not causation.", "Catalog popularity and reaction attribution may be incomplete."]})
+
+
+@app.get("/api/analytics/consensus", response_model=AnalyticsResponse, summary="Consensus and niche tracks")
+@app.get("/api/consensus", response_model=AnalyticsResponse, include_in_schema=False)
+@app.get("/api/insights/consensus", response_model=AnalyticsResponse, include_in_schema=False)
+def consensus_tracks(limit: int = Query(100, ge=1, le=200)) -> dict[str, Any]:
+    f = frames()
+
+    def calculate():
+        p = _track_posts(f).dropna(subset=["track_id"])
+        people = p["account_id"].nunique()
+        stats = p.groupby("track_id").agg(posts=("message_id", "size"), unique_posters=("account_id", "nunique"),
+                                           reactions=("n_reactions", "sum"), first_posted=("dt", "min"), last_posted=("dt", "max")).reset_index()
+        stats["poster_share"] = stats["unique_posters"] / max(people, 1)
+        # Consensus means the track reached many distinct listeners; niche is the bottom quartile.
+        threshold = float(stats["poster_share"].quantile(.75)) if len(stats) else 0
+        niche_threshold = float(stats["poster_share"].quantile(.25)) if len(stats) else 0
+        stats["segment"] = np.where(stats["poster_share"] >= threshold, "consensus", "niche")
+        stats.loc[stats["poster_share"] > niche_threshold, "segment"] = np.where(
+            stats.loc[stats["poster_share"] > niche_threshold, "poster_share"] >= threshold, "consensus", "middle")
+        cols = ["id", "title", "display_artist", "genre", "language", "n_posts", "n_posters", "popularity"]
+        out = stats.merge(f.tracks[cols], left_on="track_id", right_on="id", how="left")
+        out = out.rename(columns={"display_artist": "artist", "n_posts": "catalog_posts", "n_posters": "catalog_posters"})
+        out = out.sort_values(["poster_share", "posts"], ascending=False)
+        per_segment = max(1, limit // 2)
+        out = out.groupby("segment", group_keys=False).head(per_segment)
+        summary = stats.groupby("segment").agg(tracks=("track_id", "size"), posts=("posts", "sum"), listeners=("unique_posters", "sum")).reset_index()
+        return {"people": people, "thresholds": {"consensus_poster_share": threshold, "niche_poster_share": niche_threshold},
+                "summary": _records(summary), "tracks": _records(out.drop(columns=["track_id"], errors="ignore"))}
+
+    return _analytics_response(f, _cached("consensus", limit, calculate), [
+        *ANALYTICS_LIMITATIONS, "Consensus and niche are relative quartile segments of listener reach, not judgments of quality."])
+
+
+@app.get("/api/analytics/taste-evolution", response_model=AnalyticsResponse, summary="Monthly taste evolution")
+@app.get("/api/taste-evolution", response_model=AnalyticsResponse, include_in_schema=False)
+@app.get("/api/insights/taste-evolution", response_model=AnalyticsResponse, include_in_schema=False)
+def taste_evolution() -> dict[str, Any]:
+    f = frames()
+
+    def calculate():
+        p = _track_posts(f)
+        rows = []
+        for month, group in p.groupby("month", sort=True):
+            genre = group["genre"].dropna().value_counts()
+            language = group["language"].dropna().value_counts()
+            rows.append({"month": month, "posts": len(group), "unique_tracks": group["track_id"].nunique(),
+                         "listeners": group["account_id"].nunique(), "genre_hhi": _hhi(genre),
+                         "genre_entropy": _entropy(genre), "top_genre": genre.index[0] if len(genre) else None,
+                         "top_genre_share": float(genre.iloc[0] / genre.sum()) if len(genre) else None,
+                         "language_hhi": _hhi(language), "language_entropy": _entropy(language)})
+        shares = p.dropna(subset=["genre"]).groupby(["month", "genre"]).size().rename("posts").reset_index()
+        shares["share"] = shares["posts"] / shares.groupby("month")["posts"].transform("sum")
+        lang = p.dropna(subset=["language"]).groupby(["month", "language"]).size().rename("posts").reset_index()
+        lang["share"] = lang["posts"] / lang.groupby("month")["posts"].transform("sum")
+        return {"monthly": rows, "genre_share": _records(shares), "language_share": _records(lang)}
+
+    return _analytics_response(f, _cached("taste-evolution", True, calculate))
+
+
+@app.get("/api/analytics/lifecycle", response_model=AnalyticsResponse, summary="Song lifecycle and repeat behavior")
+@app.get("/api/lifecycle", response_model=AnalyticsResponse, include_in_schema=False)
+@app.get("/api/insights/lifecycle", response_model=AnalyticsResponse, include_in_schema=False)
+def lifecycle(limit: int = Query(100, ge=1, le=200)) -> dict[str, Any]:
+    f = frames()
+
+    def calculate():
+        p = _track_posts(f).dropna(subset=["track_id"])
+        out = p.groupby("track_id").agg(posts=("message_id", "size"), unique_posters=("account_id", "nunique"),
+                                         first_posted=("dt", "min"), last_posted=("dt", "max"), months=("month", "nunique")).reset_index()
+        out["lifespan_days"] = (out["last_posted"] - out["first_posted"]).dt.total_seconds() / 86400
+        out["repeat_posts"] = (out["posts"] - 1).clip(lower=0)
+        out["repeat_rate"] = out["repeat_posts"] / out["posts"]
+        out["behavior"] = np.where(out["posts"] > 1, "repeated", "one-off")
+        summary = out["behavior"].value_counts().rename_axis("behavior").rename("tracks").reset_index()
+        out = out.merge(f.tracks[["id", "title", "display_artist", "genre"]], left_on="track_id", right_on="id", how="left")
+        out = out.sort_values(["posts", "lifespan_days"], ascending=False).head(limit)
+        return {"summary": _records(summary), "tracks": _records(out.drop(columns=["track_id", "id"], errors="ignore"))}
+
+    return _analytics_response(f, _cached("lifecycle", limit, calculate), [
+        *ANALYTICS_LIMITATIONS, "A repeat is another group post of the same normalized track; listening outside the group is unobserved."])
+
+
+@app.get("/api/analytics/influence", response_model=AnalyticsResponse, summary="Listener influence and discovery")
+@app.get("/api/influence", response_model=AnalyticsResponse, include_in_schema=False)
+@app.get("/api/insights/influence", response_model=AnalyticsResponse, include_in_schema=False)
+def listener_influence(limit: int = Query(100, ge=1, le=200)) -> dict[str, Any]:
+    f = frames()
+
+    def calculate():
+        p = f.posts
+        posters = p.groupby("account_id").agg(posts=("message_id", "size"), reactions_received=("n_reactions", "sum"),
+                                               tracks_posted=("track_id", "nunique")).reset_index()
+        r = f.reactions.merge(p[["message_id", "account_id", "track_id", "sent_unix"]], on="message_id", suffixes=("_reactor", "_post"))
+        received = r.groupby("account_id_reactor").agg(unique_posts_reacted=("message_id", "nunique"), reactions_given=("message_id", "size")).reset_index().rename(columns={"account_id_reactor": "account_id"})
+        first = p.sort_values("sent_unix").drop_duplicates("track_id")[['track_id', 'account_id']].rename(columns={"account_id": "originator"})
+        discovery = r.merge(first, on="track_id")
+        discovery = discovery[discovery["account_id_reactor"] != discovery["originator"]]
+        downstream = discovery.groupby("originator")["track_id"].nunique().rename("tracks_discovered_by_others")
+        first_listener = first.rename(columns={"originator": "account_id"})
+        incoming = first_listener.merge(p[["account_id", "track_id", "sent_unix"]], on="track_id", suffixes=("_origin", "_post"))
+        incoming = incoming[incoming["account_id_origin"] != incoming["account_id_post"]]
+        incoming = incoming.groupby("account_id_origin")["track_id"].nunique().rename("tracks_first_posted_elsewhere")
+        out = posters.merge(received, on="account_id", how="outer").fillna(0).merge(downstream, left_on="account_id", right_index=True, how="left").merge(incoming, left_on="account_id", right_index=True, how="left").fillna(0)
+        out["reactions_per_post"] = out["reactions_received"] / out["posts"].replace(0, np.nan)
+        out["public_id"] = out["account_id"].map(_public_people(f))
+        out = out.drop(columns="account_id").sort_values(["reactions_received", "tracks_discovered_by_others"], ascending=False).head(limit)
+        return {"listeners": _records(out), "totals": {"attributed_reactions": len(r), "tracks": int(p["track_id"].nunique())}}
+
+    return _analytics_response(f, _cached("influence", limit, calculate), [
+        *ANALYTICS_LIMITATIONS, "Influence is descriptive: reactions and subsequent group posts do not establish causation."])
+
+
+@app.get("/api/analytics/collaborations", response_model=AnalyticsResponse, summary="Artist collaboration network")
+@app.get("/api/collaborations", response_model=AnalyticsResponse, include_in_schema=False)
+@app.get("/api/insights/collaborations", response_model=AnalyticsResponse, include_in_schema=False)
+def collaborations(limit: int = Query(100, ge=1, le=200)) -> dict[str, Any]:
+    f = frames()
+
+    def calculate():
+        ta = f.track_artists[f.track_artists["role"].isin(["main", "featured"])].copy()
+        pairs = []
+        for track_id, group in ta.groupby("track_id"):
+            artists = sorted(group["artist"].dropna().unique())
+            pairs.extend((a, b, track_id) for a, b in combinations(artists, 2))
+        edge = pd.DataFrame(pairs, columns=["source", "target", "track_id"])
+        if edge.empty:
+            edges = []
+        else:
+            posts = f.posts.groupby("track_id").size().rename("posts")
+            edge = edge.merge(posts, on="track_id", how="left").groupby(["source", "target"]).agg(shared_tracks=("track_id", "nunique"), posts=("posts", "sum")).reset_index().sort_values(["shared_tracks", "posts"], ascending=False).head(limit)
+            edges = _records(edge)
+        node = ta.merge(f.posts[["track_id"]], on="track_id", how="inner").groupby("artist").agg(tracks=("track_id", "nunique"), posts=("track_id", "size")).reset_index().sort_values("posts", ascending=False).head(limit)
+        return {"summary": {"artists": int(ta["artist"].nunique()), "collaboration_edges": len(edges), "tracks_with_multiple_artists": int(ta.groupby("track_id")["artist"].nunique().gt(1).sum())}, "nodes": _records(node), "edges": edges}
+
+    return _analytics_response(f, _cached("collaborations", limit, calculate))
+
+
+@app.get("/api/analytics/diversity", response_model=AnalyticsResponse, summary="Group diversity and concentration")
+@app.get("/api/diversity", response_model=AnalyticsResponse, include_in_schema=False)
+@app.get("/api/insights/diversity", response_model=AnalyticsResponse, include_in_schema=False)
+def diversity() -> dict[str, Any]:
+    f = frames()
+
+    def calculate():
+        p = _track_posts(f)
+        p["artist"] = p["track_id"].map(f.track_artists[f.track_artists["role"] == "main"].groupby("track_id")["artist"].first())
+        def measure(values, dimension, period):
+            counts = values.value_counts()
+            return {"period": period, "dimension": dimension, "categories": int(len(counts)), "hhi": _hhi(counts), "entropy": _entropy(counts), "top_category": counts.index[0] if len(counts) else None, "top_share": float(counts.iloc[0] / counts.sum()) if len(counts) else None}
+        overall = [measure(p[c].dropna(), c, "all") for c in ["genre", "language", "artist"]]
+        monthly = [measure(group[c].dropna(), c, month) for month, group in p.groupby("month") for c in ["genre", "language", "artist"]]
+        return {"overall": overall, "monthly": monthly}
+
+    return _analytics_response(f, _cached("diversity", True, calculate), [
+        *ANALYTICS_LIMITATIONS, "Concentration uses post counts (HHI); it is sensitive to prolific posters and missing classifications."])
 
 
 @app.get("/api/quality", response_model=QualityResponse, summary="Aggregate data quality coverage")

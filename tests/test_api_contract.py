@@ -73,3 +73,30 @@ def test_public_people_use_fixture_display_name_without_account_id(monkeypatch):
 def test_quality_never_returns_review_rows():
     body = client.get("/api/data-quality?kind=bad").json()
     assert body["review_queue"] == []
+
+
+def test_high_value_analytics_are_stable_and_json_safe():
+    endpoints = {
+        "/api/consensus": "tracks",
+        "/api/taste-evolution": "monthly",
+        "/api/lifecycle": "tracks",
+        "/api/influence": "listeners",
+        "/api/collaborations": "edges",
+        "/api/diversity": "monthly",
+    }
+    for path, key in endpoints.items():
+        response = client.get(path)
+        assert response.status_code == 200, (path, response.text)
+        body = response.json()
+        assert {"dataset_version", "generated_at", "analysis_version", "limitations", "data"} <= body.keys()
+        assert isinstance(body["limitations"], list)
+        assert isinstance(body["data"][key], list)
+        # TestClient has already JSON-decoded the response; this catches NaN/non-JSON values.
+        json.dumps(body, allow_nan=False)
+
+
+def test_high_value_analytics_keep_existing_bounds():
+    assert client.get("/api/consensus?limit=201").status_code == 422
+    assert client.get("/api/lifecycle?limit=0").status_code == 422
+    assert client.get("/api/influence?limit=201").status_code == 422
+    assert client.get("/api/collaborations?limit=201").status_code == 422
