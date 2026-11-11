@@ -34,6 +34,10 @@ __pycache__/
 .idea/
 .vscode/
 
+# Next.js frontend
+web/node_modules/
+web/.next/
+
 # Audio/media generated during processing
 *.wav
 *.mp3
