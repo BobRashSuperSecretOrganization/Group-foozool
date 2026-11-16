@@ -72,7 +72,9 @@ class OverviewResponse(Metadata):
     date_range: dict[str, str | None]
     monthly_posts: list[dict[str, Any]]
     top_tracks: list[dict[str, Any]]
+    top_loved_tracks: list[dict[str, Any]]
     top_artists: list[dict[str, Any]]
+    reaction_emojis: list[dict[str, Any]]
 
 
 class TrackListResponse(ListResponse[dict[str, Any]]):
@@ -142,6 +144,10 @@ class QualityResponse(Metadata):
 
 class AnalyticsResponse(Metadata):
     limitations: list[str]
+    data: dict[str, Any]
+
+
+class CatalogSummaryResponse(Metadata):
     data: dict[str, Any]
 
 
@@ -325,7 +331,28 @@ def overview() -> dict[str, Any]:
         "date_range": {"start": posts["dt"].min() if len(posts) else None, "end": posts["dt"].max() if len(posts) else None},
         "monthly_posts": _records(posts.groupby("month").size().rename("posts").reset_index()),
         "top_tracks": _records(t.sort_values(["n_posts", "reactions"], ascending=False).head(20)[["artists", "title", "n_posts", "n_posters", "reactions", "genre"]]),
-        "top_artists": _records(top_artists.reset_index())})
+        "top_loved_tracks": _records(t.sort_values(["reactions", "n_posts"], ascending=False).head(20)[["artists", "title", "reactions", "n_posts", "genre"]]),
+        "top_artists": _records(top_artists.reset_index()),
+        "reaction_emojis": _records(f.reaction_counts.groupby("emoji")["count"].sum().sort_values(ascending=False).head(12).rename("count").reset_index())})
+
+
+@app.get("/api/catalog-summary", response_model=CatalogSummaryResponse, summary="Public catalogue visual summaries")
+def catalog_summary() -> dict[str, Any]:
+    f = frames()
+    p = _track_posts(f)
+    genre = p.dropna(subset=["genre"]).groupby("genre").size().rename("posts").sort_values().reset_index(name="posts")
+    language_names = {"fa": "Persian", "en": "English", "tr": "Turkish", "fr": "French", "es": "Spanish", "de": "German", "ru": "Russian", "ko": "Korean", "ja": "Japanese", "it": "Italian", "ar": "Arabic", "instrumental": "Instrumental"}
+    p["language_name"] = p["language"].map(language_names).fillna(p["language"])
+    language = p.dropna(subset=["language_name"]).groupby("language_name").size().sort_values().tail(10).reset_index(name="posts")
+    year = p.dropna(subset=["release_year"])
+    year = year[year["release_year"] >= 1940].groupby("release_year").size().rename("posts").reset_index()
+    subgenre = p.dropna(subset=["subgenre"]).groupby(["subgenre", "genre"]).size().rename("posts").sort_values().tail(20).reset_index()
+    return _json({**_metadata(f).model_dump(), "data": {
+        "genre_posts": _records(genre),
+        "language_posts": _records(language),
+        "release_year": _records(year),
+        "subgenres": _records(subgenre),
+    }})
 
 
 @app.get("/api/tracks", response_model=TrackListResponse, summary="Search public track catalog")
@@ -347,7 +374,7 @@ def tracks(q: str = Query("", max_length=100, pattern=r"^[\w\s.,'&()+:/-]*$"), g
 
 @app.get("/api/people", response_model=PersonListResponse, summary="List public participants")
 @app.get("/api/profiles", response_model=PersonListResponse, include_in_schema=False)
-def people(limit: int = Query(100, ge=1, le=100), offset: int = Query(0, ge=0, le=100000)) -> dict[str, Any]:
+def people(limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0, le=100000)) -> dict[str, Any]:
     f = frames(); a = f.accounts.set_index("id").copy()
     received = f.posts.groupby("account_id")["n_reactions"].sum()
     a["reactions_received"] = received.reindex(a.index).fillna(0).astype(int)
@@ -356,9 +383,27 @@ def people(limit: int = Query(100, ge=1, le=100), offset: int = Query(0, ge=0, l
     total = len(a)
     a = a.iloc[offset:offset + limit].copy()
     ids = _public_people(f)
+    # Keep the public map coordinates aligned with the original dashboard's
+    # PCA projection. The coordinates are aggregate taste dimensions, not
+    # private identifiers or raw message content.
+    profile_map: dict[str, tuple[float, float, str | None]] = {}
+    profiles = taste.profiles(f, min_items=10) if all(hasattr(f, name) for name in ("tracks", "genres", "reactions")) else pd.DataFrame()
+    if len(profiles) >= 3:
+        matrix = profiles.to_numpy()
+        matrix = matrix / np.maximum(np.linalg.norm(matrix, axis=1, keepdims=True), 1e-9)
+        matrix = matrix - matrix.mean(0)
+        left, singular_values, _ = np.linalg.svd(matrix, full_matrices=False)
+        projected = left[:, :2] * singular_values[:2]
+        genre_columns = [column for column in profiles.columns if column.startswith("g:")]
+        dominant = profiles[genre_columns].idxmax(axis=1).str[2:] if genre_columns else pd.Series(index=profiles.index, dtype=object)
+        for account, point in zip(profiles.index, projected):
+            profile_map[str(account)] = (float(point[0]), float(point[1]), str(dominant.get(account)) if pd.notna(dominant.get(account)) else None)
+    a["taste_x"] = [profile_map.get(str(i), (None, None, None))[0] for i in a.index]
+    a["taste_y"] = [profile_map.get(str(i), (None, None, None))[1] for i in a.index]
+    a["taste_genre"] = [profile_map.get(str(i), (None, None, None))[2] for i in a.index]
     a["id"] = [ids.get(str(i), "listener-unknown") for i in a.index]
     a["display_name"] = [_display_name(account_id, f) for account_id in a.index]
-    cols = ["id", "display_name", "n_posts", "n_reactions_given", "reactions_received", "reactions_per_post"]
+    cols = ["id", "display_name", "n_posts", "n_reactions_given", "reactions_received", "reactions_per_post", "taste_x", "taste_y", "taste_genre"]
     return _json({"items": _records(a.reset_index(drop=True), cols), "total": total, "limit": limit, "offset": offset, "has_more": offset + limit < total, "dataset_version": _metadata().dataset_version})
 
 
@@ -377,6 +422,7 @@ def time_analysis(event_kind: str | None = Query(None, max_length=40, pattern=r"
     p = f.posts.merge(f.tracks[["id", "genre", "language", "subgenre"]], left_on="track_id", right_on="id", how="left")
     counts = p.dropna(subset=[compare]).groupby(["month", compare]).size().rename("posts")
     share = (counts / counts.groupby(level="month").transform("sum")).rename("share").reset_index()
+    share = share.rename(columns={compare: "category"})
     result = {**_metadata(f).model_dump(), "heatmap": [{"weekday": day, "values": hm.loc[day].tolist()} for day in hm.index],
               "genre_share": _records(share),
               "weekday_posts": _records(f.posts.groupby("weekday").size().reindex(temporal.WEEKDAYS, fill_value=0).rename("posts").reset_index()),
@@ -401,10 +447,20 @@ def graph(min_items: int = Query(15, ge=5, le=50), network: str = Query("reactio
     g = _cached("graph", min_items, lambda: graph_mod.run(frames(), min_items=min_items))
     h = graph_mod.undirected(g.reaction_graph) if network == "reaction" else g.taste_graph
     degree = dict(h.degree(weight="weight")); keep = sorted(degree, key=degree.get, reverse=True)[:top]
+    subgraph = h.subgraph(keep)
+    positions = nx.spring_layout(subgraph, weight="weight", seed=3, k=1.2 / math.sqrt(max(len(subgraph), 1))) if len(subgraph) else {}
+    x_values = [point[0] for point in positions.values()] or [0]
+    y_values = [point[1] for point in positions.values()] or [0]
+    x_min, x_max = min(x_values), max(x_values)
+    y_min, y_max = min(y_values), max(y_values)
+    def normalize(point: tuple[float, float]) -> tuple[float, float]:
+        x = 80 + 840 * ((point[0] - x_min) / max(x_max - x_min, 1e-9))
+        y = 60 + 440 * (1 - ((point[1] - y_min) / max(y_max - y_min, 1e-9)))
+        return x, y
     f = frames(); ids = _public_people(f)
     public = lambda n: ids.get(str(n), "listener-unknown")
-    edges = [{"source": public(u), "target": public(v), "weight": d.get("weight")} for u, v, d in h.subgraph(keep).edges(data=True)]
-    nodes = [{"id": public(n), "name": f"Listener {public(n).split('-')[-1]}", "weight": degree.get(n, 0), "community": (g.reaction_communities if network == "reaction" else g.taste_communities).get(n)} for n, d in h.subgraph(keep).nodes(data=True)]
+    edges = [{"source": public(u), "target": public(v), "weight": d.get("weight")} for u, v, d in subgraph.edges(data=True)]
+    nodes = [{"id": public(n), "name": f"Listener {public(n).split('-')[-1]}", "weight": degree.get(n, 0), "community": (g.reaction_communities if network == "reaction" else g.taste_communities).get(n), "x": normalize(positions[n])[0], "y": normalize(positions[n])[1]} for n in subgraph.nodes()]
     centrality = g.centrality.reset_index(names="account_id")
     centrality["public_id"] = centrality["account_id"].map(public)
     centrality = centrality.drop(columns=["account_id", "name"], errors="ignore")
