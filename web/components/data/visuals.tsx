@@ -2,14 +2,14 @@ import { Box, Typography } from "@mui/material";
 import { ResponsiveContainer, Tooltip } from "recharts";
 import type { ReactNode } from "react";
 
-export const chartColors = ["#5b45d6", "#19a78a", "#ef8a42", "#df5d76", "#3f8bd8", "#8f64c4"];
+export const chartColors = ["#229ed9", "#111827", "#4b5563", "#6b7280", "#9ca3af", "#d1d5db"];
 
 export function ChartBox({ children, height = 260, className = "" }: { children: ReactNode; height?: number; className?: string }) {
   return <Box className={`chart-box ${className}`} sx={{ height }}><ResponsiveContainer width="100%" height="100%">{children}</ResponsiveContainer></Box>;
 }
 
 export function DataTooltip() {
-  return <Tooltip cursor={{ stroke: "#d9d5e8", strokeDasharray: "4 4" }} contentStyle={{ border: "1px solid #e4e0ef", borderRadius: 14, background: "#fff", boxShadow: "0 10px 30px rgba(38, 32, 71, .12)", fontSize: 12 }} labelStyle={{ color: "#262447", fontWeight: 700, marginBottom: 4 }} itemStyle={{ color: "#5b45d6" }} />;
+  return <Tooltip cursor={{ stroke: "#d1d5db", strokeDasharray: "4 4" }} contentStyle={{ border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", boxShadow: "0 10px 30px rgba(17, 24, 39, .12)", fontSize: 12 }} labelStyle={{ color: "#111827", fontWeight: 700, marginBottom: 4 }} itemStyle={{ color: "#229ed9" }} />;
 }
 
 export function Heatmap({ rows }: { rows: { weekday: string; values: number[] }[] }) {
@@ -37,7 +37,7 @@ export function NetworkVisual({ nodes, edges, label }: { nodes: NetworkNode[]; e
       {edges.map((edge, index) => {
         const source = indexed.get(edge.source);
         const target = indexed.get(edge.target);
-        return source && target ? <line key={`${edge.source}-${edge.target}-${index}`} x1={source.x} y1={source.y} x2={target.x} y2={target.y} stroke="#d9d5e8" strokeWidth={Math.max(1, Math.min(6, edge.weight / 3))} strokeLinecap="round" opacity=".72" /> : null;
+        return source && target ? <line key={`${edge.source}-${edge.target}-${index}`} x1={source.x} y1={source.y} x2={target.x} y2={target.y} stroke="#d1d5db" strokeWidth={Math.max(1, Math.min(6, edge.weight / 3))} strokeLinecap="round" opacity=".72" /> : null;
       })}
       {nodes.map((node, index) => {
         const point = position(node, index);
