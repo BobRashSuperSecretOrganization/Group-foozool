@@ -135,9 +135,31 @@ em { color: var(--accent); font-family: Georgia, serif; font-weight: 400; letter
 .heat-cell:hover { transform: scale(1.25); opacity: 1 !important; }
 .heatmap-note { margin: 17px 0 0; color: var(--muted); font-size: 11px; }
 
-.network-visual { overflow: hidden; margin: 2px -8px 0; border-radius: 17px; background: linear-gradient(145deg, #fafafa 0%, #f1f3f5 100%); }
-.network-visual svg { display: block; width: 100%; height: auto; min-height: 300px; }
-.network-label { fill: var(--ink-soft); font: 500 10px Manrope, sans-serif; }
+.network-explorer { position: relative; min-height: 560px; overflow: hidden; border: 1px solid rgba(17,24,39,.08); border-radius: 18px; background: radial-gradient(circle at 50% 42%, rgba(255,255,255,.98), rgba(240,243,246,.95) 65%, rgba(229,233,237,.95)); }
+.network-visual { position: absolute; inset: 0; overflow: hidden; margin: 0; border-radius: inherit; }
+.network-3d-stage { isolation: isolate; }
+.network-3d-stage::before { position: absolute; z-index: -1; inset: 0; pointer-events: none; content: ""; opacity: .42; background-image: linear-gradient(rgba(17,24,39,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(17,24,39,.025) 1px, transparent 1px); background-size: 32px 32px; mask-image: radial-gradient(ellipse at center, black, transparent 75%); }
+.network-3d-stage canvas { display: block; width: 100%; height: 100%; min-height: 560px; cursor: grab; outline: none; }
+.network-3d-stage canvas:active { cursor: grabbing; }
+.network-3d-labels { position: absolute; inset: 0; pointer-events: none; }
+.network-node-label { position: absolute; top: 0; left: 0; display: none; align-items: center; min-height: 30px; padding: 5px 9px; border: 0; color: var(--ink-soft); background: rgba(255,255,255,.72); box-shadow: 0 4px 16px rgba(17,24,39,.05); cursor: pointer; pointer-events: auto; font: 600 10px "DM Mono", monospace; letter-spacing: .03em; white-space: nowrap; backdrop-filter: blur(8px); transition: color .2s ease, background .2s ease, opacity .2s ease; }
+.network-node-label:hover, .network-node-label.is-hovered, .network-node-label.is-selected { color: var(--ink); background: rgba(255,255,255,.94); }
+.network-3d-guide { position: absolute; right: 18px; bottom: 16px; left: 18px; display: flex; justify-content: space-between; gap: 12px; color: rgba(75,85,99,.78); font: 10px "DM Mono", monospace; pointer-events: none; }
+.network-inspector { position: absolute; z-index: 2; top: 16px; right: 16px; bottom: 16px; display: flex; flex-direction: column; width: min(278px, calc(100% - 32px)); padding: 18px; border: 1px solid rgba(255,255,255,.75); border-radius: 16px; color: var(--ink); background: rgba(255,255,255,.82); box-shadow: 0 18px 40px rgba(17,24,39,.12); pointer-events: none; opacity: .9; backdrop-filter: blur(18px); }
+.network-inspector.is-open { pointer-events: auto; }
+.network-inspector h3 { margin: 0; font-size: 20px; letter-spacing: -.05em; }
+.network-inspector p { margin: 10px 0 0; color: var(--ink-soft); font-size: 12px; line-height: 1.6; }
+.inspector-topline { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.inspector-community { color: var(--muted); font: 10px "DM Mono", monospace; }
+.inspector-stat { display: flex; align-items: baseline; gap: 8px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+.inspector-stat strong { color: var(--accent); font-size: 34px; letter-spacing: -.08em; }
+.inspector-stat span { color: var(--muted); font: 10px "DM Mono", monospace; }
+.inspector-links { display: grid; gap: 5px; margin-top: auto; }
+.inspector-links button { display: flex; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 9px; border: 0; border-radius: 8px; color: var(--ink-soft); background: rgba(241,243,245,.76); cursor: pointer; text-align: left; font: 11px Manrope, sans-serif; }
+.inspector-links button:hover { color: var(--ink); background: #fff; }
+.inspector-links button span { color: var(--muted); font: 10px "DM Mono", monospace; }
+.network-clear { padding: 7px 10px; border: 1px solid var(--line); border-radius: 99px; color: var(--ink-soft); background: var(--surface); cursor: pointer; font: 10px "DM Mono", monospace; }
+.network-clear:hover { color: var(--accent); border-color: #c9c1f2; }
 .recharts-wrapper :focus:not(:focus-visible), .recharts-wrapper *:focus:not(:focus-visible) { outline: none !important; }
 .recharts-cartesian-axis-tick text { user-select: none; }
 .insight-callout { display: flex; justify-content: space-between; gap: 16px; padding: 16px 18px; border-radius: 16px; color: var(--ink); background: #e8f5fb; font-size: 12px; }
@@ -200,12 +222,103 @@ em { color: var(--accent); font-family: Georgia, serif; font-weight: 400; letter
   .heatmap-label { font-size: 9px !important; }
   .surface-card .MuiCardContent-root { padding: 17px !important; }
   .card-title h2 { font-size: 17px; }
-  .network-visual { margin-inline: -4px; }
-  .network-visual svg { min-height: 235px; }
+  .network-explorer { min-height: 490px; }
+  .network-3d-stage canvas { min-height: 490px; }
+  .network-inspector { top: 10px; right: 10px; bottom: auto; min-height: 188px; padding: 14px; }
+  .network-inspector:not(.is-open) { width: 210px; }
+  .network-inspector.is-open .inspector-links { display: none; }
+  .network-3d-guide { right: 12px; bottom: 12px; left: 12px; flex-wrap: wrap; gap: 4px 10px; font-size: 9px; }
   .insight-callout { align-items: flex-start; flex-direction: column; gap: 7px; }
   .app-footer { font-size: 9px !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+
+/* Immersive graph surface */
+.app-content:has(.graph-page) { max-width: none; padding: 0 !important; }
+.app-content:has(.graph-page) .context-bar { display: none; }
+.page-body:has(.graph-page) { gap: 0; }
+.graph-page { --graph-ink: #1a1a19; --graph-paper: #f2f2f0; position: relative; min-height: 100dvh; color: var(--graph-ink); background: var(--graph-paper); }
+.graph-page-loading { display: grid; place-content: center; min-height: 100dvh; padding: 32px; background: var(--graph-paper); }
+.graph-page-loading strong { font-size: clamp(24px, 4vw, 48px); letter-spacing: -.06em; }
+.graph-page-loading p { max-width: 420px; color: #666662; font-size: 13px; line-height: 1.6; }
+.graph-retry { justify-self: start; min-height: 40px; padding: 0 16px; border: 1px solid rgba(26,26,25,.32); border-radius: 999px; color: var(--graph-ink); background: transparent; cursor: pointer; font: 11px "DM Mono", monospace; }
+.graph-stage { position: relative; height: 100dvh; min-height: 100dvh; overflow: hidden; background: var(--graph-paper); }
+.graph-page .network-explorer { position: absolute; inset: 0; min-height: 0; border: 0; border-radius: 0; background: var(--graph-paper); }
+.graph-page .network-3d-stage { transition: transform .62s cubic-bezier(.16,1,.3,1); }
+.graph-page .network-3d-stage::before { z-index: 1; opacity: .14; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E"); background-size: 160px 160px; mix-blend-mode: multiply; }
+.graph-page .network-3d-stage::after { position: absolute; z-index: 1; inset: 0; pointer-events: none; content: ""; background: radial-gradient(110% 80% at 50% 44%, transparent 45%, rgba(26,26,25,.06) 100%); }
+.graph-page .network-3d-stage canvas { position: relative; z-index: 0; min-height: 0; }
+.graph-page .network-3d-labels { z-index: 3; }
+.graph-page .network-node-label { min-height: 0; padding: 0; border: 0; color: rgba(26,26,25,.48); background: transparent; box-shadow: none; font: 500 10px/1 "DM Mono", monospace; letter-spacing: .11em; text-transform: uppercase; backdrop-filter: none; }
+.graph-page .network-node-label:hover, .graph-page .network-node-label.is-hovered, .graph-page .network-node-label.is-selected { color: var(--graph-ink); background: transparent; }
+.graph-page .network-3d-guide { display: none; }
+.graph-top-chrome { position: absolute; z-index: 8; top: 28px; right: 32px; left: 32px; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; pointer-events: none; }
+.graph-stamp { display: grid; gap: 3px; color: var(--graph-ink); pointer-events: auto; }
+.graph-stamp strong { font: 600 14px/1 "DM Mono", monospace; letter-spacing: .08em; }
+.graph-stamp span { color: rgba(26,26,25,.52); font: 9px "DM Mono", monospace; letter-spacing: .16em; }
+.graph-filters { display: flex; gap: 8px; pointer-events: auto; }
+.graph-filters label { display: grid; gap: 5px; color: rgba(26,26,25,.55); font: 9px "DM Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
+.graph-filters select { min-height: 34px; padding: 0 30px 0 12px; border: 1px solid rgba(26,26,25,.2); border-radius: 999px; color: var(--graph-ink); outline: none; background: rgba(242,242,240,.75); cursor: pointer; font: 11px Manrope, sans-serif; backdrop-filter: blur(8px); }
+.graph-filters select:focus-visible { border-color: var(--graph-ink); box-shadow: 0 0 0 3px rgba(26,26,25,.12); }
+.graph-info-button, .graph-close-button { display: grid; place-items: center; width: 39px; height: 39px; padding: 0; border: 1px solid rgba(26,26,25,.24); border-radius: 50%; color: rgba(26,26,25,.62); background: transparent; cursor: pointer; pointer-events: auto; transition: color .2s ease, border-color .2s ease, background .2s ease; }
+.graph-info-button:hover, .graph-close-button:hover { color: var(--graph-ink); border-color: rgba(26,26,25,.62); background: rgba(242,242,240,.7); }
+.graph-stage-readout { position: absolute; z-index: 5; bottom: 28px; left: 32px; display: flex; align-items: baseline; gap: 18px; color: rgba(26,26,25,.54); font: 10px "DM Mono", monospace; pointer-events: none; }
+.graph-stage-readout b { color: var(--graph-ink); font-size: 15px; font-weight: 500; }
+.graph-stage-legend { position: absolute; z-index: 5; right: 32px; bottom: 28px; color: rgba(26,26,25,.5); font: 10px "DM Mono", monospace; pointer-events: none; }
+.graph-stage-legend i { padding: 0 5px; font-style: normal; }
+.graph-legend-dot { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--graph-ink); vertical-align: 1px; }
+.graph-help { position: absolute; z-index: 12; top: 82px; right: 32px; width: min(330px, calc(100% - 64px)); padding: 22px; border: 1px solid rgba(26,26,25,.16); color: var(--graph-ink); background: rgba(234,234,232,.92); box-shadow: 0 18px 50px rgba(26,26,25,.12); backdrop-filter: blur(16px); }
+.graph-help > button { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; color: var(--graph-ink); background: transparent; cursor: pointer; }
+.graph-help h2 { margin: 0; font-size: 25px; letter-spacing: -.06em; }
+.graph-help p { margin: 12px 0 0; color: rgba(26,26,25,.68); font-size: 12px; line-height: 1.65; }
+.graph-page .network-inspector.graph-inspector { z-index: 10; top: 0; right: 0; bottom: 0; width: min(33.333vw, 480px); min-height: 0; padding: clamp(28px, 4vw, 62px); border: 0; border-left: 1px solid rgba(26,26,25,.14); border-radius: 0; color: var(--graph-ink); background: rgba(234,234,232,.94); box-shadow: -18px 0 50px rgba(26,26,25,.08); opacity: 0; transform: translateX(100%); pointer-events: none; transition: transform .62s cubic-bezier(.16,1,.3,1), opacity .35s ease; backdrop-filter: blur(18px); }
+.graph-page.has-selection .network-inspector.graph-inspector { opacity: 1; transform: translateX(0); pointer-events: auto; }
+.graph-page .graph-inspector h1 { margin: 18px 0 0; color: var(--graph-ink); font-size: clamp(28px, 3vw, 48px); letter-spacing: -.08em; }
+.graph-page .graph-inspector .inspector-topline { align-items: center; }
+.graph-page .graph-inspector .inspector-community { margin-top: 8px; color: rgba(26,26,25,.52); font: 10px "DM Mono", monospace; letter-spacing: .12em; }
+.graph-page .graph-inspector .inspector-stat { margin-top: 35px; border-top-color: rgba(26,26,25,.16); }
+.graph-page .graph-inspector .inspector-stat strong { color: var(--graph-ink); font-size: 48px; }
+.graph-page .graph-inspector .inspector-stat span, .graph-page .graph-inspector p { color: rgba(26,26,25,.6); }
+.graph-page .graph-inspector .graph-close-button { margin-left: auto; }
+.graph-page .inspector-links button { min-height: 38px; border-radius: 0; color: var(--graph-ink); background: rgba(255,255,255,.22); }
+.graph-page .inspector-links button:hover { background: rgba(255,255,255,.6); }
+.graph-accessible { padding: 72px max(32px, 5vw); background: var(--graph-paper); }
+.graph-accessible-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+.graph-accessible-heading h2 { margin: 0; font-size: 28px; letter-spacing: -.06em; }
+.graph-accessible-heading > span { color: rgba(26,26,25,.55); font: 10px "DM Mono", monospace; }
+.graph-mini-metrics { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 24px; border: 1px solid rgba(26,26,25,.14); }
+.graph-mini-metrics > div { display: grid; gap: 5px; padding: 17px; border-right: 1px solid rgba(26,26,25,.14); }
+.graph-mini-metrics > div:last-child { border-right: 0; }
+.graph-mini-metrics strong { font-size: 22px; letter-spacing: -.06em; }
+.graph-mini-metrics span { color: rgba(26,26,25,.55); font: 10px "DM Mono", monospace; }
+.graph-table-card { min-width: 0; padding: 24px; border: 1px solid rgba(26,26,25,.14); background: rgba(255,255,255,.36); }
+.graph-table-card .card-title { margin-bottom: 14px; }
+.graph-table-card .card-title h2 { font-size: 18px; }
+.graph-empty { display: grid; place-items: center; height: 100%; color: rgba(26,26,25,.55); font: 12px "DM Mono", monospace; }
+
+@media (max-width: 820px) {
+  .app-content:has(.graph-page) { padding: 0 !important; }
+  .graph-stage { height: calc(100dvh - 62px); min-height: calc(100dvh - 62px); }
+  .graph-top-chrome { top: 18px; right: 18px; left: 18px; flex-wrap: wrap; }
+  .graph-stamp { order: 1; }
+  .graph-filters { order: 3; width: 100%; }
+  .graph-filters label { flex: 1 1 0; min-width: 0; }
+  .graph-filters select { width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .graph-info-button { order: 2; margin-left: auto; }
+  .graph-stage-readout { bottom: 76px; left: 18px; gap: 10px; font-size: 9px; }
+  .graph-stage-readout b { font-size: 13px; }
+  .graph-stage-legend { right: 18px; bottom: 50px; max-width: 50%; text-align: right; font-size: 9px; }
+  .graph-help { top: 74px; right: 18px; width: calc(100% - 36px); }
+  .graph-page .network-inspector.graph-inspector { top: auto; right: 0; bottom: 0; width: 100%; height: 42%; padding: 22px; border-top: 1px solid rgba(26,26,25,.14); border-left: 0; transform: translateY(100%); }
+  .graph-page.has-selection .network-inspector.graph-inspector { transform: translateY(0); }
+  .graph-page.has-selection .network-3d-stage { transform: translateY(-8%); }
+  .graph-accessible { padding: 48px 18px 112px; }
+  .graph-accessible-heading { align-items: start; flex-direction: column; gap: 8px; }
+  .graph-mini-metrics { grid-template-columns: repeat(2, 1fr); }
+  .graph-mini-metrics > div:nth-child(2) { border-right: 0; }
+  .graph-mini-metrics > div:nth-child(n + 3) { border-top: 1px solid rgba(26,26,25,.14); }
+  .graph-table-card { padding: 17px; }
 }

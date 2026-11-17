@@ -442,7 +442,7 @@ def events(kind: str | None = Query(None, max_length=40, pattern=r"^[\w -]*$"), 
                   "limit": limit, "offset": offset, "has_more": offset + limit < total, "dataset_version": _metadata().dataset_version})
 
 
-@app.get("/api/graph", response_model=GraphResponse, summary="Bounded anonymized relationship graph")
+@app.get("/api/graph", response_model=GraphResponse, summary="Bounded relationship graph")
 def graph(min_items: int = Query(15, ge=5, le=50), network: str = Query("reaction", pattern="^(reaction|taste)$"), top: int = Query(100, ge=1, le=200)) -> dict[str, Any]:
     g = _cached("graph", min_items, lambda: graph_mod.run(frames(), min_items=min_items))
     h = graph_mod.undirected(g.reaction_graph) if network == "reaction" else g.taste_graph
@@ -459,10 +459,12 @@ def graph(min_items: int = Query(15, ge=5, le=50), network: str = Query("reactio
         return x, y
     f = frames(); ids = _public_people(f)
     public = lambda n: ids.get(str(n), "listener-unknown")
+    display = lambda n: _display_name(n, f) if PUBLIC_MODE else f"Listener {public(n).split('-')[-1]}"
     edges = [{"source": public(u), "target": public(v), "weight": d.get("weight")} for u, v, d in subgraph.edges(data=True)]
-    nodes = [{"id": public(n), "name": f"Listener {public(n).split('-')[-1]}", "weight": degree.get(n, 0), "community": (g.reaction_communities if network == "reaction" else g.taste_communities).get(n), "x": normalize(positions[n])[0], "y": normalize(positions[n])[1]} for n in subgraph.nodes()]
+    nodes = [{"id": public(n), "name": display(n), "weight": degree.get(n, 0), "community": (g.reaction_communities if network == "reaction" else g.taste_communities).get(n), "x": normalize(positions[n])[0], "y": normalize(positions[n])[1]} for n in subgraph.nodes()]
     centrality = g.centrality.reset_index(names="account_id")
     centrality["public_id"] = centrality["account_id"].map(public)
+    centrality["display_name"] = centrality["account_id"].map(display)
     centrality = centrality.drop(columns=["account_id", "name"], errors="ignore")
     return _json({**_metadata(f).model_dump(), "metrics": g.metrics, "mantel": {"r": g.mantel_r, "p": g.mantel_p}, "nodes": nodes, "edges": edges, "centrality": _records(centrality)})
 

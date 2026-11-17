@@ -1,6 +1,7 @@
 import { Box, Typography } from "@mui/material";
 import { ResponsiveContainer, Tooltip } from "recharts";
 import type { ReactNode } from "react";
+import { InteractiveNetwork } from "../interactive-network";
 
 export const chartColors = ["#229ed9", "#111827", "#4b5563", "#6b7280", "#9ca3af", "#d1d5db"];
 
@@ -24,26 +25,18 @@ export function Heatmap({ rows }: { rows: { weekday: string; values: number[] }[
 type NetworkNode = { id: string; name: string; weight: number; community: number | null; x?: number; y?: number };
 type NetworkEdge = { source: string; target: string; weight: number };
 
-export function NetworkVisual({ nodes, edges, label }: { nodes: NetworkNode[]; edges: NetworkEdge[]; label: string }) {
-  const fallbackPosition = (index: number) => {
-    const angle = (index / Math.max(nodes.length, 1)) * Math.PI * 2;
-    return { x: 500 + Math.cos(angle) * 350, y: 280 + Math.sin(angle) * 210 };
-  };
-  const position = (node: NetworkNode, index: number) => node.x !== undefined && node.y !== undefined ? { x: node.x, y: node.y } : fallbackPosition(index);
-  const indexed = new Map(nodes.map((node, index) => [node.id, position(node, index)]));
-  const maxWeight = Math.max(...nodes.map(node => node.weight), 1);
-  return <Box className="network-visual" role="img" aria-label={label}>
-    <svg viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet">
-      {edges.map((edge, index) => {
-        const source = indexed.get(edge.source);
-        const target = indexed.get(edge.target);
-        return source && target ? <line key={`${edge.source}-${edge.target}-${index}`} x1={source.x} y1={source.y} x2={target.x} y2={target.y} stroke="#d1d5db" strokeWidth={Math.max(1, Math.min(6, edge.weight / 3))} strokeLinecap="round" opacity=".72" /> : null;
-      })}
-      {nodes.map((node, index) => {
-        const point = position(node, index);
-        const radius = 7 + 20 * Math.sqrt(node.weight / maxWeight);
-        return <g key={node.id}><circle cx={point.x} cy={point.y} r={radius} fill={chartColors[(node.community ?? index) % chartColors.length]} stroke="#fff" strokeWidth="3"><title>{node.name}: {node.weight.toFixed(0)} weight</title></circle>{radius > 19 ? <text x={point.x} y={point.y + radius + 17} textAnchor="middle" className="network-label">{node.name}</text> : null}</g>;
-      })}
-    </svg>
-  </Box>;
+export function NetworkVisual({
+  nodes,
+  edges,
+  label,
+  selectedId,
+  onSelect,
+}: {
+  nodes: NetworkNode[];
+  edges: NetworkEdge[];
+  label: string;
+  selectedId?: string | null;
+  onSelect?: (id: string) => void;
+}) {
+  return <InteractiveNetwork nodes={nodes} edges={edges} label={label} selectedId={selectedId} onSelect={onSelect} />;
 }

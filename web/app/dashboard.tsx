@@ -46,11 +46,12 @@ import {
 } from "@mui/material";
 import type { ReactNode } from "react";
 import { DataTable } from "../components/data/table";
-import { DataTooltip, ChartBox, Heatmap, NetworkVisual, chartColors } from "../components/data/visuals";
+import { DataTooltip, ChartBox, Heatmap, chartColors } from "../components/data/visuals";
+import { GraphExplorerPage } from "../components/graph-explorer-page";
 import { ErrorState } from "../components/feedback/error-state";
 import { EmptyState } from "../components/feedback/empty-state";
 import { LoadingState } from "../components/feedback/loading-state";
-import { CatalogSummary, Event, GraphData, getApi, ListResponse, Overview, Person, PersonDetail, QualityData, TheoryData, TimeData, Track } from "../lib/api";
+import { CatalogSummary, Event, getApi, ListResponse, Overview, Person, PersonDetail, QualityData, TheoryData, TimeData, Track } from "../lib/api";
 
 export const nav = [
   ["/", "Overview"],
@@ -325,20 +326,7 @@ export function EventsPage() {
   </DashboardFrame>;
 }
 
-export function GraphPage() {
-  const url = useUrlState();
-  const network = url.get("network", "reaction");
-  const top = url.get("top", "50");
-  const state = useApi<GraphData>(`/api/graph?network=${network}&top=${top}`);
-  const nodes = state.data?.nodes ?? [];
-  const metricLabels: Record<string, string> = { people_in_reaction_graph: "People", reaction_edges: "Reaction ties", reciprocity: "Reciprocity", avg_clustering: "Clustering", reaction_communities: "Reaction groups", taste_communities: "Taste groups" };
-  const metrics = state.data ? Object.entries(state.data.metrics).filter(([key]) => metricLabels[key]).slice(0, 6).map(([key, value]) => [metricLabels[key], typeof value === "number" && value < 1 ? value.toFixed(2) : value] as [string, string | number]) : [];
-  return <DashboardFrame kicker="The connections" title={<>Taste is a <em>network.</em></>}>
-    <Filters><Select label="Network" value={network} onChange={value => url.set("network", value)}><MenuItem value="reaction">Who reacts to whom</MenuItem><MenuItem value="taste">Taste similarity</MenuItem></Select><Select label="Top people" value={top} onChange={value => url.set("top", value)}><MenuItem value="25">25</MenuItem><MenuItem value="50">50</MenuItem><MenuItem value="100">100</MenuItem></Select></Filters>
-    <State {...state} />
-    {state.data && <><Metrics values={metrics} /><Card><CardTitle kicker={`${nodes.length} people · ${state.data.edges.length} ties`}>Network overview</CardTitle>{nodes.length ? <NetworkVisual nodes={nodes} edges={state.data.edges.slice(0, 180)} label={`${network} relationship network`} /> : <EmptyState title="The network has no relationships yet." />}<p className="muted">Node size represents relationship weight. Communities use consistent colors; the table below keeps this view accessible.</p></Card><section className="dashboard-grid"><Card><CardTitle kicker="Accessible alternative">Most connected labels</CardTitle><DataTable headers={["Label", "Weight", "Community"]}>{nodes.slice().sort((a, b) => b.weight - a.weight).slice(0, 20).map(node => <tr key={node.id}><td><strong>{node.name}</strong></td><td className="mono">{node.weight.toFixed(0)}</td><td className="mono">{node.community ?? "—"}</td></tr>)}</DataTable></Card><Card><CardTitle kicker="Centrality">Who sits at the center</CardTitle><DataTable headers={["Listener", "Received", "Given", "PageRank"]}>{state.data.centrality.slice(0, 12).map((row, index) => <tr key={`${String(row.public_id)}-${index}`}><td><strong>{String(row.public_id ?? "Listener")}</strong></td><td className="mono">{Number(row.reactions_received ?? 0).toFixed(0)}</td><td className="mono">{Number(row.reactions_given ?? 0).toFixed(0)}</td><td className="mono">{Number(row.pagerank ?? 0).toFixed(3)}</td></tr>)}</DataTable></Card></section><Box className="insight-callout"><strong>Mutual taste signal</strong><span>Mantel r = {state.data.mantel.r?.toFixed(2) ?? "—"} · p = {state.data.mantel.p?.toFixed(3) ?? "—"}</span></Box></>}
-  </DashboardFrame>;
-}
+export function GraphPage() { return <GraphExplorerPage />; }
 
 export function TheoryPage() {
   const url = useUrlState();
