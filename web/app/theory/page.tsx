@@ -1,3 +1,4 @@
 import { Suspense } from "react";
 import { TheoryPage } from "../dashboard";
-export default function Page() { return <Suspense fallback={<p>Loading…</p>}><TheoryPage /></Suspense>; }
+import { RouteLoading } from "../../components/feedback/route-loading";
+export default function Page() { return <Suspense fallback={<RouteLoading />}><TheoryPage /></Suspense>; }

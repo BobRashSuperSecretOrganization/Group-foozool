@@ -1,3 +1,4 @@
 import { Suspense } from "react";
 import { EventsPage } from "../dashboard";
-export default function Page() { return <Suspense fallback={<p>Loading…</p>}><EventsPage /></Suspense>; }
+import { RouteLoading } from "../../components/feedback/route-loading";
+export default function Page() { return <Suspense fallback={<RouteLoading />}><EventsPage /></Suspense>; }

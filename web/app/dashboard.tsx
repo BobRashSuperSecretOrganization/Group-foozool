@@ -108,7 +108,11 @@ function NavItem({ href, label, mobile = false }: { href: string; label: string;
   </Link>;
 }
 
-export function DashboardFrame({ children, title, kicker }: { children: ReactNode; title: ReactNode; kicker: string }) {
+export function DashboardFrame({ children }: { children: ReactNode; title?: ReactNode; kicker?: string }) {
+  return <>{children}</>;
+}
+
+export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => { setMoreOpen(false); }, [pathname]);

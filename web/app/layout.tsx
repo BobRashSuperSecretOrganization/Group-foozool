@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AppTheme } from "../components/theme-provider";
+import { DashboardShell } from "./dashboard";
 
 export const metadata: Metadata = {
   title: "Foozool · Group music intelligence",
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><AppTheme>{children}</AppTheme></body></html>;
+  return <html lang="en"><body><AppTheme><DashboardShell>{children}</DashboardShell></AppTheme></body></html>;
 }
