@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -159,13 +159,24 @@ function useUrlState() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const set = (key: string, value: string) => {
+  const set = useCallback((key: string, value: string) => {
     const next = new URLSearchParams(params.toString());
     if (value) next.set(key, value); else next.delete(key);
     next.delete("page");
     router.push(`${pathname}${next.toString() ? `?${next}` : ""}`, { scroll: false });
-  };
+  }, [params, pathname, router]);
   return { get: (key: string, fallback = "") => params.get(key) ?? fallback, set };
+}
+
+function useDebouncedQuery(value: string, set: (key: string, value: string) => void, key: string) {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  useEffect(() => {
+    if (draft === value) return;
+    const timeout = window.setTimeout(() => set(key, draft), 300);
+    return () => window.clearTimeout(timeout);
+  }, [draft, key, set, value]);
+  return [draft, setDraft] as const;
 }
 
 export function State({ loading, error, retry }: { loading: boolean; error: string | null; retry?: () => void }) {
@@ -222,6 +233,7 @@ export function OverviewPage() {
 export function SongsPage() {
   const url = useUrlState();
   const q = url.get("q");
+  const [draftQ, setDraftQ] = useDebouncedQuery(q, url.set, "q");
   const genre = url.get("genre");
   const language = url.get("language");
   const match = url.get("match", "all");
@@ -238,7 +250,7 @@ export function SongsPage() {
   }), [state.data, sort, direction]);
   const toggleSort = (key: string) => { url.set("sort", key); url.set("dir", sort === key && direction === "asc" ? "desc" : "asc"); };
   return <DashboardFrame kicker="The catalogue" title={<>Songs, <em>shared.</em></>}>
-    <Filters><TextField className="search-field" label="Search songs or artists" value={q} onChange={event => url.set("q", event.target.value)} placeholder="Search the catalogue…" /><Select label="Catalog match" value={match} onChange={value => url.set("match", value)}><MenuItem value="all">All statuses</MenuItem><MenuItem value="matched">Matched</MenuItem><MenuItem value="low">Low confidence</MenuItem><MenuItem value="none">No match</MenuItem><MenuItem value="pending">Pending</MenuItem></Select><Select label="Genre" value={genre} onChange={value => url.set("genre", value)}><MenuItem value="">All genres</MenuItem><MenuItem value="Pop">Pop</MenuItem><MenuItem value="Rock">Rock</MenuItem><MenuItem value="Hip-Hop">Hip-Hop</MenuItem><MenuItem value="Electronic">Electronic</MenuItem></Select><Select label="Language" value={language} onChange={value => url.set("language", value)}><MenuItem value="">All languages</MenuItem><MenuItem value="English">English</MenuItem><MenuItem value="Persian">Persian</MenuItem><MenuItem value="Turkish">Turkish</MenuItem></Select></Filters>
+     <Filters><TextField className="search-field" label="Search songs or artists" value={draftQ} onChange={event => setDraftQ(event.target.value)} /><Select label="Catalog match" value={match} onChange={value => url.set("match", value)}><MenuItem value="all">All statuses</MenuItem><MenuItem value="matched">Matched</MenuItem><MenuItem value="low">Low confidence</MenuItem><MenuItem value="none">No match</MenuItem><MenuItem value="pending">Pending</MenuItem></Select><Select label="Genre" value={genre} onChange={value => url.set("genre", value)}><MenuItem value="">All genres</MenuItem><MenuItem value="Pop">Pop</MenuItem><MenuItem value="Rock">Rock</MenuItem><MenuItem value="Hip-Hop">Hip-Hop</MenuItem><MenuItem value="Electronic">Electronic</MenuItem></Select><Select label="Language" value={language} onChange={value => url.set("language", value)}><MenuItem value="">All languages</MenuItem><MenuItem value="English">English</MenuItem><MenuItem value="Persian">Persian</MenuItem><MenuItem value="Turkish">Turkish</MenuItem></Select></Filters>
     <State {...state} />
     {summaryState.data && <section className="dashboard-grid catalogue-visuals">
       <Card><CardTitle kicker="By genre">Posts by genre</CardTitle><ChartBox height={Math.max(270, summaryState.data.data.genre_posts.length * 28)}><BarChart layout="vertical" data={summaryState.data.data.genre_posts} margin={{ top: 0, right: 12, bottom: 0, left: 22 }}><XAxis type="number" hide /><YAxis type="category" dataKey="genre" interval={0} width={112} tick={<LeftAxisTick width={112} length={14} />} tickLine={false} axisLine={false} /><DataTooltip /><Bar dataKey="posts" fill="var(--accent)" radius={[0, 6, 6, 0]} barSize={15} /></BarChart></ChartBox></Card>
@@ -253,6 +265,7 @@ export function SongsPage() {
 export function PeoplePage() {
   const url = useUrlState();
   const q = url.get("q").toLowerCase();
+  const [draftQ, setDraftQ] = useDebouncedQuery(q, url.set, "q");
   const selected = url.get("person");
   const state = useApi<ListResponse<Person>>("/api/people?limit=500");
   const detailState = useApi<PersonDetail>(selected ? `/api/people/${selected}` : null);
@@ -267,7 +280,7 @@ export function PeoplePage() {
   const selectPoint = (entry: { payload?: { id?: string } }) => { if (entry.payload?.id) url.set("person", entry.payload.id); };
   return <DashboardFrame kicker="The voices" title={<>Who keeps the <em>conversation</em> moving?</>}>
     <p className="notice-line">Participant names and aggregate activity are shown when provided by the dataset. Reactions may be incomplete, and the taste map uses only classified songs.</p>
-    <Filters><TextField className="search-field" label="Search participant name" value={q} onChange={event => url.set("q", event.target.value)} placeholder="Search names or Listener 001…" /></Filters>
+     <Filters><TextField className="search-field" label="Search participant name" value={draftQ} onChange={event => setDraftQ(event.target.value)} /></Filters>
     <State {...state} />
     {state.data && <>
       <section className="dashboard-grid people-grid">
