@@ -37,6 +37,8 @@ __pycache__/
 # Next.js frontend
 web/node_modules/
 web/.next/
+!web/data/
+!web/data/runtime/
 
 # Audio/media generated during processing
 *.wav

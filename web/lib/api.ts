@@ -1,4 +1,4 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 export type Overview = {
   metrics: Record<string, number>;
@@ -24,7 +24,6 @@ export type ListResponse<T> = { items: T[]; total: number; offset?: number; limi
 export type Metadata = { dataset_version?: string; generated_at?: string; analysis_version?: string; public_mode?: boolean; attribution?: string[]; date_range?: { start?: string; end?: string } };
 
 export async function getApi<T>(path: string, signal?: AbortSignal): Promise<T> {
-  if (!API_URL || !/^https?:\/\//.test(API_URL)) throw new Error("The API base URL is not configured correctly.");
   const response = await fetch(`${API_URL}${path}`, { headers: { Accept: "application/json" }, cache: "no-store", signal });
   if (!response.ok) throw new Error(`Request failed (${response.status})`);
   return response.json() as Promise<T>;

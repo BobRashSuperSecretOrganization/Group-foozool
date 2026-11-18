@@ -252,8 +252,8 @@ em { color: var(--accent); font-family: Georgia, serif; font-weight: 400; letter
 .graph-page .network-3d-stage::after { position: absolute; z-index: 1; inset: 0; pointer-events: none; content: ""; background: radial-gradient(110% 80% at 50% 44%, transparent 45%, rgba(26,26,25,.06) 100%); }
 .graph-page .network-3d-stage canvas { position: relative; z-index: 0; min-height: 0; }
 .graph-page .network-3d-labels { z-index: 3; }
-.graph-page .network-node-label { min-height: 0; padding: 0; border: 0; color: rgba(26,26,25,.48); background: transparent; box-shadow: none; font: 500 10px/1 "DM Mono", monospace; letter-spacing: .11em; text-transform: uppercase; backdrop-filter: none; }
-.graph-page .network-node-label:hover, .graph-page .network-node-label.is-hovered, .graph-page .network-node-label.is-selected { color: var(--graph-ink); background: transparent; }
+.graph-page .network-node-label { min-height: 24px; max-width: 170px; overflow: hidden; padding: 5px 8px; border: 1px solid rgba(26,26,25,.14); border-radius: 999px; color: rgba(26,26,25,.74); background: rgba(255,255,255,.86); box-shadow: 0 5px 18px rgba(26,26,25,.1); font: 600 10px/1.15 "DM Mono", monospace; letter-spacing: .06em; text-overflow: ellipsis; text-transform: uppercase; text-shadow: 0 1px 0 rgba(255,255,255,.8); backdrop-filter: blur(10px); transition: color .2s ease, background .2s ease, border-color .2s ease, box-shadow .2s ease, opacity .2s ease, transform .2s ease; }
+.graph-page .network-node-label:hover, .graph-page .network-node-label.is-hovered, .graph-page .network-node-label.is-selected { color: var(--graph-ink); border-color: rgba(34,158,217,.56); background: rgba(255,255,255,.98); box-shadow: 0 8px 24px rgba(34,158,217,.18); }
 .graph-page .network-3d-guide { display: none; }
 .graph-top-chrome { position: absolute; z-index: 8; top: 28px; right: 32px; left: 32px; display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; pointer-events: none; }
 .graph-stamp { display: grid; gap: 3px; color: var(--graph-ink); pointer-events: auto; }

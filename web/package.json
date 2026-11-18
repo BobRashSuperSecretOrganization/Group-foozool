@@ -2,6 +2,7 @@
   "name": "foozool-web",
   "private": true,
   "scripts": {
+    "build:data": "cd .. && .venv/bin/python scripts/build_runtime_artifacts.py",
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
