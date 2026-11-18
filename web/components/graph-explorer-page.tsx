@@ -73,7 +73,7 @@ export function GraphExplorerPage() {
   }
 
   if (state.error) {
-    return <div className="graph-page graph-page-loading"><span className="section-kicker">The connections</span><strong>Could not load the network.</strong><p>{state.error} Start FastAPI on port 8000 and retry.</p><button className="graph-retry" onClick={state.retry}>Retry</button></div>;
+    return <div className="graph-page graph-page-loading"><span className="section-kicker">The connections</span><strong>Could not load the network.</strong><p>{state.error} Retry when the runtime is available.</p><button className="graph-retry" onClick={state.retry}>Retry</button></div>;
   }
 
   return (
