@@ -2,7 +2,8 @@
 
 Turns a Telegram music-sharing group export into a song / artist / people database,
 enriches every song from music catalogs, and tests whether people react more to
-songs that match their taste. Everything is local: SQLite + a Streamlit dashboard.
+songs that match their taste. Python processes the data offline; the public dashboard
+runs as a standalone Next.js app with precomputed analytics.
 
 ## Just look at the results (no export needed)
 
@@ -31,6 +32,30 @@ foozool dash                             # dashboard at http://localhost:8501
 ```
 
 `foozool run raw-data/result.json` chains ingest → normalize → enrich → report.
+
+## Web dashboard runtime
+
+The deployed dashboard does not require Python, FastAPI, pandas, or the private
+database. Python is only used to publish the redacted dataset and precompute the
+analytics payloads.
+
+```bash
+# From the repository root, after processing data:
+foozool publish --source shared/foozool.db --output artifacts/public.db
+cd web
+npm install
+FOOZOOL_DB=../artifacts/public.db npm run build:data
+npm run dev              # dashboard at http://localhost:3000
+```
+
+`npm run build:data` is an offline build step. The Next.js runtime reads the
+generated JSON files from `web/data/runtime` and serves the existing `/api/...`
+contract through Next.js route handlers. Deploy the `web` app after generating
+those files; no Python process is needed at runtime.
+
+The generated runtime includes metadata, catalog and people data, graph payloads,
+theory results, quality results, and all insight analytics. Regenerate it whenever
+the published dataset changes.
 
 ### Optional: complete reaction data
 
