@@ -14,7 +14,7 @@ const theme = createTheme({
     divider: "#e5e5e5",
   },
   typography: {
-    fontFamily: "Manrope, sans-serif",
+    fontFamily: "Allo, sans-serif",
     h1: { fontSize: "clamp(2.75rem, 7vw, 4.75rem)", lineHeight: 1, fontWeight: 800, letterSpacing: "-.07em" },
     h2: { fontSize: "1.125rem", lineHeight: 1.25, fontWeight: 800, letterSpacing: "-.04em" },
     h3: { fontSize: "1rem", fontWeight: 700 },

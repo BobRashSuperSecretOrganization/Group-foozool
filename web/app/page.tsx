@@ -1,2 +1,2 @@
-import { OverviewPage } from "./dashboard";
-export default OverviewPage;
+import { LookupPage } from "./dashboard";
+export default LookupPage;
