@@ -48,19 +48,27 @@ import { EmptyState } from "../components/feedback/empty-state";
 import { LoadingState } from "../components/feedback/loading-state";
 import { CatalogSummary, Event, getApi, ListResponse, Overview, Person, PersonDetail, QualityData, TheoryData, TimeData, Track } from "../lib/api";
 
-export const nav = [
-  ["/", "Overview"],
-  ["/songs-artists", "Songs & artists"],
-  ["/people", "People"],
-  ["/time-events", "Time & events"],
-  ["/graph", "Graph"],
-  ["/theory", "Theory"],
-  ["/data-quality", "Data quality"],
-  ["/insights", "Insights"],
-] as const;
+type NavItemDefinition = readonly [string, string];
+
+export const navGroups: { label: string; items: readonly NavItemDefinition[] }[] = [
+  {
+    label: "Look up",
+    items: [["/songs-artists", "Songs & artists"], ["/people", "People"]],
+  },
+  {
+    label: "Statistics",
+    items: [["/statistics", "Overview"], ["/time-events", "Time & events"], ["/insights", "Insights"]],
+  },
+  {
+    label: "More",
+    items: [["/graph", "Graph"], ["/theory", "Theory"], ["/data-quality", "Data quality"]],
+  },
+] ;
+
+export const nav = navGroups.flatMap(group => group.items);
 
 const navIcons: Record<string, typeof HomeRounded> = {
-  "/": HomeRounded,
+  "/statistics": HomeRounded,
   "/songs-artists": LibraryMusicRounded,
   "/people": GroupsRounded,
   "/time-events": ScheduleRounded,
@@ -118,7 +126,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   return <Box className="app-shell">
     <aside className="desktop-sidebar">
       <Brand />
-      <nav className="sidebar-nav" aria-label="Main navigation">{nav.map(([href, label]) => <NavItem key={href} href={href} label={label} />)}</nav>
+      <nav className="sidebar-nav" aria-label="Main navigation">{navGroups.map(group => <div className="nav-group" key={group.label}><span className="nav-group-label">{group.label}</span>{group.items.map(([href, label]) => <NavItem key={href} href={href} label={label} />)}</div>)}</nav>
     </aside>
 
     <Box component="main" className="app-main">
@@ -220,6 +228,20 @@ function Select({ label, value, onChange, options }: { label: string; value: str
 
 function SearchField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return <label className="filter-control search-field"><span>{label}</span><input type="search" value={value} onChange={event => onChange(event.target.value)} /></label>;
+}
+
+export function LookupPage() {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  return <main className="lookup-page">
+    <div className="lookup-brand"><img src="/compusic-logo-no-bg.png" alt="" /><span>Foozool</span></div>
+    <div className="lookup-intro"><h1>Search the archive</h1><p>Find a person, song, or artist.</p></div>
+    <form className="lookup-search-action" aria-label="Search the archive" onSubmit={event => { event.preventDefault(); const value = query.trim(); router.push(value ? `/songs-artists?q=${encodeURIComponent(value)}` : "/songs-artists"); }}>
+      <input aria-label="Search anything" type="search" placeholder="Search anything" value={query} onChange={event => setQuery(event.target.value)} />
+      <button type="submit" aria-label="Search">→</button>
+    </form>
+    <div className="lookup-footer"><span>Public snapshot</span></div>
+  </main>;
 }
 
 function Pager({ page, hasMore, onChange }: { page: number; hasMore: boolean; onChange: (page: number) => void }) {
