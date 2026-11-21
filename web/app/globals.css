@@ -221,8 +221,8 @@ em { color: var(--accent); font-family: Allo, sans-serif; font-style: italic; fo
 @media (max-width: 820px) {
   .app-shell { display: block; }
   .desktop-sidebar { display: none; }
-  .app-content { padding: env(safe-area-inset-top) max(18px, env(safe-area-inset-right)) calc(94px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)) !important; }
-  .mobile-header { display: flex; justify-content: space-between; align-items: center; min-height: 62px; }
+  .app-content { padding: env(safe-area-inset-top) max(18px, env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)) !important; }
+  .mobile-header { display: none; }
   .mobile-header .brand-lockup { font-size: 18px; }
   .mobile-header .brand-logo { width: 30px; height: 30px; }
   .mobile-status { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); font: 10px "DM Mono", monospace; }
@@ -236,11 +236,13 @@ em { color: var(--accent); font-family: Allo, sans-serif; font-style: italic; fo
   .lookup-footer { align-items: flex-start; flex-direction: column; gap: 10px; }
   .span-2 { grid-column: auto; }
   .surface-card .MuiCardContent-root { padding: 20px !important; }
-  .mobile-tabbar { position: fixed; z-index: 20; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px; border: 1px solid var(--line); border-radius: 20px; background: rgba(255,255,255,.94); box-shadow: 0 14px 40px rgba(0,0,0,.16); backdrop-filter: blur(18px); }
-  .mobile-nav-item { flex-direction: column; justify-content: center; gap: 3px; min-height: 48px; padding: 4px; border: 0; border-radius: 12px; color: var(--muted); background: transparent; cursor: pointer; font: 700 9px Allo, sans-serif; }
+  .mobile-tabbar { position: fixed; z-index: 20; right: max(12px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 16px); left: max(12px, env(safe-area-inset-left)); display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px; border: 1px solid var(--line); border-radius: 20px; background: rgba(255,255,255,.94); box-shadow: 0 14px 40px rgba(0,0,0,.16); backdrop-filter: blur(18px); }
+  .mobile-nav-item { display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 4px; min-height: 48px; padding: 4px; border: 0; border-radius: 12px; color: var(--muted); background: transparent; cursor: pointer; font: 700 9px/1 Allo, sans-serif; }
+  .mobile-nav-item svg { display: block; width: 20px; height: 20px; flex: 0 0 20px; }
+  .mobile-nav-item span { display: block; line-height: 1; }
   .mobile-nav-item:hover { color: var(--ink); background: var(--surface-soft); }
   .mobile-nav-item.active { color: var(--surface); background: var(--accent); }
-  .mobile-more-menu { position: fixed; z-index: 19; right: max(18px, env(safe-area-inset-right)); bottom: calc(80px + env(safe-area-inset-bottom)); left: max(18px, env(safe-area-inset-left)); display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255,255,255,.96); box-shadow: 0 14px 40px rgba(0,0,0,.16); backdrop-filter: blur(18px); }
+  .mobile-more-menu { position: fixed; z-index: 19; right: max(18px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 92px); left: max(18px, env(safe-area-inset-left)); display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255,255,255,.96); box-shadow: 0 14px 40px rgba(0,0,0,.16); backdrop-filter: blur(18px); }
 }
 
 @media (max-width: 540px) {
@@ -348,7 +350,7 @@ em { color: var(--accent); font-family: Allo, sans-serif; font-style: italic; fo
 
 @media (max-width: 820px) {
   .app-content:has(.graph-page) { padding: 0 !important; }
-  .graph-stage { height: calc(100dvh - 62px); min-height: calc(100dvh - 62px); }
+  .graph-stage { height: 100dvh; min-height: 100dvh; }
   .graph-top-chrome { top: 18px; right: 18px; left: 18px; flex-wrap: wrap; }
   .graph-stamp { order: 1; }
   .graph-filters { order: 3; width: 100%; }

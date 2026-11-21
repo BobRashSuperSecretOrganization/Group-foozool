@@ -57,7 +57,7 @@ export const navGroups: { label: string; items: readonly NavItemDefinition[] }[]
   },
   {
     label: "Statistics",
-    items: [["/statistics", "Overview"], ["/time-events", "Time & events"], ["/insights", "Insights"]],
+    items: [["/statistics", "Overview"], ["/time-events", "Time"], ["/insights", "Insights"]],
   },
   {
     label: "More",
