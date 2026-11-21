@@ -234,13 +234,14 @@ export function LookupPage() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   return <main className="lookup-page">
-    <div className="lookup-brand"><img src="/compusic-logo-no-bg.png" alt="" /><span>Foozool</span></div>
-    <div className="lookup-intro"><h1>Search the archive</h1><p>Find a person, song, or artist.</p></div>
-    <form className="lookup-search-action" aria-label="Search the archive" onSubmit={event => { event.preventDefault(); const value = query.trim(); router.push(value ? `/songs-artists?q=${encodeURIComponent(value)}` : "/songs-artists"); }}>
-      <input aria-label="Search anything" type="search" placeholder="Search anything" value={query} onChange={event => setQuery(event.target.value)} />
-      <button type="submit" aria-label="Search">→</button>
-    </form>
-    <div className="lookup-footer"><span>Public snapshot</span></div>
+    <div className="lookup-content">
+      <div className="lookup-brand"><img src="/compusic-logo-no-bg.png" alt="Foozool" /></div>
+      <div className="lookup-intro"><h1>Search the archive</h1><p>Find a person, song, or artist.</p></div>
+      <form className="lookup-search-action" aria-label="Search the archive" onSubmit={event => { event.preventDefault(); const value = query.trim(); router.push(value ? `/songs-artists?q=${encodeURIComponent(value)}` : "/songs-artists"); }}>
+        <input aria-label="Search anything" type="search" placeholder="Search anything" value={query} onChange={event => setQuery(event.target.value)} />
+        <button type="submit" aria-label="Search">→</button>
+      </form>
+    </div>
   </main>;
 }
 
