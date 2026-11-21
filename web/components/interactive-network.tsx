@@ -19,7 +19,7 @@ type NetworkEdge = {
   weight: number;
 };
 
-const nodeColors = ["#1a1a19", "#4d4d4a", "#71716d", "#969691", "#b8b8b2", "#d2d2cc"];
+const nodeColors = ["#1a1a1a", "#4d4d4d", "#717171", "#969696", "#b8b8b8", "#d2d2d2"];
 
 function hash(value: string) {
   let result = 2166136261;
@@ -172,7 +172,7 @@ export function InteractiveNetwork({
     const edgeGeometry = new THREE.BufferGeometry();
     edgeGeometry.setAttribute("position", new THREE.Float32BufferAttribute(edgePoints, 3));
     const edgeMaterial = new THREE.LineBasicMaterial({
-      color: "#5c5c58",
+      color: "#5c5c5c",
       transparent: true,
       opacity: 0.13,
       depthWrite: false,
@@ -184,7 +184,7 @@ export function InteractiveNetwork({
     selectedEdgeGeometry.setAttribute("position", selectedEdgePosition);
     selectedEdgeGeometry.setDrawRange(0, 0);
     const selectedEdgeMaterial = new THREE.LineBasicMaterial({
-      color: "#1a1a19",
+      color: "#1a1a1a",
       transparent: true,
       opacity: 0.34,
       depthWrite: false,
