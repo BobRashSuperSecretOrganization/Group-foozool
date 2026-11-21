@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -36,12 +36,7 @@ import {
   CardContent,
   Chip,
   Container,
-  FormControl,
-  InputLabel,
-  MenuItem,
-  Select as MuiSelect,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
 import type { ReactNode } from "react";
@@ -186,7 +181,7 @@ function useDebouncedQuery(value: string, set: (key: string, value: string) => v
 
 export function State({ loading, error, retry }: { loading: boolean; error: string | null; retry?: () => void }) {
   if (loading) return <LoadingState />;
-  if (error) return <ErrorState message={`${error} Start FastAPI on port 8000 and retry.`} onRetry={retry} />;
+  if (error) return <ErrorState message={`${error} Retry when the runtime is available.`} onRetry={retry} />;
   return null;
 }
 
@@ -206,8 +201,25 @@ function Filters({ children }: { children: ReactNode }) {
   return <Stack className="filter-row" direction={{ xs: "column", sm: "row" }}>{children}</Stack>;
 }
 
-function Select({ label, value, onChange, children }: { label: string; value: string; onChange: (value: string) => void; children: ReactNode }) {
-  return <FormControl size="small" className="filter-select"><InputLabel>{label}</InputLabel><MuiSelect label={label} value={value} onChange={event => onChange(event.target.value)}>{children}</MuiSelect></FormControl>;
+function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const selected = options.find(option => option.value === value) ?? options[0];
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => { if (!ref.current?.contains(event.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  return <div className={`filter-control filter-select ${open ? "is-open" : ""}`} ref={ref}>
+    <span>{label}</span>
+    <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(current => !current)}>{selected?.label}<i aria-hidden="true" /></button>
+    {open && <div className="custom-options" role="listbox" aria-label={label}>{options.map(option => <button type="button" role="option" aria-selected={option.value === value} className={option.value === value ? "selected" : ""} key={option.value} onClick={() => { onChange(option.value); setOpen(false); }}>{option.label}<span aria-hidden="true">✓</span></button>)}</div>}
+  </div>;
+}
+
+function SearchField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return <label className="filter-control search-field"><span>{label}</span><input type="search" value={value} onChange={event => onChange(event.target.value)} /></label>;
 }
 
 function Pager({ page, hasMore, onChange }: { page: number; hasMore: boolean; onChange: (page: number) => void }) {
@@ -255,7 +267,7 @@ export function SongsPage() {
   }), [state.data, sort, direction]);
   const toggleSort = (key: string) => { url.set("sort", key); url.set("dir", sort === key && direction === "asc" ? "desc" : "asc"); };
   return <DashboardFrame kicker="The catalogue" title={<>Songs, <em>shared.</em></>}>
-     <Filters><TextField className="search-field" label="Search songs or artists" value={draftQ} onChange={event => setDraftQ(event.target.value)} /><Select label="Catalog match" value={match} onChange={value => url.set("match", value)}><MenuItem value="all">All statuses</MenuItem><MenuItem value="matched">Matched</MenuItem><MenuItem value="low">Low confidence</MenuItem><MenuItem value="none">No match</MenuItem><MenuItem value="pending">Pending</MenuItem></Select><Select label="Genre" value={genre} onChange={value => url.set("genre", value)}><MenuItem value="">All genres</MenuItem><MenuItem value="Pop">Pop</MenuItem><MenuItem value="Rock">Rock</MenuItem><MenuItem value="Hip-Hop">Hip-Hop</MenuItem><MenuItem value="Electronic">Electronic</MenuItem></Select><Select label="Language" value={language} onChange={value => url.set("language", value)}><MenuItem value="">All languages</MenuItem><MenuItem value="English">English</MenuItem><MenuItem value="Persian">Persian</MenuItem><MenuItem value="Turkish">Turkish</MenuItem></Select></Filters>
+     <Filters><SearchField label="Search songs or artists" value={draftQ} onChange={setDraftQ} /><Select label="Catalog match" value={match} onChange={value => url.set("match", value)} options={[{ value: "all", label: "All statuses" }, { value: "matched", label: "Matched" }, { value: "low", label: "Low confidence" }, { value: "none", label: "No match" }, { value: "pending", label: "Pending" }]} /><Select label="Genre" value={genre} onChange={value => url.set("genre", value)} options={[{ value: "", label: "All genres" }, { value: "Pop", label: "Pop" }, { value: "Rock", label: "Rock" }, { value: "Hip-Hop", label: "Hip-Hop" }, { value: "Electronic", label: "Electronic" }]} /><Select label="Language" value={language} onChange={value => url.set("language", value)} options={[{ value: "", label: "All languages" }, { value: "English", label: "English" }, { value: "Persian", label: "Persian" }, { value: "Turkish", label: "Turkish" }]} /></Filters>
     <State {...state} />
     {summaryState.data && <section className="dashboard-grid catalogue-visuals">
       <Card><CardTitle kicker="By genre">Posts by genre</CardTitle><ChartBox height={Math.max(270, summaryState.data.data.genre_posts.length * 28)}><BarChart layout="vertical" data={summaryState.data.data.genre_posts} margin={{ top: 0, right: 12, bottom: 0, left: 22 }}><XAxis type="number" hide /><YAxis type="category" dataKey="genre" interval={0} width={112} tick={<LeftAxisTick width={112} length={14} />} tickLine={false} axisLine={false} /><DataTooltip /><Bar dataKey="posts" fill="var(--accent)" radius={[0, 6, 6, 0]} barSize={15} /></BarChart></ChartBox></Card>
@@ -285,7 +297,7 @@ export function PeoplePage() {
   const selectPoint = (entry: { payload?: { id?: string } }) => { if (entry.payload?.id) url.set("person", entry.payload.id); };
   return <DashboardFrame kicker="The voices" title={<>Who keeps the <em>conversation</em> moving?</>}>
     <p className="notice-line">Participant names and aggregate activity are shown when provided by the dataset. Reactions may be incomplete, and the taste map uses only classified songs.</p>
-     <Filters><TextField className="search-field" label="Search participant name" value={draftQ} onChange={event => setDraftQ(event.target.value)} /></Filters>
+      <Filters><SearchField label="Search participant name" value={draftQ} onChange={setDraftQ} /></Filters>
     <State {...state} />
     {state.data && <>
       <section className="dashboard-grid people-grid">
@@ -308,7 +320,7 @@ export function EventsPage() {
     return { categories, rows: months.map(month => ({ month, ...Object.fromEntries(categories.map(category => [category, state.data?.genre_share.find(row => row.month === month && row.category === category)?.share ?? 0])) })) };
   }, [state.data]);
   return <DashboardFrame kicker="The rhythm" title={<>Time gives the group a <em>shape.</em></>}>
-    <Filters><Select label="Compare by" value={compare} onChange={value => url.set("compare", value)}><MenuItem value="genre">Genre share</MenuItem><MenuItem value="language">Language share</MenuItem><MenuItem value="subgenre">Subgenre share</MenuItem></Select></Filters>
+    <Filters><Select label="Compare by" value={compare} onChange={value => url.set("compare", value)} options={[{ value: "genre", label: "Genre share" }, { value: "language", label: "Language share" }, { value: "subgenre", label: "Subgenre share" }]} /></Filters>
     <State {...state} />
     {state.data && <>
       <p className="notice-line">{busiest ? `Most posts occur on ${busiest.weekday} (${busiest.posts.toLocaleString()}).` : "No posting pattern is available."} Times use the dataset timezone.</p>
@@ -333,7 +345,7 @@ export function TheoryPage() {
   const allPosts = url.get("mode") === "all";
   const state = useApi<TheoryData>(`/api/theory${allPosts ? "?all_posts=true" : ""}`);
   return <DashboardFrame kicker="The reading" title={<>Do people react to songs that match their <em>taste?</em></>}>
-    <Filters><Select label="Inclusion rule" value={allPosts ? "all" : "complete"} onChange={value => url.set("mode", value === "all" ? "all" : "complete")}><MenuItem value="complete">Complete attribution</MenuItem><MenuItem value="all">All posts</MenuItem></Select></Filters>
+    <Filters><Select label="Inclusion rule" value={allPosts ? "all" : "complete"} onChange={value => url.set("mode", value === "all" ? "all" : "complete")} options={[{ value: "complete", label: "Complete attribution" }, { value: "all", label: "All posts" }]} /></Filters>
     <State {...state} />
     {state.data && <><p className="notice-line">{state.data.note} Association is not causation; confidence intervals show uncertainty.</p><Metrics values={[["Posts used", state.data.n_posts], ["People", state.data.n_users], ["Person × post pairs", state.data.rows], ["Taste coefficient", state.data.observed_coef?.toFixed(2) ?? "—"]]} /><section className="dashboard-grid"><Card className="span-2"><CardTitle kicker="Model result">Predictors of a reaction</CardTitle><p className="muted">Odds ratios above 1 indicate a higher likelihood of reacting. Whiskers show the 95% confidence interval.</p><ChartBox height={Math.max(250, state.data.model.length * 52)}><ComposedChart layout="vertical" data={state.data.model} margin={{ top: 10, right: 24, bottom: 8, left: 30 }}><CartesianGrid horizontal={false} stroke="var(--line)" /><XAxis type="number" scale="log" domain={["auto", "auto"]} tick={{ fill: "var(--muted)", fontSize: 10 }} /><YAxis type="category" dataKey="predictor" interval={0} width={112} tick={<LeftAxisTick width={112} length={15} />} tickLine={false} axisLine={false} /><ReferenceLine x={1} stroke="var(--muted)" strokeDasharray="4 4" /><DataTooltip /><Bar dataKey="odds_ratio" fill="var(--accent)" radius={[0, 6, 6, 0]} barSize={18} /></ComposedChart></ChartBox><DataTable headers={["Predictor", "Odds ratio", "95% low", "95% high"]}>{state.data.model.map(row => <tr key={row.predictor}><td><strong>{row.predictor}</strong></td><td className="mono">{row.odds_ratio?.toFixed(2)}</td><td className="mono">{row.ci_low?.toFixed(2)}</td><td className="mono">{row.ci_high?.toFixed(2)}</td></tr>)}</DataTable></Card><Card><CardTitle kicker="Taste gradient">Reaction rate by match</CardTitle><ChartBox height={250}><BarChart data={state.data.by_quintile} margin={{ top: 12, right: 8, bottom: 4, left: -18 }}><XAxis dataKey="taste_quintile" tickLine={false} axisLine={false} tick={{ fill: "var(--muted)", fontSize: 10 }} tickFormatter={value => String(value).split(" ")[0]} /><YAxis hide /><DataTooltip /><Bar dataKey="reaction_rate" fill="var(--green)" radius={[6, 6, 2, 2]} /></BarChart></ChartBox><p className="chart-summary">The strongest taste match has the highest observed reaction rate in the archive.</p></Card></section></>}
   </DashboardFrame>;

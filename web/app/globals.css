@@ -95,16 +95,33 @@ em { color: var(--accent); font-family: Georgia, serif; font-weight: 400; letter
 .inline-link { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-size: 12px; font-weight: 800; }
 
 .filter-row { align-items: stretch; flex-wrap: wrap; gap: 10px; margin-bottom: 2px; }
-.filter-row .MuiFormControl-root { min-width: 150px; }
+.filter-control { display: grid; gap: 7px; min-width: 150px; color: var(--muted); font: 700 9px/1 "DM Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
+.filter-control input, .filter-control > button { width: 100%; height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 13px; color: var(--ink); background: var(--surface); outline: none; box-shadow: 0 3px 12px rgba(0,0,0,.025); font: 500 13px Manrope, sans-serif; transition: border-color .2s ease, box-shadow .2s ease, background .2s ease; }
+.filter-control input::placeholder { color: #9a9a9a; }
+.filter-control input:focus, .filter-control > button:focus-visible { border-color: var(--ink-soft); box-shadow: 0 0 0 4px rgba(26,26,26,.08); }
+.filter-control input:hover, .filter-control > button:hover { border-color: #c8c8c8; }
+.filter-select { position: relative; }
+.filter-select > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; text-align: left; }
+.filter-select > button i { width: 8px; height: 8px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform .2s ease; }
+.filter-select.is-open > button i { transform: rotate(225deg) translate(-1px, -1px); }
+.custom-options { position: absolute; z-index: 10; top: calc(100% + 8px); right: 0; left: 0; display: grid; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 16px 34px rgba(0,0,0,.12); }
+.custom-options button { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 9px; border: 0; border-radius: 9px; color: var(--ink-soft); background: transparent; cursor: pointer; text-align: left; font: 500 12px Manrope, sans-serif; }
+.custom-options button:hover, .custom-options button.selected { color: var(--ink); background: var(--surface-soft); }
+.custom-options button span { color: transparent; font-size: 12px; }
+.custom-options button.selected span { color: var(--ink); }
 .filter-row .search-field { flex: 1 1 280px; }
-.filter-row .MuiOutlinedInput-root { min-height: 46px; align-items: center; }
-.filter-row .MuiInputLabel-root { top: 0; transform: translate(14px, 15px) scale(1); font-size: 12px; }
-.filter-row .MuiInputLabel-root.MuiInputLabel-shrink { transform: translate(14px, -9px) scale(.75); padding: 0 4px; background: var(--surface); }
-.filter-row .MuiOutlinedInput-input { height: 46px; padding: 0 14px !important; font-size: 13px; line-height: 1.2; }
-.filter-row .MuiSvgIcon-root { color: var(--muted); }
-.filter-select .MuiSelect-select { height: 46px !important; min-height: 0 !important; box-sizing: border-box; display: flex; align-items: center; padding: 0 36px 0 14px !important; }
+.filter-control input[type="search"]::-webkit-search-cancel-button { opacity: .45; }
 .table-sort-button { padding: 0; border: 0; color: var(--accent); background: none; cursor: pointer; font: inherit; }
 .table-sort-button:hover { text-decoration: underline; }
+.data-table-wrap { margin-top: 18px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.data-table { width: 100%; min-width: 640px; border-collapse: collapse; }
+.data-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.data-table th, .data-table td { padding: 14px 16px; border-bottom: 1px solid var(--line); text-align: left; }
+.data-table th { color: var(--ink-soft); font: 800 10px "DM Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
+.data-table td { color: var(--ink-soft); font-size: 12px; }
+.data-table td:first-child, .data-table th:first-child { padding-left: 20px; }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.data-table tbody tr:hover { background: #fcfcfc; }
 .pager { justify-content: center; align-items: center; gap: 16px; margin-top: 18px; }
 .pager .MuiButton-root { min-height: 40px; padding-inline: 15px; }
 .pager-count { color: var(--muted); font: 11px "DM Mono", monospace !important; }
@@ -213,7 +230,7 @@ em { color: var(--accent); font-family: Georgia, serif; font-weight: 400; letter
   .metric-card:nth-child(2n) { border-right: 0; }
   .metric-card:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .metric-card strong { font-size: 21px; }
-  .filter-row .MuiFormControl-root, .filter-row .search-field { width: 100%; min-width: 0; }
+  .filter-row .filter-control, .filter-row .search-field { width: 100%; min-width: 0; }
   .heatmap-cells, .heatmap-hours > span:last-child { gap: 2px; }
   .heat-cell { border-radius: 2px; }
   .heatmap-hours, .heatmap-row { grid-template-columns: 28px minmax(0, 1fr); gap: 5px; }
@@ -258,9 +275,16 @@ em { color: var(--accent); font-family: Georgia, serif; font-weight: 400; letter
 .graph-stamp strong { font: 600 14px/1 "DM Mono", monospace; letter-spacing: .08em; }
 .graph-stamp span { color: rgba(26,26,25,.52); font: 9px "DM Mono", monospace; letter-spacing: .16em; }
 .graph-filters { display: flex; gap: 8px; pointer-events: auto; }
-.graph-filters label { display: grid; gap: 5px; color: rgba(26,26,25,.55); font: 9px "DM Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
-.graph-filters select { min-height: 34px; padding: 0 30px 0 12px; border: 1px solid rgba(26,26,25,.2); border-radius: 999px; color: var(--graph-ink); outline: none; background: rgba(242,242,240,.75); cursor: pointer; font: 11px Manrope, sans-serif; backdrop-filter: blur(8px); }
-.graph-filters select:focus-visible { border-color: var(--graph-ink); box-shadow: 0 0 0 3px rgba(26,26,25,.12); }
+.graph-select { position: relative; display: grid; gap: 5px; color: rgba(26,26,25,.55); font: 9px "DM Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
+.graph-select > button { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 34px; padding: 0 12px; border: 1px solid rgba(26,26,25,.2); border-radius: 999px; color: var(--graph-ink); outline: none; background: rgba(242,242,240,.75); cursor: pointer; font: 11px Manrope, sans-serif; backdrop-filter: blur(8px); }
+.graph-select > button:focus-visible { border-color: var(--graph-ink); box-shadow: 0 0 0 3px rgba(26,26,25,.12); }
+.graph-select > button i { width: 7px; height: 7px; flex: 0 0 auto; border-right: 1px solid var(--graph-ink); border-bottom: 1px solid var(--graph-ink); transform: rotate(45deg) translateY(-2px); }
+.graph-select.is-open > button i { transform: rotate(225deg) translate(-1px, -1px); }
+.graph-select-options { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; min-width: 100%; display: grid; gap: 3px; padding: 5px; border: 1px solid rgba(26,26,25,.15); background: rgba(242,242,240,.96); box-shadow: 0 14px 30px rgba(26,26,25,.16); backdrop-filter: blur(14px); }
+.graph-select-options button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 30px; padding: 0 8px; border: 0; color: var(--graph-ink); background: transparent; cursor: pointer; text-align: left; font: 11px Manrope, sans-serif; white-space: nowrap; }
+.graph-select-options button:hover, .graph-select-options button.selected { background: rgba(255,255,255,.7); }
+.graph-select-options button span { color: transparent; }
+.graph-select-options button.selected span { color: var(--graph-ink); }
 .graph-info-button, .graph-close-button { display: grid; place-items: center; width: 39px; height: 39px; padding: 0; border: 1px solid rgba(26,26,25,.24); border-radius: 50%; color: rgba(26,26,25,.62); background: transparent; cursor: pointer; pointer-events: auto; transition: color .2s ease, border-color .2s ease, background .2s ease; }
 .graph-info-button:hover, .graph-close-button:hover { color: var(--graph-ink); border-color: rgba(26,26,25,.62); background: rgba(242,242,240,.7); }
 .graph-stage-readout { position: absolute; z-index: 5; bottom: 28px; left: 32px; display: flex; align-items: baseline; gap: 18px; color: rgba(26,26,25,.54); font: 10px "DM Mono", monospace; pointer-events: none; }
@@ -304,7 +328,7 @@ em { color: var(--accent); font-family: Georgia, serif; font-weight: 400; letter
   .graph-stamp { order: 1; }
   .graph-filters { order: 3; width: 100%; }
   .graph-filters label { flex: 1 1 0; min-width: 0; }
-  .graph-filters select { width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+   .graph-select, .graph-select > button { width: 100%; min-width: 0; }
   .graph-info-button { order: 2; margin-left: auto; }
   .graph-stage-readout { bottom: 76px; left: 18px; gap: 10px; font-size: 9px; }
   .graph-stage-readout b { font-size: 13px; }

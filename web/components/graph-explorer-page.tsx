@@ -7,6 +7,16 @@ import { InteractiveNetwork } from "./interactive-network";
 import { GraphData, getApi } from "../lib/api";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+function GraphSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find(option => option.value === value) ?? options[0];
+  return <div className={`graph-select ${open ? "is-open" : ""}`}>
+    <span>{label}</span>
+    <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(current => !current)}>{selected.label}<i aria-hidden="true" /></button>
+    {open && <div className="graph-select-options" role="listbox" aria-label={label}>{options.map(option => <button type="button" role="option" aria-selected={option.value === value} className={option.value === value ? "selected" : ""} key={option.value} onClick={() => { onChange(option.value); setOpen(false); }}>{option.label}<span aria-hidden="true">✓</span></button>)}</div>}
+  </div>;
+}
+
 function useGraphUrl() {
   const params = useSearchParams();
   const router = useRouter();
@@ -84,19 +94,8 @@ export function GraphExplorerPage() {
         <div className="graph-top-chrome">
           <div className="graph-stamp"><strong>FOOZOOL</strong><span>GROUP NETWORK</span></div>
           <div className="graph-filters">
-            <label>Network
-              <select value={network} onChange={(event) => url.set("network", event.target.value)}>
-                <option value="reaction">Who reacts to whom</option>
-                <option value="taste">Taste similarity</option>
-              </select>
-            </label>
-            <label>Top people
-              <select value={top} onChange={(event) => url.set("top", event.target.value)}>
-                <option value="25">25</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-              </select>
-            </label>
+             <GraphSelect label="Network" value={network} onChange={value => url.set("network", value)} options={[{ value: "reaction", label: "Who reacts to whom" }, { value: "taste", label: "Taste similarity" }]} />
+             <GraphSelect label="Top people" value={top} onChange={value => url.set("top", value)} options={[{ value: "25", label: "25" }, { value: "50", label: "50" }, { value: "100", label: "100" }]} />
           </div>
           <button className="graph-info-button" aria-label="Show graph guide" aria-expanded={helpOpen} onClick={() => setHelpOpen((value) => !value)}><InfoOutlined fontSize="small" /></button>
         </div>
