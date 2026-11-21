@@ -6,11 +6,12 @@ import type { ReactNode } from "react";
 const theme = createTheme({
   palette: {
     mode: "light",
-    primary: { main: "#229ed9", light: "#63c4ee", dark: "#1479aa", contrastText: "#fff" },
-    secondary: { main: "#4b5563", light: "#6b7280", dark: "#111827", contrastText: "#fff" },
-    background: { default: "#f7f8fa", paper: "#fff" },
-    text: { primary: "#111827", secondary: "#4b5563" },
-    divider: "#e5e7eb",
+    primary: { main: "#1a1a1a", light: "#4d4d4d", dark: "#101010", contrastText: "#fff" },
+    secondary: { main: "#4d4d4d", light: "#666666", dark: "#1a1a1a", contrastText: "#fff" },
+    error: { main: "#4d4d4d" },
+    background: { default: "#f8f8f8", paper: "#fff" },
+    text: { primary: "#1a1a1a", secondary: "#4d4d4d" },
+    divider: "#e5e5e5",
   },
   typography: {
     fontFamily: "Manrope, sans-serif",
@@ -24,16 +25,16 @@ const theme = createTheme({
   shape: { borderRadius: 16 },
   spacing: 8,
   components: {
-    MuiCard: { defaultProps: { variant: "outlined" }, styleOverrides: { root: { borderColor: "#e5e7eb", borderRadius: 16, boxShadow: "0 8px 26px rgba(17,24,39,.035)" } } },
-    MuiPaper: { styleOverrides: { outlined: { borderColor: "#e5e7eb" } } },
-    MuiButton: { defaultProps: { disableElevation: true }, styleOverrides: { root: { minHeight: 40, borderRadius: 999, paddingInline: 18 }, outlined: { borderColor: "#d1d5db" }, contained: { boxShadow: "none" } } },
+    MuiCard: { defaultProps: { variant: "outlined" }, styleOverrides: { root: { borderColor: "var(--line)", borderRadius: 16, boxShadow: "0 8px 26px rgba(0,0,0,.035)" } } },
+    MuiPaper: { styleOverrides: { outlined: { borderColor: "var(--line)" } } },
+    MuiButton: { defaultProps: { disableElevation: true }, styleOverrides: { root: { minHeight: 40, borderRadius: 999, paddingInline: 18 }, outlined: { borderColor: "#d1d1d1" }, contained: { boxShadow: "none" } } },
     MuiTextField: { defaultProps: { variant: "outlined", size: "small" } },
-    MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 12, backgroundColor: "#fff" } } },
+    MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 12, backgroundColor: "var(--surface)" } } },
     MuiSelect: { styleOverrides: { root: { borderRadius: 12 } } },
     MuiChip: { styleOverrides: { root: { borderRadius: 999, fontWeight: 700 } } },
     MuiAlert: { styleOverrides: { root: { borderRadius: 16, alignItems: "center" } } },
-    MuiTableCell: { styleOverrides: { root: { borderColor: "#e5e7eb", padding: "13px 14px" }, head: { color: "#4b5563", fontSize: 10, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase" } } },
-    MuiCssBaseline: { styleOverrides: { body: { backgroundColor: "#f7f8fa" }, "::selection": { backgroundColor: "#d9f0fb" }, "*:focus-visible": { outline: "3px solid #229ed9", outlineOffset: 3 } } },
+    MuiTableCell: { styleOverrides: { root: { borderColor: "var(--line)", padding: "13px 14px" }, head: { color: "var(--ink-soft)", fontSize: 10, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase" } } },
+    MuiCssBaseline: { styleOverrides: { "::selection": { backgroundColor: "var(--accent)", color: "var(--surface)" } } },
   },
 });
 

@@ -3,14 +3,14 @@ import { ResponsiveContainer, Tooltip } from "recharts";
 import type { ReactNode } from "react";
 import { InteractiveNetwork } from "../interactive-network";
 
-export const chartColors = ["#229ed9", "#111827", "#4b5563", "#6b7280", "#9ca3af", "#d1d5db"];
+export const chartColors = ["#1a1a1a", "#414141", "#646464", "#878787", "#a9a9a9", "#cccccc"];
 
 export function ChartBox({ children, height = 260, className = "" }: { children: ReactNode; height?: number; className?: string }) {
   return <Box className={`chart-box ${className}`} sx={{ height }}><ResponsiveContainer width="100%" height="100%">{children}</ResponsiveContainer></Box>;
 }
 
 export function DataTooltip() {
-  return <Tooltip cursor={{ stroke: "#d1d5db", strokeDasharray: "4 4" }} contentStyle={{ border: "1px solid #e5e7eb", borderRadius: 12, background: "#fff", boxShadow: "0 10px 30px rgba(17, 24, 39, .12)", fontSize: 12 }} labelStyle={{ color: "#111827", fontWeight: 700, marginBottom: 4 }} itemStyle={{ color: "#229ed9" }} />;
+  return <Tooltip cursor={{ stroke: "var(--muted)", strokeDasharray: "4 4" }} contentStyle={{ border: "1px solid var(--line)", borderRadius: 12, background: "var(--surface)", boxShadow: "0 10px 30px rgba(0,0,0,.12)", fontSize: 12 }} labelStyle={{ color: "var(--ink)", fontWeight: 700, marginBottom: 4 }} itemStyle={{ color: "var(--ink-soft)" }} />;
 }
 
 export function Heatmap({ rows }: { rows: { weekday: string; values: number[] }[] }) {
