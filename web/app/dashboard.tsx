@@ -132,11 +132,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     <Box component="main" className="app-main">
       <Container maxWidth="xl" className="app-content" disableGutters>
         <header className="mobile-header"><Brand /><span className="mobile-status"><span className="live-dot" />Live</span></header>
-        <Box className="context-bar">
-          <span><strong>Public snapshot</strong></span>
-          <Link href="/data-quality">Privacy & limitations <ArrowOutwardRounded fontSize="inherit" /></Link>
-        </Box>
-         <Box className="page-body">{children}</Box>
+        <Box className="page-body">{children}</Box>
       </Container>
     </Box>
 
