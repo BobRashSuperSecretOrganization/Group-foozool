@@ -36,8 +36,33 @@ export async function GET(
   if (resource === "metadata") return Response.json(await load("metadata.json"));
   if (resource === "overview") return Response.json(await load("overview.json"));
   if (resource === "catalog-summary") return Response.json(await load("catalog-summary.json"));
+  if (resource === "search") {
+    const query = (url.searchParams.get("q") ?? "").toLocaleLowerCase();
+    const limit = Math.min(Math.max(numberParam(url.searchParams.get("limit"), 6), 1), 100);
+    const tracks = (await load("tracks.json")).items as Json[];
+    const people = (await load("people.json")).items as Json[];
+    const artistMap = new Map<string, Json>();
+    tracks.forEach(track => String(track.artists ?? track.artist ?? "").split(",").map(name => name.trim()).filter(Boolean).forEach(artist => {
+      if (!artist.toLocaleLowerCase().includes(query)) return;
+      const current = artistMap.get(artist) ?? { artist, tracks: 0, posts: 0, posters: 0, reactions: 0 };
+      current.tracks += 1;
+      current.posts += Number(track.n_posts ?? 0);
+      current.posters += Number(track.n_posters ?? 0);
+      current.reactions += Number(track.reactions ?? 0);
+      artistMap.set(artist, current);
+    }));
+    return Response.json({
+      artists: [...artistMap.values()].sort((a, b) => Number(b.posts) - Number(a.posts)).slice(0, limit),
+      songs: tracks.filter(track => `${track.artists ?? ""} ${track.title ?? ""}`.toLocaleLowerCase().includes(query)).slice(0, limit),
+      people: people.filter(person => String(person.display_name ?? "").toLocaleLowerCase().includes(query)).slice(0, limit),
+    });
+  }
   if (resource === "tracks" || resource === "songs") {
     const data = await load("tracks.json");
+    if (id) {
+      const track = data.items.find((item: Json) => String(item.id) === id);
+      return track ? Response.json({ track, activity: { posts: track.n_posts, posters: track.n_posters, reactions: track.reactions, first_posted: null, last_posted: null, monthly: [] }, artists: [{ artist: track.artists ?? track.artist, role: "main" }], people: [], reaction_breakdown: [], related: [] }) : Response.json({ detail: "Track not found" }, { status: 404 });
+    }
     const q = url.searchParams.get("q")?.toLocaleLowerCase() ?? "";
     const genre = url.searchParams.getAll("genre");
     const language = url.searchParams.getAll("language");
@@ -49,6 +74,13 @@ export async function GET(
       (match === "all" || item.match_status === match));
     data.total = data.items.length;
     return Response.json(listResponse(data, request));
+  }
+  if (resource === "artists" && id) {
+    const name = decodeURIComponent(id);
+    const tracks = (await load("tracks.json")).items as Json[];
+    const songs = tracks.filter(track => String(track.artists ?? track.artist ?? "").split(",").some(artist => artist.trim().toLocaleLowerCase() === name.toLocaleLowerCase()));
+    if (!songs.length) return Response.json({ detail: "Artist not found" }, { status: 404 });
+    return Response.json({ artist: { name, tracks: songs.length, posts: songs.reduce((sum, song) => sum + Number(song.n_posts ?? 0), 0), posters: songs.reduce((sum, song) => sum + Number(song.n_posters ?? 0), 0), reactions: songs.reduce((sum, song) => sum + Number(song.reactions ?? 0), 0), first_posted: null, last_posted: null }, songs, genres: [], languages: [], years: [], monthly: [], collaborators: [] });
   }
   if (resource === "people" || resource === "profiles") {
     if (id) {
