@@ -99,6 +99,9 @@ class PersonDetailResponse(Metadata):
     median_popularity: float | None
     emoji: dict[str, int]
     hours: dict[str, int]
+    taste_x: float | None = None
+    taste_y: float | None = None
+    taste_genre: str | None = None
 
 
 class EventListResponse(ListResponse[dict[str, Any]]):
@@ -355,6 +358,34 @@ def catalog_summary() -> dict[str, Any]:
     }})
 
 
+@app.get("/api/search", summary="Search public artists, tracks, and participants")
+def search(q: str = Query(..., min_length=2, max_length=100, pattern=r"^[\w\s.,'&()+:/-]*$"),
+           limit: int = Query(6, ge=1, le=10)) -> dict[str, Any]:
+    f = frames()
+    query = q.casefold()
+    tracks = _tracks(f)
+    main = f.track_artists[f.track_artists["role"] == "main"]
+    posts = f.posts
+    artist_posts = main.merge(posts[["track_id", "account_id", "n_reactions"]], on="track_id", how="inner")
+    artists = artist_posts.groupby("artist").agg(
+        tracks=("track_id", "nunique"), posts=("track_id", "size"),
+        posters=("account_id", "nunique"), reactions=("n_reactions", "sum"),
+    ).reset_index()
+    artists = artists[artists["artist"].fillna("").str.casefold().str.contains(query, regex=False)]
+    people = f.accounts.copy()
+    people["display_name"] = people.apply(lambda row: _display_name(row["id"], f), axis=1)
+    people = people[(people["display_name"].fillna("").str.casefold().str.contains(query, regex=False))]
+    ids = _public_people(f)
+    song_mask = tracks["title"].fillna("").str.casefold().str.contains(query, regex=False) | tracks["artists"].fillna("").str.casefold().str.contains(query, regex=False)
+    songs = tracks[song_mask].sort_values(["n_posts", "reactions"], ascending=False)
+    return _json({
+        "artists": _records(artists.sort_values(["posts", "tracks"], ascending=False).head(limit)),
+        "songs": _records(songs.head(limit)[["id", "title", "artists", "genre", "n_posts", "reactions"]]),
+        "people": _records(people.sort_values("n_posts", ascending=False).head(limit).assign(id=lambda rows: rows["id"].map(lambda value: ids.get(str(value), "listener-unknown")))[["id", "display_name", "n_posts", "n_reactions_given"]]),
+        "dataset_version": _metadata().dataset_version,
+    })
+
+
 @app.get("/api/tracks", response_model=TrackListResponse, summary="Search public track catalog")
 @app.get("/api/songs", response_model=TrackListResponse, include_in_schema=False)
 def tracks(q: str = Query("", max_length=100, pattern=r"^[\w\s.,'&()+:/-]*$"), genre: list[str] | None = Query(None, max_length=30), language: list[str] | None = Query(None, max_length=20),
@@ -370,6 +401,57 @@ def tracks(q: str = Query("", max_length=100, pattern=r"^[\w\s.,'&()+:/-]*$"), g
     cols = ["id", "artist", "artists", "featuring", "title", "version_tag", "genre", "subgenre", "language_name", "country", "release_year", "duration_s", "bpm", "popularity", "n_posts", "n_posters", "reactions", "match_status", "match_score"]
     m = _metadata()
     return _json({"items": _records(t.sort_values("n_posts", ascending=False).iloc[offset:offset + limit][cols]), "total": total, "offset": offset, "limit": limit, "has_more": offset + limit < total, "dataset_version": m.dataset_version})
+
+
+@app.get("/api/tracks/{track_id}", summary="Public track detail")
+def track_detail(track_id: int) -> dict[str, Any]:
+    f = frames()
+    t = _tracks(f)
+    row = t[t["id"] == track_id]
+    if row.empty:
+        raise HTTPException(404, "Track not found")
+    track = row.iloc[0]
+    posts = f.posts[f.posts["track_id"] == track_id].copy()
+    reactions = f.reaction_counts[f.reaction_counts["message_id"].isin(posts["message_id"])]
+    people = posts.groupby("account_id").size().rename("posts").reset_index()
+    public_ids = _public_people(f)
+    people["id"] = people["account_id"].map(lambda value: public_ids.get(str(value), "listener-unknown"))
+    people["display_name"] = people["account_id"].map(lambda value: _display_name(value, f))
+    artists = f.track_artists[f.track_artists["track_id"] == track_id].sort_values("position")
+    related = t[(t["id"] != track_id) & ((t["genre"] == track["genre"]) | (t["artists"].str.contains(str(track["artists"]), case=False, regex=False, na=False)))]
+    return _json({**_metadata().model_dump(), "track": _records(pd.DataFrame([track]))[0],
+        "activity": {"posts": len(posts), "posters": posts["account_id"].nunique(), "reactions": int(posts["n_reactions"].sum()),
+                     "first_posted": posts["dt"].min() if len(posts) else None, "last_posted": posts["dt"].max() if len(posts) else None,
+                     "monthly": _records(posts.groupby("month").size().rename("posts").reset_index())},
+        "artists": _records(artists[["artist", "role"]]),
+        "people": _records(people.sort_values("posts", ascending=False).head(20)[["id", "display_name", "posts"]]),
+        "reaction_breakdown": _records(reactions.groupby("emoji")["count"].sum().sort_values(ascending=False).head(12).rename("count").reset_index()),
+        "related": _records(related.sort_values(["n_posts", "reactions"], ascending=False).head(8)[["id", "title", "artists", "n_posts", "reactions"]])})
+
+
+@app.get("/api/artists/{artist_name:path}", summary="Public artist detail")
+def artist_detail(artist_name: str) -> dict[str, Any]:
+    f = frames()
+    main = f.track_artists[f.track_artists["role"] == "main"]
+    matches = main[main["artist"].fillna("").str.casefold() == artist_name.casefold()]
+    if matches.empty:
+        raise HTTPException(404, "Artist not found")
+    name = str(matches.iloc[0]["artist"])
+    track_ids = matches["track_id"].unique()
+    t = _tracks(f)
+    songs = t[t["id"].isin(track_ids)]
+    posts = f.posts[f.posts["track_id"].isin(track_ids)].merge(f.tracks, left_on="track_id", right_on="id", how="left")
+    collaborators = f.track_artists[(f.track_artists["track_id"].isin(track_ids)) & (f.track_artists["artist"].str.casefold() != name.casefold())]
+    collab_counts = collaborators.groupby("artist").agg(tracks=("track_id", "nunique")).reset_index().sort_values("tracks", ascending=False)
+    return _json({**_metadata().model_dump(), "artist": {"name": name, "tracks": len(songs), "posts": len(posts),
+        "posters": posts["account_id"].nunique(), "reactions": int(posts["n_reactions"].sum()),
+        "first_posted": posts["dt"].min() if len(posts) else None, "last_posted": posts["dt"].max() if len(posts) else None},
+        "songs": _records(songs.sort_values(["n_posts", "reactions"], ascending=False).head(20)[["id", "title", "artists", "genre", "language_name", "release_year", "n_posts", "reactions"]]),
+        "genres": _records(posts["genre"].value_counts().rename("posts").reset_index().rename(columns={"index": "genre"})),
+        "languages": _records(posts["language"].value_counts().rename("posts").reset_index().rename(columns={"index": "language"})),
+        "years": _records(posts.dropna(subset=["release_year"]).groupby("release_year").size().rename("posts").reset_index()),
+        "monthly": _records(posts.groupby("month").size().rename("posts").reset_index()),
+        "collaborators": _records(collab_counts.head(15))})
 
 
 @app.get("/api/people", response_model=PersonListResponse, summary="List public participants")
@@ -413,7 +495,22 @@ def person(account_id: str) -> dict[str, Any]:
     f = frames()
     internal_id, resolved_public_id = _resolve_account(account_id, f)
     s = taste.person_summary(f, internal_id)
-    return _json({"public_id": resolved_public_id, "display_name": _display_name(internal_id, f), **s, **_metadata(f).model_dump()})
+    taste_x = taste_y = None
+    taste_genre = None
+    profiles = taste.profiles(f, min_items=10) if all(hasattr(f, name) for name in ("tracks", "genres", "reactions")) else pd.DataFrame()
+    if len(profiles) >= 3 and internal_id in profiles.index:
+        matrix = profiles.to_numpy()
+        matrix = matrix / np.maximum(np.linalg.norm(matrix, axis=1, keepdims=True), 1e-9)
+        matrix = matrix - matrix.mean(0)
+        left, singular_values, _ = np.linalg.svd(matrix, full_matrices=False)
+        point = left[profiles.index.get_loc(internal_id), :2] * singular_values[:2]
+        taste_x, taste_y = float(point[0]), float(point[1])
+        genre_columns = [column for column in profiles.columns if column.startswith("g:")]
+        if genre_columns:
+            taste_genre = str(profiles.loc[internal_id, genre_columns].idxmax())[2:]
+    return _json({"public_id": resolved_public_id, "display_name": _display_name(internal_id, f),
+                  "taste_x": taste_x, "taste_y": taste_y, "taste_genre": taste_genre,
+                  **s, **_metadata(f).model_dump()})
 
 
 @app.get("/api/time", response_model=TimeResponse, summary="Aggregate posting time analysis")
