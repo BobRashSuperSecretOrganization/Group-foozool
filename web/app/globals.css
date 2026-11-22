@@ -27,7 +27,7 @@ button, a, input, select { touch-action: manipulation; }
 em { color: var(--accent); font-family: Allo, sans-serif; font-style: italic; font-weight: 400; letter-spacing: normal; }
 
 .app-shell { min-height: 100dvh; display: grid; grid-template-columns: 238px minmax(0, 1fr); }
-.desktop-sidebar { display: flex; flex-direction: column; gap: 10px; min-height: 100dvh; padding: max(28px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); border-right: 1px solid var(--line); background: var(--surface); }
+.desktop-sidebar { position: sticky; top: 0; display: flex; align-self: start; flex-direction: column; gap: 10px; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; padding: max(28px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); border-right: 1px solid var(--line); background: var(--surface); }
 .brand-lockup { display: inline-flex; align-items: center; gap: 10px; width: fit-content; font-size: 19px; font-weight: 800; letter-spacing: normal; }
 .brand-logo { display: block; width: 33px; height: 33px; object-fit: contain; filter: grayscale(1); }
 .sidebar-nav { display: grid; gap: 24px; }
