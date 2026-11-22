@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CloseRounded, InfoOutlined } from "@mui/icons-material";
+import { CloseRounded } from "@mui/icons-material";
 import { DataTable } from "./data/table";
 import { InteractiveNetwork } from "./interactive-network";
 import { GraphData, getApi } from "../lib/api";
@@ -55,7 +55,6 @@ export function GraphExplorerPage() {
   const top = url.get("top", "50");
   const state = useGraphData(`/api/graph?network=${network}&top=${top}`);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [helpOpen, setHelpOpen] = useState(false);
   const nodes = state.data?.nodes ?? [];
   const edges = state.data?.edges ?? [];
   const selectedNode = nodes.find((node) => node.id === selectedId);
@@ -92,12 +91,10 @@ export function GraphExplorerPage() {
         {nodes.length ? <InteractiveNetwork nodes={nodes} edges={edges.slice(0, 180)} label={`${network} relationship network`} selectedId={selectedId} onSelect={setSelectedId} /> : <div className="graph-empty">The network has no relationships yet.</div>}
 
         <div className="graph-top-chrome">
-          <div className="graph-stamp"><strong>FOOZOOL</strong><span>GROUP NETWORK</span></div>
           <div className="graph-filters">
              <GraphSelect label="Network" value={network} onChange={value => url.set("network", value)} options={[{ value: "reaction", label: "Who reacts to whom" }, { value: "taste", label: "Taste similarity" }]} />
              <GraphSelect label="Top people" value={top} onChange={value => url.set("top", value)} options={[{ value: "25", label: "25" }, { value: "50", label: "50" }, { value: "100", label: "100" }]} />
           </div>
-          <button className="graph-info-button" aria-label="Show graph guide" aria-expanded={helpOpen} onClick={() => setHelpOpen((value) => !value)}><InfoOutlined fontSize="small" /></button>
         </div>
 
         <div className="graph-stage-readout">
@@ -106,8 +103,6 @@ export function GraphExplorerPage() {
           <span>{network === "reaction" ? "reaction network" : "taste similarity"}</span>
         </div>
         <div className="graph-stage-legend"><span className="graph-legend-dot" />Size follows connection weight <i>·</i> drag to orbit · scroll to zoom</div>
-
-        {helpOpen && <div className="graph-help" role="status"><button aria-label="Close graph guide" onClick={() => setHelpOpen(false)}><CloseRounded fontSize="small" /></button><span className="section-kicker">How to read it</span><h2>Follow the ties.</h2><p>Drag to orbit the network. Scroll to move through its depth. Hover a node to bring it forward; click one to follow its nearby connections.</p></div>}
 
         {selectedNode && <aside className="network-inspector graph-inspector" aria-live="polite">
           <div className="inspector-topline"><span className="section-kicker">Selected listener</span><button className="graph-close-button" aria-label="Clear selection" onClick={() => setSelectedId(null)}><CloseRounded fontSize="small" /></button></div>
