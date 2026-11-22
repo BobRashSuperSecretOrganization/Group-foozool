@@ -230,6 +230,13 @@ function SearchField({ label, value, onChange }: { label: string; value: string;
   return <label className="filter-control search-field"><span>{label}</span><input type="search" value={value} onChange={event => onChange(event.target.value)} /></label>;
 }
 
+function LookupResult({ type, title, detail, onClick }: { type: string; title: string; detail: string; onClick: () => void }) {
+  return <button role="option" type="button" onClick={onClick}>
+    <span className="lookup-result-type">{type}</span>
+    <span className="lookup-result-copy"><strong>{title}</strong><small>{detail}</small></span>
+  </button>;
+}
+
 export function LookupPage() {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -257,9 +264,11 @@ export function LookupPage() {
         {debouncedQuery.length >= 2 && <div className="lookup-results" id="lookup-results" role="listbox">
           {state.loading && <div className="lookup-result-status">Searching…</div>}
           {!state.loading && !hasResults && <div className="lookup-result-status">No matches found.</div>}
-          {state.data?.people.length ? <div className="lookup-result-group"><span>People</span>{state.data.people.slice(0, 5).map(item => <button role="option" key={item.id} type="button" onClick={() => openResult("person", item.id)}><strong>{item.display_name}</strong><small>{item.n_posts} posts</small></button>)}</div> : null}
-          {state.data?.artists.length ? <div className="lookup-result-group"><span>Artists</span>{state.data.artists.slice(0, 3).map(item => <button role="option" key={item.artist} type="button" onClick={() => openResult("artist", item.artist)}><strong>{item.artist}</strong><small>{item.tracks} tracks · {item.posts} posts</small></button>)}</div> : null}
-          {state.data?.songs.length ? <div className="lookup-result-group"><span>Songs</span>{state.data.songs.slice(0, 3).map(item => <button role="option" key={item.id} type="button" onClick={() => openResult("song", item.id)}><strong>{item.title}</strong><small>{item.artists || "Unknown artist"} · {item.n_posts} posts</small></button>)}</div> : null}
+          {hasResults && <div className="lookup-result-list">
+            {state.data?.people.slice(0, 5).map(item => <LookupResult key={`person-${item.id}`} type="Person" title={item.display_name} detail={`${item.n_posts} posts`} onClick={() => openResult("person", item.id)} />)}
+            {state.data?.artists.slice(0, 3).map(item => <LookupResult key={`artist-${item.artist}`} type="Artist" title={item.artist} detail={`${item.tracks} tracks · ${item.posts} posts`} onClick={() => openResult("artist", item.artist)} />)}
+            {state.data?.songs.slice(0, 3).map(item => <LookupResult key={`song-${item.id}`} type="Song" title={item.title} detail={`${item.artists || "Unknown artist"} · ${item.n_posts} posts`} onClick={() => openResult("song", item.id)} />)}
+          </div>}
           {hasResults && <button className="lookup-view-all" type="button" onClick={() => router.push(`/search?q=${encodeURIComponent(debouncedQuery)}`)}>View all results</button>}
         </div>}
       </div>
