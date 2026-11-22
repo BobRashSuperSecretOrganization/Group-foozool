@@ -18,6 +18,7 @@ import {
   YAxis,
 } from "recharts";
 import {
+  ArrowBackRounded,
   ArrowOutwardRounded,
   FactCheckRounded,
   GroupsRounded,
@@ -28,6 +29,7 @@ import {
   MoreHorizRounded,
   QueryStatsRounded,
   ScheduleRounded,
+  SearchRounded,
   ScienceRounded,
 } from "@mui/icons-material";
 import {
@@ -47,7 +49,7 @@ import { GraphExplorerPage } from "../components/graph-explorer-page";
 import { ErrorState } from "../components/feedback/error-state";
 import { EmptyState } from "../components/feedback/empty-state";
 import { LoadingState } from "../components/feedback/loading-state";
-import { CatalogSummary, Event, getApi, ListResponse, Overview, Person, PersonDetail, QualityData, TheoryData, TimeData, Track } from "../lib/api";
+import { CatalogSummary, Event, getApi, ListResponse, Overview, Person, PersonDetail, QualityData, SearchResponse, TheoryData, TimeData, Track } from "../lib/api";
 
 type NavItemDefinition = readonly [string, string];
 
@@ -231,16 +233,50 @@ function SearchField({ label, value, onChange }: { label: string; value: string;
 export function LookupPage() {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedQuery(query.trim()), 280);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
+  const state = useApi<SearchResponse>(debouncedQuery.length >= 2 ? `/api/search?q=${encodeURIComponent(debouncedQuery)}` : null);
+  const hasResults = Boolean(state.data && (state.data.artists.length || state.data.songs.length || state.data.people.length));
+  const openResult = (type: "artist" | "song" | "person", value: string | number) => {
+    router.push(type === "artist" ? `/artists/${encodeURIComponent(String(value))}` : type === "song" ? `/songs/${value}` : `/people/${value}`);
+    setQuery("");
+  };
   return <main className="lookup-page">
     <div className="lookup-content">
       <div className="lookup-brand"><img src="/compusic-logo-no-bg.png" alt="Foozool" /></div>
       <div className="lookup-intro"><h1>Search the archive</h1><p>Find a person, song, or artist.</p></div>
-      <form className="lookup-search-action" aria-label="Search the archive" onSubmit={event => { event.preventDefault(); const value = query.trim(); router.push(value ? `/songs-artists?q=${encodeURIComponent(value)}` : "/songs-artists"); }}>
-        <input aria-label="Search anything" type="search" placeholder="Search anything" value={query} onChange={event => setQuery(event.target.value)} />
-        <button type="submit" aria-label="Search">→</button>
-      </form>
+      <div className="lookup-search-wrap">
+        <form className="lookup-search-action" aria-label="Search the archive" onSubmit={event => { event.preventDefault(); if (debouncedQuery) router.push(`/search?q=${encodeURIComponent(debouncedQuery)}`); }}>
+          <SearchRounded className="lookup-search-icon" fontSize="small" />
+          <input aria-label="Search anything" aria-autocomplete="list" aria-controls="lookup-results" aria-expanded={debouncedQuery.length >= 2} autoComplete="off" type="search" placeholder="Search anything" value={query} onChange={event => setQuery(event.target.value)} />
+          {query && <button className="lookup-clear" type="button" aria-label="Clear search" onClick={() => setQuery("")}>×</button>}
+        </form>
+        {debouncedQuery.length >= 2 && <div className="lookup-results" id="lookup-results" role="listbox">
+          {state.loading && <div className="lookup-result-status">Searching…</div>}
+          {!state.loading && !hasResults && <div className="lookup-result-status">No matches found.</div>}
+          {state.data?.people.length ? <div className="lookup-result-group"><span>People</span>{state.data.people.slice(0, 5).map(item => <button role="option" key={item.id} type="button" onClick={() => openResult("person", item.id)}><strong>{item.display_name}</strong><small>{item.n_posts} posts</small></button>)}</div> : null}
+          {state.data?.artists.length ? <div className="lookup-result-group"><span>Artists</span>{state.data.artists.slice(0, 3).map(item => <button role="option" key={item.artist} type="button" onClick={() => openResult("artist", item.artist)}><strong>{item.artist}</strong><small>{item.tracks} tracks · {item.posts} posts</small></button>)}</div> : null}
+          {state.data?.songs.length ? <div className="lookup-result-group"><span>Songs</span>{state.data.songs.slice(0, 3).map(item => <button role="option" key={item.id} type="button" onClick={() => openResult("song", item.id)}><strong>{item.title}</strong><small>{item.artists || "Unknown artist"} · {item.n_posts} posts</small></button>)}</div> : null}
+          {hasResults && <button className="lookup-view-all" type="button" onClick={() => router.push(`/search?q=${encodeURIComponent(debouncedQuery)}`)}>View all results</button>}
+        </div>}
+      </div>
     </div>
   </main>;
+}
+
+export function SearchResultsPage() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const query = params.get("q")?.trim() ?? "";
+  const state = useApi<SearchResponse>(query.length >= 2 ? `/api/search?q=${encodeURIComponent(query)}&limit=100` : null);
+  return <main className="search-results-page"><Link className="back-link" href="/"><ArrowBackRounded fontSize="small" />Back to main</Link><div className="search-results-heading"><span className="page-kicker">Archive search</span><h1>Results for “{query}”</h1></div><State {...state} />{state.data && <section className="search-results-grid">
+    <Card><CardTitle kicker={`${state.data.people.length} matches`}>People</CardTitle><div className="detail-list">{state.data.people.map(item => <Link href={`/people/${item.id}`} key={item.id}><span>{item.display_name}<small>{item.n_reactions_given} reactions given</small></span><strong>{item.n_posts}</strong></Link>)}</div>{!state.data.people.length && <EmptyState title="No people found." />}</Card>
+    <Card><CardTitle kicker={`${state.data.artists.length} matches`}>Artists</CardTitle><div className="detail-list">{state.data.artists.map(item => <Link href={`/artists/${encodeURIComponent(item.artist)}`} key={item.artist}><span>{item.artist}<small>{item.tracks} tracks · {item.posters} listeners</small></span><strong>{item.posts}</strong></Link>)}</div>{!state.data.artists.length && <EmptyState title="No artists found." />}</Card>
+    <Card className="span-2"><CardTitle kicker={`${state.data.songs.length} matches`}>Songs</CardTitle><div className="detail-list">{state.data.songs.map(item => <Link href={`/songs/${item.id}`} key={item.id}><span>{item.title}<small>{item.artists || "Unknown artist"} · {item.genre || "Genre unknown"}</small></span><strong>{item.n_posts}</strong></Link>)}</div>{!state.data.songs.length && <EmptyState title="No songs found." />}</Card>
+  </section>}</main>;
 }
 
 function Pager({ page, hasMore, onChange }: { page: number; hasMore: boolean; onChange: (page: number) => void }) {
