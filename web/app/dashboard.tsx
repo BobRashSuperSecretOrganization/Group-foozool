@@ -26,6 +26,7 @@ import {
   InsightsRounded,
   LibraryMusicRounded,
   MoreHorizRounded,
+  QueryStatsRounded,
   ScheduleRounded,
   ScienceRounded,
 } from "@mui/icons-material";
@@ -53,11 +54,11 @@ type NavItemDefinition = readonly [string, string];
 export const navGroups: { label: string; items: readonly NavItemDefinition[] }[] = [
   {
     label: "Look up",
-    items: [["/songs-artists", "Songs & artists"], ["/people", "People"]],
+    items: [["/", "Main"], ["/songs-artists", "Songs & artists"], ["/people", "People"]],
   },
   {
     label: "Statistics",
-    items: [["/statistics", "Overview"], ["/time-events", "Time"], ["/insights", "Insights"]],
+    items: [["/statistics", "Stats"], ["/time-events", "Time"], ["/insights", "Insights"]],
   },
   {
     label: "More",
@@ -68,7 +69,8 @@ export const navGroups: { label: string; items: readonly NavItemDefinition[] }[]
 export const nav = navGroups.flatMap(group => group.items);
 
 const navIcons: Record<string, typeof HomeRounded> = {
-  "/statistics": HomeRounded,
+  "/": HomeRounded,
+  "/statistics": QueryStatsRounded,
   "/songs-artists": LibraryMusicRounded,
   "/people": GroupsRounded,
   "/time-events": ScheduleRounded,
