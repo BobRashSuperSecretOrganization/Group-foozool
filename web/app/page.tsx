@@ -1,2 +1,1 @@
-import { LookupPage } from "./dashboard";
-export default LookupPage;
+export { default } from "./wrapped/page";
