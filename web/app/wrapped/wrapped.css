@@ -125,7 +125,7 @@
 .cw-error { font-size: 12px; line-height: 1.4; color: #ffb1c4; margin: 8px 0; }
 @keyframes cw-enter { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 600px) {
-  .cw-app { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-  .cw-story { border-radius: 0 0 10px 10px; padding-inline: 16px; }
+  .cw-app { padding: max(24px, env(safe-area-inset-top)) 0 env(safe-area-inset-bottom); }
+  .cw-story { border-radius: 16px; padding-inline: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .cw-app * { animation: none !important; transition: none !important; } }
