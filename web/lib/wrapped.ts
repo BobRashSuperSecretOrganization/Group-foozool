@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-export type WrappedPerson = { id: string; name: string };
+export type WrappedPerson = { id: string; name: string; sharedCount?: number };
 export type WrappedData = {
   year: number;
   person: WrappedPerson;
@@ -16,20 +16,26 @@ export type WrappedData = {
 };
 export type WrappedResponse =
   | { status: "ok"; wrapped: WrappedData }
-  | { status: "choose"; candidates: WrappedPerson[] }
+  | { status: "choose"; candidates: WrappedPerson[]; total: number }
   | { status: "empty"; person: WrappedPerson; cutoff: string; message: string }
   | { status: "not_found"; message: string };
 
-const normalize = (value: string) => value.normalize("NFKC").trim().replace(/^@/, "").toLocaleLowerCase();
+export const normalize = (value: string) => value.normalize("NFKD").toLowerCase()
+  .replace(/[يى]/g, "ی").replace(/ك/g, "ک")
+  .replace(/[\p{M}\p{Cf}]/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-export async function findWrapped(query: string, id?: string | null): Promise<WrappedResponse> {
+export async function findWrapped(query: string, id?: string | null, search = false): Promise<WrappedResponse> {
   const data = JSON.parse(await readFile(path.join(process.cwd(), "data/runtime/wrapped-2026.json"), "utf8")) as { people: WrappedData[]; cutoff: string };
   const value = normalize(query);
-  if (!id && (!value || value.length > 100)) return { status: "not_found", message: "Enter your Telegram display name or username." };
-  const exact = data.people.filter(item => id ? item.person.id === id : normalize(item.person.name) === value);
-  const matches = exact.length ? exact : id ? [] : data.people.filter(item => normalize(item.person.name).includes(value));
-  if (!matches.length) return { status: "not_found", message: "No matching member found. Try your Telegram display name; usernames are only searchable when included in the display name." };
-  if (matches.length > 1) return { status: "choose", candidates: matches.slice(0, 30).map(item => item.person) };
+  if (!id && (!value || value.length > 100)) return { status: "not_found", message: "Enter part of your Telegram display name (up to 100 characters)." };
+  const tokens = value.split(/\s+/);
+  const matches = data.people.filter(item => id ? item.person.id === id : tokens.every(token => normalize(item.person.name).includes(token)))
+    .sort((a, b) => {
+      const rank = (item: WrappedData) => normalize(item.person.name) === value ? 0 : normalize(item.person.name).startsWith(value) ? 1 : 2;
+      return rank(a) - rank(b) || Number(b.sharedCount > 0) - Number(a.sharedCount > 0) || a.person.name.localeCompare(b.person.name) || a.person.id.localeCompare(b.person.id);
+    });
+  if (!matches.length) return { status: "not_found", message: "No matching members. Try part of your Telegram display name, in English or Persian. Separate usernames aren’t in this archive." };
+  if (!id && (search || matches.length > 1)) return { status: "choose", total: matches.length, candidates: matches.slice(0, 20).map(item => ({ ...item.person, sharedCount: item.sharedCount })) };
   const wrapped = matches[0];
   if (!wrapped.sharedCount) return { status: "empty", person: wrapped.person, cutoff: data.cutoff, message: `No music shares found for you in 2026 through ${data.cutoff}. Try another name.` };
   return { status: "ok", wrapped };
