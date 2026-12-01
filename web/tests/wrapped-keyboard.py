@@ -19,13 +19,13 @@ with sync_playwright() as p:
           document.startViewTransition = undefined;
           const animate = Element.prototype.animate;
           Element.prototype.animate = function(...args) {
-            const a = animate.apply(this, args); if (args[0].some(frame => 'transform' in frame)) { a.pause(); window.flights.push(a); } return a;
+            const a = animate.apply(this, args); a.pause(); window.flights.push(a); return a;
           };
         }''')
         page.get_by_role('button', name='Get your wrapped').click()
-        page.wait_for_function('window.flights.length === 2')
+        page.wait_for_function('window.flights.length === 3')
         expect(page.get_by_role('combobox')).not_to_be_visible()
-        expect(page.locator('.cw-app > .cw-brand-title')).to_have_text('compusic')
+        assert [el.replace('\n', '') for el in page.locator('.cw-app > .cw-brand-title').all_text_contents()] == ['2026Wrapped', 'Compusic']
         page.evaluate('window.flights.forEach(a => a.currentTime = 450)')
         assert page.locator('.cw-app > .cw-logo').bounding_box()['width'] > page.locator('.cw-story-toolbar .cw-logo').bounding_box()['width']
         page.evaluate('window.flights.forEach(a => a.finish())')
@@ -38,6 +38,11 @@ with sync_playwright() as p:
         before = input_layout()
         field.fill('a')
         expect(page.get_by_role('option').first).to_be_visible()
+        cards = page.get_by_role('option')
+        first, second = cards.nth(0).bounding_box(), cards.nth(1).bounding_box()
+        assert abs(first['y'] + first['height'] - second['y']) < 1
+        assert cards.first.get_by_role('button').evaluate('el => getComputedStyle(el).borderBottomLeftRadius') == '0px'
+        assert cards.nth(1).get_by_role('button').evaluate('el => getComputedStyle(el).borderTopLeftRadius') == '0px'
         page.evaluate("Object.defineProperty(visualViewport, 'height', {configurable:true, value:360}); visualViewport.dispatchEvent(new Event('resize'))")
         assert input_layout() == before
         if width == 375:
@@ -47,9 +52,10 @@ with sync_playwright() as p:
         expect(page.get_by_role('option').last).to_be_in_viewport()
         field.fill('kiyarash')
         expect(page.get_by_role('option')).to_have_count(1)
+        assert page.get_by_role('option').get_by_role('button').evaluate('el => getComputedStyle(el).borderRadius') == '14px'
         page.get_by_role('option').get_by_role('button').click()
         expect(page.get_by_role('button', name='Close stories')).to_be_visible()
-        assert page.evaluate('window.flights.length') == 2  # No second branding animation.
+        assert page.evaluate('window.flights.length') == 3  # No second branding animation.
         page.get_by_role('button', name='Close stories').click()
         expect(field).to_have_value('kiyarash')
         page.get_by_role('button', name='Back to home').click()

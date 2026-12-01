@@ -23,7 +23,6 @@ function Logo({ large = false }: { large?: boolean }) {
 function Ribbons() { return <div className="cw-ribbons" aria-hidden="true"><div /><div /></div>; }
 
 export default function WrappedPage() {
-  const [brandReady, setBrandReady] = useState(false);
   const [screen, setScreen] = useState<'home' | 'search'>('home');
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
@@ -90,7 +89,7 @@ export default function WrappedPage() {
   useEffect(() => { setNotice(''); }, [step]);
   useEffect(() => { if (progress >= 100) { setStep(s => Math.min(s + 1, total - 1)); setProgress(0); } }, [progress, total]);
   function move(direction: number) { setStep(s => Math.max(0, Math.min(total - 1, s + direction))); setProgress(0); }
-  function close() { selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setProgress(0); setNotice(''); if (data?.scope === 'group') { setScreen('home'); setBrandReady(false); } else setTimeout(() => input.current?.focus(), 0); }
+  function close() { selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setProgress(0); setNotice(''); if (data?.scope === 'group') { setScreen('home'); } else setTimeout(() => input.current?.focus(), 0); }
   useEffect(() => {
     if (!data) return;
     function key(e: KeyboardEvent) {
@@ -129,20 +128,6 @@ export default function WrappedPage() {
     const reveal = () => setScreen('search');
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { reveal(); setTimeout(() => input.current?.focus({ preventScroll: true }), 0); }
     else {
-      setEntering(true);
-      const title = app.current!.querySelector<HTMLElement>('.cw-entry-title .cw-brand-title')!;
-      let titleAnimation = title.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, easing: 'ease-in-out', fill: 'forwards' });
-      const cancelTitle = () => titleAnimation.cancel();
-      controller.signal.addEventListener('abort', cancelTitle, { once: true });
-      try {
-        await titleAnimation.finished.catch(() => {});
-        if (controller.signal.aborted) return;
-        flushSync(() => setBrandReady(true));
-        titleAnimation.cancel();
-        titleAnimation = title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-in-out' });
-        await titleAnimation.finished.catch(() => {});
-      } finally { controller.signal.removeEventListener('abort', cancelTitle); }
-      if (controller.signal.aborted) return;
       const selectors = ['.cw-logo', '.cw-brand-title'];
       // Keep the entry branding visible while the destination layout is measured.
       const flights = selectors.map(selector => {
@@ -174,9 +159,25 @@ export default function WrappedPage() {
           const to = `translate(${destination.left}px, ${destination.top}px) scale(${destination.width / rect.width}, ${destination.height / rect.height})`;
           animations.push(ghost.animate([
             { transform: from, opacity: 1 },
-            { transform: to, opacity: 1 },
+            ...(index === 1 ? [{ offset: .45, opacity: 0 }] : []),
+            { transform: to, opacity: index === 0 ? 1 : 0 },
           ], timing));
-
+          if (index === 1) {
+            const wordmark = target.cloneNode(true) as HTMLElement;
+            Object.assign(wordmark.style, {
+              position: 'fixed', zIndex: '50', pointerEvents: 'none',
+              left: '0', top: '0', margin: '0', color: '#fff', fontSize: '16px',
+              fontWeight: '800', letterSpacing: '-.7px', transformOrigin: 'top left',
+            });
+            wordmark.setAttribute('aria-hidden', 'true');
+            app.current!.append(wordmark);
+            flights.push({ ghost: wordmark, rect: destination });
+            animations.push(wordmark.animate([
+              { transform: `${from} scale(${rect.width / destination.width})`, opacity: 0 },
+              { offset: .45, opacity: 0 },
+              { transform: `translate(${destination.left}px, ${destination.top}px)`, opacity: 1 },
+            ], timing));
+          }
         });
         await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
       } finally {
@@ -191,7 +192,7 @@ export default function WrappedPage() {
   }
   function home() {
     selection.current?.abort(); setEntering(false); setLoading(false); setData(null);
-    setScreen('home'); setBrandReady(false); setError(''); setProgress(0); setNotice('');
+    setScreen('home'); setError(''); setProgress(0); setNotice('');
   }
   async function groupWrapped() {
     selection.current?.abort();
@@ -227,20 +228,20 @@ export default function WrappedPage() {
       <Ribbons />
       {data ? <>
         <div className="cw-story-progress" aria-label={`Story ${step + 1} of ${total}`}>{Array.from({ length: total }, (_, i) => <button key={i} aria-label={`Go to story ${i + 1}`} aria-current={step === i ? 'step' : undefined} onClick={() => { setStep(i); setProgress(0); }}><span style={{ width: `${i < step ? 100 : i === step ? progress : 0}%` }} /></button>)}</div>
-        <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">compusic</span></a><span><bdi>{data.person.name}</bdi>’s {data.year}</span><div><button className="cw-icon-button" autoFocus onClick={() => setPaused(p => !p)} aria-label={paused ? 'Resume stories' : 'Pause stories'}>{paused ? <PlayArrowRounded /> : <PauseRounded />}</button><button className="cw-icon-button" onClick={close} aria-label="Close stories"><CloseRounded /></button></div></header>
+        <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a><span><bdi>{data.person.name}</bdi>’s {data.year}</span><div><button className="cw-icon-button" autoFocus onClick={() => setPaused(p => !p)} aria-label={paused ? 'Resume stories' : 'Pause stories'}>{paused ? <PlayArrowRounded /> : <PauseRounded />}</button><button className="cw-icon-button" onClick={close} aria-label="Close stories"><CloseRounded /></button></div></header>
         <div className="cw-story-content" key={step} aria-live="polite">
           {stories[step].content}
         </div>
         <footer className="cw-story-bottom"><button className="cw-icon-button" onClick={() => move(-1)} disabled={step === 0} aria-label="Previous story"><ArrowBackRounded /></button><span>{data.year} so far · through {cutoff}</span><button className="cw-icon-button" onClick={() => move(1)} disabled={step === total - 1} aria-label="Next story"><ArrowForwardRounded /></button></footer>
       </> : screen === 'home' ? <div className="cw-entry-content">
-        <Logo large /><h1 className="cw-entry-title"><span className="cw-brand-title">{brandReady ? 'compusic' : <>2026<br />Wrapped</>}</span></h1>
+        <Logo large /><h1 className="cw-brand-title">2026<br />Wrapped</h1>
         <div className="cw-home-actions">
           <button className="cw-primary-button" disabled={loading || entering} onClick={() => void enterSearch()}>Get your wrapped<ArrowForwardRounded /></button>
           <button className="cw-secondary-button" disabled={loading || entering} onClick={() => void groupWrapped()}>{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</button>
           {error && <p className="cw-error" role="alert">{error}</p>}
         </div>
       </div> : <>
-        <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">compusic</span></a><span>2026 Wrapped</span><button className="cw-icon-button" aria-label="Back to home" onClick={home}><CloseRounded /></button></header>
+        <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a><span>2026 Wrapped</span><button className="cw-icon-button" aria-label="Back to home" onClick={home}><CloseRounded /></button></header>
         <div className="cw-search-content">
           <form className="cw-search" onSubmit={e => { e.preventDefault(); if (active >= 0 && candidates[active]) void lookup(candidates[active]); }}>
             <div className="cw-input"><SearchRounded /><input ref={input} id="telegram-name" aria-label="Name on Telegram" type="text" role="combobox" aria-autocomplete="list" aria-expanded={candidates.length > 0} aria-controls="cw-members" aria-activedescendant={active >= 0 ? `cw-member-${active}` : undefined} aria-describedby="cw-search-status" autoComplete="off" autoCapitalize="none" spellCheck={false} value={name} onChange={e => changeName(e.target.value)} onKeyDown={e => {
