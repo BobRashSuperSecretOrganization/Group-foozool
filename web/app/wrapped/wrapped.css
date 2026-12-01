@@ -203,3 +203,6 @@
   .cw-search-page .cw-story-toolbar { margin-top: 0; }
   .cw-search-content { padding-top: 16px; }
 }
+
+.cw-entry-title { display: grid; place-items: center; min-height: 1.96em; }
+.cw-entry-title .cw-brand-title { display: block; }
