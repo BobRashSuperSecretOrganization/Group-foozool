@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#161619"><link rel="icon" href="data:,">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+  <title>Rewind · Your 2026 listening recap</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <header class="mast"><a href="./" class="brand"><i aria-hidden="true">◀◀</i> Rewind</a><span>2026 listening recap</span></header>
+  <main>
+    <section class="poster" id="poster" aria-label="Listening recap">
+      <div class="story">
+        <nav id="stories" aria-label="Recap chapters">
+          <button data-story="0" aria-current="step">Overview</button>
+          <button data-story="1">Top track</button>
+          <button data-story="2">Top genre</button>
+        </nav>
+        <div class="copy" aria-live="polite">
+          <h1 id="headline"></h1><p id="stat"></p><p id="caption"></p>
+        </div>
+        <button id="next" class="primary">Next chapter</button>
+      </div>
+      <div class="stage">
+        <div class="grooves" aria-hidden="true"></div>
+        <button type="button" class="record-button" aria-label="Play selected track" aria-pressed="false">
+          <canvas id="player" aria-hidden="true"></canvas>
+        </button>
+        <div class="record-info">
+          <button type="button" id="previous-track" aria-label="Previous track">‹</button>
+          <span id="record-track"></span>
+          <button type="button" id="next-track" aria-label="Next track">›</button>
+        </div>
+        <p id="error" role="alert" hidden></p>
+      </div>
+    </section>
+    <section class="rotation" aria-labelledby="rotation-heading">
+      <div class="section-top"><div><p class="label">Listening history · Sample data</p><h2 id="rotation-heading">Heavy rotation</h2></div>
+        <div class="transport"><label>Volume <input type="range" id="volume" min="0" max="100" value="50"></label>
+        <button id="listen" aria-pressed="false">Play preview</button></div>
+      </div>
+      <div id="tracks" aria-label="Select a track"></div>
+    </section>
+    <details id="examples"><summary>Explore the code</summary>
+      <div class="source-tabs" aria-label="Example files"></div>
+      <p id="source-note"></p><pre><code id="source"></code></pre>
+    </details>
+  </main>
+  <script type="module" src="./src/app.js"></script>
+</body></html>

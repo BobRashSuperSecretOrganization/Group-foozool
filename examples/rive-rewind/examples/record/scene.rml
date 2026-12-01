@@ -1,0 +1,49 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Record" width="300" height="300" id="0:2" styleId="0:5" defaultStateMachineId="0:7">
+    <LayoutComponentStyle name="Record style" id="0:5"/>
+    <Node name="Turntable" x="150" y="150" id="0:14">
+      <Shape name="Spindle">
+        <Ellipse width="10" height="10"/>
+        <Fill><SolidColor colorValue="FF18181B"/></Fill>
+      </Shape>
+      <Shape name="Label stripe" y="-25">
+        <Rectangle width="20" height="6"/>
+        <Fill><SolidColor colorValue="FF18181B"/></Fill>
+      </Shape>
+      <Shape name="Center label">
+        <Ellipse width="88" height="88"/>
+        <Fill><SolidColor colorValue="FFCAFA42"/></Fill>
+      </Shape>
+      <Shape name="Grooves">
+        <Ellipse width="204" height="204"/>
+        <Ellipse width="218" height="218"/>
+        <Ellipse width="232" height="232"/>
+        <Stroke thickness="2"><SolidColor colorValue="FF59585E"/></Stroke>
+      </Shape>
+      <Shape name="Vinyl">
+        <Ellipse width="256" height="256"/>
+        <Fill><SolidColor colorValue="FF252429"/></Fill>
+      </Shape>
+      <Shape name="Sleeve">
+        <Star width="286" height="286" points="24" innerRadius="0.93"/>
+        <Fill><SolidColor colorValue="FFFF765C"/></Fill>
+      </Shape>
+    </Node>
+    <StateMachine name="Playback" id="0:7">
+      <StateMachineLayer name="Disc">
+        <EntryState><StateTransition stateToId="0:12"/></EntryState>
+        <AnyState x="160" y="-100"/>
+        <ExitState x="320" y="-100"/>
+        <AnimationState x="160" animationId="0:6" id="0:12"/>
+      </StateMachineLayer>
+    </StateMachine>
+    <LinearAnimation name="Turn" duration="180" fps="60" loopValue="loop" id="0:6">
+      <KeyedObject objectId="0:14">
+        <KeyedProperty property="rotation">
+          <KeyFrameDouble frame="0" value="0" interpolationType="linear"/>
+          <KeyFrameDouble frame="180" value="6.283185"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+</Rive>

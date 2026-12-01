@@ -1,0 +1,19 @@
+{
+  "name": "rive-rewind",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "generate:record": "node examples/record/build-record.mjs",
+    "generate:walk": "node examples/walk/build-walk.mjs"
+  },
+  "dependencies": {
+    "@rive-app/canvas": "2.55.1",
+    "motion": "14.14.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.0"
+  }
+}
