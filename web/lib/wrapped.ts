@@ -3,6 +3,8 @@ import path from "node:path";
 
 export type WrappedPerson = { id: string; name: string; sharedCount?: number };
 export type WrappedData = {
+  scope?: "group";
+  memberCount?: number;
   year: number;
   person: WrappedPerson;
   sharedCount: number;
@@ -56,4 +58,10 @@ export async function findWrapped(query: string, id?: string | null, search = fa
   const wrapped = matches[0];
   if (!wrapped.sharedCount) return { status: "empty", person: wrapped.person, cutoff: data.cutoff, message: `No music shares found for you in 2026 through ${data.cutoff}. Try another name.` };
   return { status: "ok", wrapped };
+}
+
+export async function findGroupWrapped(): Promise<WrappedResponse> {
+  const data = JSON.parse(await readFile(path.join(process.cwd(), "data/runtime/wrapped-2026.json"), "utf8")) as { group?: WrappedData };
+  if (!data.group) throw new Error('Group Wrapped artifact is missing');
+  return { status: "ok", wrapped: data.group };
 }

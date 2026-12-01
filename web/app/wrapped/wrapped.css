@@ -170,3 +170,16 @@
 .cw-recap-persona { display: block; font-size: 12px; margin-top: 5px; }
 .cw-recap p strong { font-size: 4.5cqw; }
 .cw-months span { font-size: 8px; }
+
+.cw-home-actions { display: flex; flex-direction: column; gap: 12px; width: min(100%, 300px); }
+.cw-primary-button, .cw-secondary-button { display: flex; align-items: center; justify-content: center; gap: 16px; width: 100%; min-height: 52px; padding: 14px 20px; border-radius: 28px; font-size: 15px; font-weight: 700; }
+.cw-primary-button { border: 1px solid #ffc3eb; background: #ffc3eb; color: #251020; }
+.cw-primary-button:hover { background: #ffd9f3; }
+.cw-secondary-button { border: 1px solid #ffffff50; background: #ffffff0a; color: #fff; }
+.cw-secondary-button:hover { background: #ffffff18; }
+.cw-primary-button:active, .cw-secondary-button:active { opacity: .8; }
+.cw-search-page .cw-story-toolbar { margin-top: 20px; }
+.cw-search-content { display: flex; flex: 1; min-height: 0; padding: 24px 2cqw 8px; }
+.cw-search-page .cw-search { display: flex; flex-direction: column; min-height: 0; }
+.cw-search-page .cw-input { flex-shrink: 0; }
+.cw-search-page .cw-search-results { flex: 1; height: auto; min-height: 0; max-height: max(80px, calc(var(--cw-viewport-height, 100svh) - 210px)); }

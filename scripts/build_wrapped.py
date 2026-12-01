@@ -72,7 +72,10 @@ def build_wrapped(database: Path | None = None) -> dict:
         return [{**identities[key], 'count': counts[key]} for key in ranked(counts)[:3]]
 
     people, profiles, artist_owners, artist_months_by_person = [], {}, defaultdict(set), {}
-    for account in accounts:
+    group_id = '__compusic_group__'
+    identities[group_id] = {'id': 'group', 'name': 'Compusic'}
+    posts_by_person[group_id] = rows
+    for account in [*accounts, {'id': group_id}]:
         uid = account['id']
         posts = posts_by_person[uid]
         artists, genres, months, tracks = Counter(), Counter(), Counter(), {}
@@ -89,7 +92,8 @@ def build_wrapped(database: Path | None = None) -> dict:
                 artists[key] += 1
                 artist_tracks[key].add(row['track_id'])
                 artist_months[key].add(month)
-                artist_owners[key].add(uid)
+                if uid != group_id:
+                    artist_owners[key].add(uid)
             if row['track_id'] is not None:
                 track = tracks.setdefault(row['track_id'], {'title': row['title'] or 'Untitled track',
                     'artist': row['display_artist'] or 'Unknown artist', 'count': 0, 'reactions': 0})
@@ -104,7 +108,7 @@ def build_wrapped(database: Path | None = None) -> dict:
                 covered += 1
                 for key in keys:
                     profile[key] += 1 / len(keys)
-        if len(tracks) >= 15 and len(profile) >= 3 and covered / len(tracks) >= .6:
+        if uid != group_id and len(tracks) >= 15 and len(profile) >= 3 and covered / len(tracks) >= .6:
             profiles[uid] = profile
         artist_months_by_person[uid] = artist_months
         order = sorted(tracks, key=lambda tid: (-tracks[tid]['reactions'], tracks[tid]['title'], tid))
@@ -174,6 +178,8 @@ def build_wrapped(database: Path | None = None) -> dict:
                                'attributedReceived': attributed[uid], 'complete': attributed[uid] == sum(row['n_reactions'] or 0 for row in posts)},
             'twin': None, 'standout': None, 'persona': persona, 'cutoff': cutoff,
         })
+    group = people.pop()
+    group.update(scope='group', memberCount=sum(bool(posts_by_person[a['id']]) for a in accounts))
     by_uid = dict(zip((a['id'] for a in accounts), people))
     matches = {}
     for uid, profile in profiles.items():
@@ -210,7 +216,7 @@ def build_wrapped(database: Path | None = None) -> dict:
             person['standout'] = {'value': days, 'label': 'different days with a music share', 'detail': 'Your contribution, one day at a time.'}
     return {'year': YEAR, 'timezone': str(TZ), 'cutoff': cutoff,
             'reactionScope': 'Recorded reactions on music posts shared during the recap period; reaction dates may differ.',
-            'people': people}
+            'people': people, 'group': group}
 
 
 def main() -> None:

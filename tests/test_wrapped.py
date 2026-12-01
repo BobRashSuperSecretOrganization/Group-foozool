@@ -188,3 +188,29 @@ def test_standout_and_persona_are_backed_by_facts(tmp_path):
     assert person['persona']['title'] == 'The Genre Jumper'
     assert person['standout']['value'] == 5
     assert person['standout']['label'] == 'artists only you shared'
+
+
+def test_group_counts_distinct_tracks_across_members_and_scopes_to_year(tmp_path):
+    path = database(tmp_path, ('a', 'b', 'inactive'))
+    with sqlite3.connect(path) as con:
+        con.execute("INSERT INTO artist VALUES (1, 'One')")
+        track(con, 1)
+        track(con, 2)
+        post(con, 1, 'a', 1, 3)
+        post(con, 2, 'b', 1, 5)
+        post(con, 3, 'b', 2, 2, month=2)
+        con.execute('INSERT INTO post VALUES (4, ?, ?, 2, 99)', ('inactive', stamp(year=2025)))
+    result = build_wrapped(path)
+    group = result['group']
+    assert group['scope'] == 'group'
+    assert group['person'] == {'id': 'group', 'name': 'Compusic'}
+    assert group['sharedCount'] == 3
+    assert group['uniqueTracks'] == 2  # The same track shared by two people counts once.
+    assert group['memberCount'] == 2
+    assert group['reactions'] == 10
+    assert group['artists'][0]['count'] == 3
+    assert group['artists'][0]['uniqueTracks'] == 2
+    assert group['tracks'][0]['reactions'] == 8
+    assert sum(m['count'] for m in group['months']) == 3
+    assert len(result['people']) == 3
+    assert all(p['twin'] is None or p['twin']['person']['id'] != 'group' for p in result['people'])

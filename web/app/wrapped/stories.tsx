@@ -6,6 +6,7 @@ export const monthName = (value: string) => new Date(`${value}-01T12:00:00Z`).to
 type Story = { id: string; content: ReactNode; share: string };
 
 export function createStories(data: WrappedData): Story[] {
+  if (data.scope === 'group') return createGroupStories(data);
   const { person, artists, tracks, reactionPeople: reactions, biggestHit: hit, twin, standout, persona } = data;
   const name = person.name;
   const recap = `${name}’s Compusic Wrapped ${data.year}: ${count(data.sharedCount)} music shares, ${count(data.uniqueTracks)} different tracks, ${count(data.reactions)} reactions received.${artists[0] ? ` Top artist: ${artists[0].name}.` : ''}${tracks[0] ? ` Most reacted-to song: ${tracks[0].title}.` : ''}${persona ? ` ${persona.title}.` : ''}${standout ? ` ${standout.value} ${standout.label}.` : ''} Through ${data.cutoff}.`;
@@ -31,5 +32,22 @@ export function createStories(data: WrappedData): Story[] {
   if (standout) add('standout', 'One detail worth remembering.', <>Your standout<br />stat.</>, <><div className="cw-stat">{count(standout.value)}<span>{standout.label}</span></div><p>{standout.detail}</p></>, `${standout.value} ${standout.label}. ${standout.detail}`);
   if (persona) add('persona', 'Your role in the soundtrack.', <span className="cw-persona-title">{persona.title}</span>, <><ul className="cw-evidence">{persona.evidence.map(fact => <li key={fact} dir="auto">{fact}</li>)}</ul><p className="cw-footnote">A playful title, grounded in the music you shared.</p></>, `${persona.title}. ${persona.evidence.join('. ')}.`);
   add('recap', `Compusic Wrapped ${data.year}`, <>Your year,<br />in music.</>, <div className="cw-recap"><div className="cw-recap-name"><strong dir="auto">{name}</strong></div>{persona && <span className="cw-recap-persona">{persona.title}</span>}<div className="cw-recap-stats"><span><b>{count(data.sharedCount)}</b>shares</span><span><b>{count(data.reactions)}</b>reactions</span></div>{artists[0] && <p>Top artist<strong dir="auto">{artists[0].name}</strong></p>}{tracks[0] && <p>Most reacted-to song<strong dir="auto">{tracks[0].title}</strong></p>}{standout && <p>{standout.value} {standout.label}</p>}<p>Thanks for sharing your corner of the soundtrack.</p></div>, recap);
+  return stories;
+}
+
+function createGroupStories(data: WrappedData): Story[] {
+  const cutoff = new Date(`${data.cutoff}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const summary = `Compusic Wrapped ${data.year}: ${count(data.sharedCount)} music shares, ${count(data.uniqueTracks)} different tracks, ${count(data.memberCount ?? 0)} contributors and ${count(data.reactions)} reactions. Through ${cutoff}.`;
+  const stories: Story[] = [];
+  const add = (id: string, kicker: string, title: ReactNode, body: ReactNode) => stories.push({ id, content: <><span className="cw-small">{kicker}</span><h1>{title}</h1>{body}</>, share: summary });
+  add('welcome', `Compusic · ${data.year}`, <>Our year,<br />in music.</>, <p>The soundtrack we built together.<br />Through {cutoff}.</p>);
+  add('shares', 'One group. So much music.', <span className="cw-number">{count(data.sharedCount)}</span>, <><h2>music shares.</h2><p>{count(data.memberCount ?? 0)} contributors.<br />{count(data.uniqueTracks)} different tracks.</p></>);
+  if (data.artists.length) add('artists', 'The artists we kept coming back to.', <>Our heavy<br />rotation.</>, <ol className="cw-ranking">{data.artists.map(a => <li key={a.name} data-rank={a.rank}><span dir="auto">{a.name}<small>{count(a.uniqueTracks)} different tracks</small></span><small>{count(a.count)} shares</small></li>)}</ol>);
+  if (data.tracks.length) add('songs', 'Ranked by reactions across all shares.', <>The group’s<br />favorites.</>, <ol className="cw-ranking cw-tracks">{data.tracks.map((t, i) => <li key={i} data-rank={t.rank}><span dir="auto">{t.title}<small dir="auto">{t.artist}</small></span><small>{count(t.reactions)} reacts</small></li>)}</ol>);
+  if (data.classifiedShares >= 10 && data.genreCoverage >= .6) add('genres', 'Our genre mix.', <>A little<br />of everything.</>, <><ul className="cw-genres">{data.genres.slice(0, 5).map(g => <li key={g.name}><div><span>{g.name}</span><strong>{g.percent}%</strong></div><div className="cw-genre-bar"><i style={{ width: `${g.percent}%` }} /></div></li>)}</ul><p className="cw-footnote">Among {count(data.classifiedShares)} genre-classified shares · {Math.round(data.genreCoverage * 100)}% coverage.</p></>);
+  const maximum = Math.max(1, ...data.months.map(m => m.count));
+  add('month', 'Our year, month by month.', <>We kept<br />it playing.</>, <div className="cw-months" role="img" aria-label={data.months.map(m => `${monthName(m.month)}: ${m.count} shares`).join(', ')}>{data.months.map(m => <div key={m.month}><i style={{ height: `${Math.max(2, m.count / maximum * 100)}%` }} /><span>{monthName(m.month).slice(0, 3)}</span></div>)}</div>);
+  add('received', 'Music worth reacting to.', <span className="cw-number">{count(data.reactions)}</span>, <><h2>reactions.</h2><p>On music shared in {data.year}.</p><p className="cw-footnote">Recorded reactions; reaction dates may differ from share dates.</p></>);
+  add('recap', `Compusic Wrapped ${data.year}`, <>Made by<br />all of us.</>, <><div className="cw-recap"><div className="cw-recap-stats"><span><b>{count(data.sharedCount)}</b>shares</span><span><b>{count(data.uniqueTracks)}</b>tracks</span></div><p>{count(data.memberCount ?? 0)} contributors · {count(data.reactions)} reactions</p><p>Through {cutoff}</p></div><p>Thanks for being part of the soundtrack.</p></>);
   return stories;
 }
