@@ -18,7 +18,7 @@ const artworkLabels = [
   ["Muse", "One of our most-shared artists"],
 ];
 
-export default function WrappedCoversMotion({ paused, departing }: { paused: boolean; departing: boolean }) {
+export default function WrappedCoversMotion({ departing }: { departing: boolean }) {
   const [ready, setReady] = useState(false);
   const { rive, RiveComponent } = useRive({
     src: "/rive/wrapped-covers.riv",
@@ -35,13 +35,13 @@ export default function WrappedCoversMotion({ paused, departing }: { paused: boo
   useEffect(() => {
     if (!rive) return;
     const update = () => {
-      if (paused || document.hidden) rive.pause();
+      if (document.hidden) rive.pause();
       else rive.play("Collection");
     };
     update();
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
-  }, [rive, paused]);
+  }, [rive]);
 
   useEffect(() => {
     const depart = rive?.viewModelInstance?.boolean("depart");
@@ -52,7 +52,7 @@ export default function WrappedCoversMotion({ paused, departing }: { paused: boo
     }
   }, [rive, departing]);
 
-  return <div className={`cw-home-animation${ready ? " is-ready" : ""}`} data-hovered={hoveredCover ?? -1} data-motion={ready ? paused ? "paused" : departing ? "gathering" : "playing" : "loading"}>
+  return <div className={`cw-home-animation${ready ? " is-ready" : ""}`} data-hovered={hoveredCover ?? -1} data-motion={ready ? departing ? "gathering" : "playing" : "loading"}>
     <RiveComponent aria-hidden="true" tabIndex={-1} />
     {label && <div className="cw-cover-caption"><strong>{label[0]}</strong><span>{label[1]}</span></div>}
   </div>;

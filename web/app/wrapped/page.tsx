@@ -48,7 +48,6 @@ export default function WrappedPage() {
   const selection = useRef<AbortController | null>(null);
   const searchVersion = useRef(0);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [homeMotionPaused, setHomeMotionPaused] = useState(false);
   const [homeDeparting, setHomeDeparting] = useState(false);
 
   useEffect(() => {
@@ -130,7 +129,7 @@ export default function WrappedPage() {
     selection.current?.abort();
     const controller = new AbortController(); selection.current = controller;
     const reveal = () => setScreen('search');
-    if (!reducedMotion && !homeMotionPaused) {
+    if (!reducedMotion) {
       setHomeDeparting(true);
       await new Promise(resolve => setTimeout(resolve, 750));
       if (controller.signal.aborted) return;
@@ -237,7 +236,7 @@ export default function WrappedPage() {
     <section className={`cw-story ${data ? `story-${stories[step].id}${entering ? ' cw-entering' : ''}` : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`} onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={e => { if (!data || entering || (e.target as HTMLElement).closest('button, a')) return; const dx = touch.current.x - e.changedTouches[0].clientX; const dy = touch.current.y - e.changedTouches[0].clientY; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); }} aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}>
       {data || screen !== 'home' ? <Ribbons /> : <div className="cw-home-art" aria-hidden="true">
         <Image src="/rive/wrapped-covers-still.png" alt="" width={950} height={950} priority className="cw-home-poster" />
-        {!reducedMotion && <HomeMotion paused={homeMotionPaused} departing={homeDeparting} />}
+        {!reducedMotion && <HomeMotion departing={homeDeparting} />}
       </div>}
       {data ? <>
         <div className="cw-story-progress" aria-label={`Story ${step + 1} of ${total}`}>{Array.from({ length: total }, (_, i) => <button key={i} aria-label={`Go to story ${i + 1}`} aria-current={step === i ? 'step' : undefined} onClick={() => { setStep(i); setProgress(0); }}><span style={{ width: `${i < step ? 100 : i === step ? progress : 0}%` }} /></button>)}</div>
@@ -249,8 +248,6 @@ export default function WrappedPage() {
       </> : screen === 'home' ? <div className="cw-entry-content">
         <header className="cw-home-header">
           <div className="cw-home-brand"><Logo large /><span>Compusic</span></div>
-          <span className="cw-home-edition">A year in good company</span>
-          {!reducedMotion && <button className="cw-home-motion-toggle" onClick={() => setHomeMotionPaused(p => !p)} aria-label={homeMotionPaused ? 'Play background animation' : 'Pause background animation'} aria-pressed={homeMotionPaused}>{homeMotionPaused ? <PlayArrowRounded /> : <PauseRounded />}</button>}
         </header>
         <div className="cw-home-copy">
           <h1 className="cw-brand-title"><span>2026</span><br />Wrapped</h1>
@@ -261,7 +258,6 @@ export default function WrappedPage() {
             {error && <p className="cw-error" role="alert">{error}</p>}
           </div>
         </div>
-        <footer className="cw-home-footer"><span>Your group. Your soundtrack.</span><span className="cw-home-footer-note"><GraphicEqRounded />Made of everything you shared</span></footer>
       </div> : <>
         <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a><span>2026 Wrapped</span><button className="cw-icon-button" aria-label="Back to home" onClick={home}><CloseRounded /></button></header>
         <div className="cw-search-content">

@@ -33,6 +33,9 @@ with sync_playwright() as p:
     page.goto(url, wait_until='domcontentloaded', timeout=60000)
     motion = page.locator('.cw-home-animation')
     expect(motion).to_have_attribute('data-motion', 'playing', timeout=60000)
+    for text in ['A year in good company', 'Made of everything you shared', 'Your group. Your soundtrack.']:
+        expect(page.get_by_text(text, exact=True)).to_have_count(0)
+    expect(page.get_by_role('button', name='Pause background animation')).to_have_count(0)
     page.wait_for_function('window.riveFirstArtwork !== undefined')
     assert not page.evaluate('Boolean(window.riveOpaquePreroll)'), 'An opaque logo splash must not precede the artwork.'
     page.wait_for_timeout(1500)  # Let the one-time fan-out finish before checking idle.
@@ -67,12 +70,6 @@ with sync_playwright() as p:
     before = frame()
     page.wait_for_timeout(700)
     assert before != frame(), 'The background should animate.'
-    page.get_by_role('button', name='Pause background animation').click()
-    expect(motion).to_have_attribute('data-motion', 'paused')
-    page.wait_for_timeout(100)
-    before = frame()
-    page.wait_for_timeout(700)
-    assert before == frame(), 'Pause must stop actual rendering.'
     for width, height in [(375, 812), (812, 375), (1280, 900)]:
         page.set_viewport_size({'width': width, 'height': height})
         page.wait_for_timeout(150)
@@ -81,7 +78,6 @@ with sync_playwright() as p:
         expect(page.get_by_role('button', name='Compusic’s Wrapped')).to_be_in_viewport()
         art = page.locator('.cw-home-art').bounding_box()
         assert abs(canvas.bounding_box()['width'] - art['width']) < 1
-    page.get_by_role('button', name='Play background animation').click()
     expect(motion).to_have_attribute('data-motion', 'playing')
     before = frame()
     page.get_by_role('button', name='Get your wrapped').click()
@@ -105,4 +101,4 @@ with sync_playwright() as p:
     expect(page.get_by_role('button', name='Get your wrapped')).to_be_enabled()
     assert not errors, errors
     browser.close()
-    print('Passed: artwork on first frame, entrance, idle playback, real cover enlargement and hover labels/reset, pause, resize while paused, responsive actions, main-button response, reduced motion, search, asset fallback')
+    print('Passed: simplified home, artwork on first frame, entrance, idle playback, real cover enlargement and hover labels/reset, resize, responsive actions, main-button response, reduced motion, search, asset fallback')

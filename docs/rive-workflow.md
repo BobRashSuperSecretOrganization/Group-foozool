@@ -10,11 +10,11 @@ The home page now uses `design/rive/wrapped-covers/scene.rml`, exported to `web/
 
 The collection embeds the group Wrapped's top five song covers and top five artist images. `design/rive/wrapped-covers/assets/sources.json` records the ranking source, catalog metadata, and image download URLs. The ten JPEGs are embedded at export time; the browser does not call the catalog API for them.
 
-Its `Collection` state machine plays `Arrival` once, then `Idle` as a visible eight-second there-and-back loop. The parent rotates and floats while individual albums turn and bob in opposite directions. Setting the `CollectionState` view-model boolean `depart` to `true` transitions from either arrival or idle into `Gather`. The React integration is `web/components/wrapped-covers-motion.tsx`. The main button allows 750 ms for the 600 ms gather timeline and 100 ms transition blend before starting the existing branding transition into search. Paused and reduced-motion flows skip that animation delay.
+Its `Collection` state machine plays `Arrival` once, then `Idle` as a visible eight-second there-and-back loop. The parent rotates and floats while individual albums turn and bob in opposite directions. Setting the `CollectionState` view-model boolean `depart` to `true` transitions from either arrival or idle into `Gather`. The React integration is `web/components/wrapped-covers-motion.tsx`. The main button allows 750 ms for the 600 ms gather timeline and 100 ms transition blend before starting the existing branding transition into search. Reduced-motion flows skip that animation delay. The home has no manual pause button; playback still pauses automatically while the tab is hidden.
 
 Each image has native Rive pointer enter/exit listeners that write the `hoveredCover` number, using `-1` for none and `0` through `9` for the ten images. Ten separate hover layers blend each card's scale from 1 to 1.16–1.24 over 180 ms, then restore it over 240 ms. The host reads that same property to show a title/artist caption on devices with hover. The page lets pointer events pass through decorative content to the canvas while preserving normal button interaction. The hover scaling uses different properties from the idle rotation/position tracks, so the motions compose.
 
-The matching static image is `web/public/rive/wrapped-covers-still.png`. The browser test watches frames through image decoding and rejects an opaque splash before the first colored artwork frame, then checks idle, pause, resize, button response, navigation, and fallbacks.
+The matching static image is `web/public/rive/wrapped-covers-still.png`. The browser test watches frames through image decoding and rejects an opaque splash before the first colored artwork frame, then checks idle, resize, button response, navigation, and fallbacks.
 
 The initial cover export was 144,329 bytes, with a verified watermark flag at offset **132**. The revised export with stronger idle motion and hover is 147,095 bytes, with that flag at offset **146** and modified SHA-256 `66d6e6872565d066bc7d37c285c45b370153eb368709e3a80b8d04afcae046d1`. Original exports are backed up locally under the git-ignored `design/rive/wrapped-covers/build/`. These values describe exact exports; inspect every new export independently. Neither offset matches the original sculpture's offset 102.
 
@@ -32,7 +32,7 @@ The initial cover export was 144,329 bytes, with a verified watermark flag at of
 | `web/components/wrapped-home-motion.tsx` | React integration and playback control |
 | `web/app/wrapped/page.tsx` | Page content, controls, fallback, and reduced-motion preference |
 | `web/app/wrapped/wrapped.css` | Responsive composition and canvas sizing |
-| `web/tests/wrapped-home.py` | First-frame, animation, pause, resize, and fallback checks |
+| `web/tests/wrapped-home.py` | First-frame, animation, hover, resize, and fallback checks |
 
 ## 1. Check the environment
 
@@ -163,7 +163,7 @@ Use the existing motion component as the reference. Keep visual animation in Riv
 - Load the motion component through `next/dynamic` with `ssr: false` from the client page.
 - Use the singular `stateMachine: "Ambient"` option. The older `stateMachines` option emits a deprecation warning in the installed runtime.
 - Start with `autoplay: false`; explicitly play or pause once the instance is ready.
-- Pause when the user requests it or the document is hidden. Resume only if the user has not paused it.
+- Pause when the document is hidden, and resume when it becomes visible. The active home page has no manual pause control.
 - For reduced motion, show the static poster and omit the live motion component.
 - Keep the decorative canvas out of keyboard navigation and the accessibility tree. Keep its controls accessible.
 - Show the poster while loading or if loading fails. Hide it when the live canvas is ready, so two different poses do not overlap.
@@ -191,10 +191,10 @@ npx tsc --noEmit
 npm run build
 ```
 
-The home test samples the first nonempty frame copied into the visible canvas. It expects pink/red artwork immediately, rather than checking a screenshot after the splash would already have finished. It also compares frames to prove that playback changes pixels and pause stops those changes.
+The home test samples the first nonempty frame copied into the visible canvas. It expects pink/red artwork immediately, rather than checking a screenshot after the splash would already have finished. The active cover test also compares frames to prove that playback changes pixels and hovering enlarges the rendered cover.
 
 The first-frame color assertion is specific to this sculpture, and the capture hook relies on the current shared-renderer Canvas2D copy path. Adapt the assertion and capture method for different artwork or renderer settings.
 
-Check mobile, landscape, and desktop screenshots; buttons within the viewport; resize while paused; reduced motion; asset failure; and personal/group navigation. Remote dashboard fonts can stall browser navigation independently of Rive; the home test blocks the unrelated Google Fonts stylesheet to keep that check local.
+Check mobile, landscape, and desktop screenshots; buttons within the viewport; canvas resizing; reduced motion; asset failure; and personal/group navigation. Remote dashboard fonts can stall browser navigation independently of Rive; the home test blocks the unrelated Google Fonts stylesheet to keep that check local.
 
 The finishing loop is: **edit source → verify and inspect → render → export → inspect any new manifest → test the first frame → test playback and navigation**. An export overwrites the modified binary, so always repeat the first-frame check after exporting again.
