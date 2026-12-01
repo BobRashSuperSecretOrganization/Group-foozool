@@ -27,12 +27,13 @@ function string(value) {
 }
 const types = {
   backboard: 23, artboard: 1, node: 2, shape: 3, ellipse: 4, rectangle: 7,
-  fill: 20, stroke: 24, solid: 18, timeline: 31, target: 25, channel: 26, keyframe: 30
+  path: 16, vertex: 5, fill: 20, stroke: 24, solid: 18, timeline: 31, target: 25, channel: 26, keyframe: 30
 };
 const fields = {
   name: [4, string], parent: [5, uint], width: [7, float], height: [8, float],
   x: [13, float], y: [14, float], rotation: [15, float],
   pathWidth: [20, float], pathHeight: [21, float], ink: [37, color],
+  closed: [32, uint], vx: [24, float], vy: [25, float], opacity: [18, float],
   thickness: [47, float], objectId: [51, uint], property: [53, uint],
   timelineName: [55, string], fps: [56, uint], duration: [57, uint], loop: [59, uint],
   frame: [67, uint], interpolation: [68, uint], value: [70, float]
@@ -54,7 +55,7 @@ function component(type, properties) {
   object(type, properties);
   return componentCount++;
 }
-component('artboard', { name: 'Evening walk', width: 400, height: 264 });
+component('artboard', { name: 'Downbeat', width: 400, height: 264 });
 
 function joint(name, parent, x, y) {
   return component('node', { parent, name, x, y });
@@ -72,97 +73,131 @@ function box(parent, name, x, y, width, height, ink, rotation = 0) {
   shape(parent, name, 'rectangle', x, y, width, height, ink, rotation);
 }
 
-const ink = '2A233A', jacket = 'FF754D', skin = 'AF674C', mint = 'DDF68A';
-const body = joint('Walker', 0, 195, 146);
-// Frontmost shapes come first. The knees, ankles and elbows inherit the
-// rotation of the joint above them.
-function arm(side, x, sleeve, hand) {
-  const shoulder = joint(side + ' shoulder', body, x, -38);
-  const elbow = joint(side + ' elbow', shoulder, 0, 23);
-  oval(elbow, 'Hand', 3, 21, 12, 14, hand);
-  oval(elbow, 'Cuff', 1, 16, 13, 9, ink);
-  oval(elbow, 'Sleeve', 0, 10, 15, 25, sleeve);
-  oval(shoulder, 'Upper sleeve', 0, 12, 19, 34, sleeve);
+const ink = '141319', paper = 'FFFDF8';
+const body = joint('Hips', 0, 195, 144);
+const chest = joint('Chest', body, 0, -2);
+const head = joint('Head pivot', chest, 1, -39);
+
+function polygon(parent, name, points, fill) {
+  const shapeId = component('shape', { parent, name });
+  const path = component('path', { parent: shapeId, closed: 1 });
+  for (const [vx, vy] of points) component('vertex', { parent: path, vx, vy });
+  const paint = component('fill', { parent: shapeId });
+  component('solid', { parent: paint, ink: 'FF' + fill });
+}
+function line(parent, name, x1, y1, x2, y2, width, color = ink) {
+  const dx = x2 - x1, dy = y2 - y1;
+  box(parent, name, (x1 + x2) / 2, (y1 + y2) / 2, Math.hypot(dx, dy), width, color, Math.atan2(dy, dx));
+  oval(parent, 'Round cap', x1, y1, width, width, color);
+  oval(parent, 'Round cap', x2, y2, width, width, color);
+}
+function arm(side, x) {
+  const shoulder = joint(side + ' shoulder', chest, x, -29);
+  const elbow = joint(side + ' elbow', shoulder, 0, 20);
+  line(elbow, 'Forearm', 0, 0, 0, 20, 4.5);
+  line(shoulder, 'Upper arm', 0, 0, 0, 20, 4.5);
   return { shoulder, elbow };
 }
-function leg(side, x, denim, shoeColor) {
+const legLength = 39;
+function leg(side, x) {
   const hip = joint(side + ' hip', body, x, 0);
-  const knee = joint(side + ' knee', hip, 0, 34);
-  const ankle = joint(side + ' ankle', knee, 0, 34);
-  oval(ankle, 'Sole', 5, 3, 27, 8, ink);
-  oval(ankle, 'Trainer', 5, 0, 26, 10, shoeColor);
-  box(ankle, 'Sock', 0, -6, 10, 9, 'FAEBCA');
-  oval(knee, 'Trouser leg', 0, 13, 15, 41, denim);
-  oval(hip, 'Trouser leg', 0, 15, 21, 47, denim);
+  const knee = joint(side + ' knee', hip, 0, legLength);
+  const ankle = joint(side + ' ankle', knee, 0, legLength);
+  line(ankle, 'Foot', -2, 0, 12, 0, 6);
+  line(knee, 'Shin', 0, 0, 0, legLength, 5);
+  line(hip, 'Thigh', 0, 0, 0, legLength, 5);
   return { hip, knee, ankle, x };
 }
-const nearArm = arm('Near', -3, jacket, skin);
-oval(body, 'Eye', 15, -64, 3, 3, ink);
-oval(body, 'Nose', 19, -60, 9, 6, skin);
-oval(body, 'Ear pad', -5, -63, 13, 16, mint, -0.15);
-oval(body, 'Headphone cup', -6, -63, 17, 20, ink, -0.15);
-oval(body, 'Fringe', 3, -77, 34, 15, ink, -0.14);
-oval(body, 'Face', 6, -63, 30, 34, skin);
-oval(body, 'Hair', -2, -69, 39, 38, ink);
-oval(body, 'Hair tie', -17, -77, 13, 13, jacket);
-oval(body, 'Hair bun', -24, -80, 22, 23, ink);
-box(body, 'Neck', 4, -46, 13, 17, skin);
-oval(body, 'Jacket hem', 0, -2, 33, 13, ink);
-oval(body, 'Bomber jacket', 0, -23, 40, 55, jacket, -0.10);
-const nearLeg = leg('Near', 1, '363758', 'FF8658');
-const farLeg = leg('Far', 0, '5B5270', 'DDC7AB');
-const farArm = arm('Far', 4, 'C64F3D', '945541');
 
-oval(0, 'Ground shadow', 196, 216, 76, 8, 'A791A0');
-const street = joint('Passing pavement', 0, 0, 0);
-for (let x = -76; x <= 532; x += 76) {
-  box(street, 'Paving joint', x, 230, 2, 40, 'AF9BAB', 0.60);
-  box(street, 'Curb joint', x - 12, 252, 2, 12, '8D7E93');
-}
-box(0, 'Curb edge', 200, 245, 550, 3, ink);
-box(0, 'Curb', 200, 259, 550, 27, 'C5B2BB');
-box(0, 'Walkway', 200, 228, 550, 35, 'F4DECE');
-box(0, 'Rail top', 200, 165, 550, 3, '706580');
-for (const x of [27, 99, 171, 243, 315, 387]) box(0, 'Railing', x, 187, 3, 45, '706580');
-box(0, 'Horizon', 200, 207, 550, 10, '827895');
-for (const [x, w, h] of [[17,42,44],[48,18,62],[78,46,34],[125,39,51],[157,18,30],[239,40,44],[277,25,72],[310,42,54],[351,27,34],[385,39,64]]) {
-  box(0, 'Distant building', x, 207 - h / 2, w, h, '9889A7');
-}
-oval(0, 'Evening sun', 302, 70, 67, 67, 'FFE9BC');
+// The two dots and the mouth stay deadpan even in the deepest recoil.
+oval(head, 'Eye', 9, -27, 4, 5, ink);
+oval(head, 'Eye', 21, -27, 4, 5, ink);
+line(head, 'Mouth', 13, -17, 21, -17, 2.4);
+polygon(head, 'Fringe', [[-23,-36],[-13,-46],[6,-48],[14,-43],[3,-35],[3,-40],[-8,-34],[-9,-39]], ink);
+oval(head, 'Face', 0, -24, 55, 51, paper);
+oval(head, 'Head outline', 0, -24, 62, 58, ink);
+const hair = joint('Ponytail', head, -24, -36);
+polygon(hair, 'Ponytail', [[2,-1],[-7,-7],[-14,-5],[-19,7],[-27,12],[-18,14],[-22,19],[-10,16],[-4,10]], ink);
 
-// One 60-frame loop, with opposite heels contacting at frames 0 and 30.
+const nearArm = arm('Near', -3);
+polygon(chest, 'Shift', [[-8,-34],[6,-34],[15,1],[-16,1]], paper);
+polygon(chest, 'Shift outline', [[-11,-38],[9,-38],[20,5],[-21,5]], ink);
+const nearLeg = leg('Near', 3);
+const farLeg = leg('Far', -3);
+const farArm = arm('Far', 4);
+
+const floorY = 218;
+const impact = joint('Contact marks', 0, 219, floorY);
+line(impact, 'Left contact tick', -16, -3, -23, -10, 3);
+line(impact, 'Right contact tick', 16, -3, 24, -11, 3);
+line(impact, 'Floor accent', -11, 1, 13, 1, 3);
+
+const floor = joint('Scrolling floor', 0, 0, 0);
+for (let x = -120; x < 640; x += 60) {
+  polygon(floor, 'Dance floor tile', [[x,219],[x+30,219],[x+19,231],[x-11,231]], ink);
+  polygon(floor, 'Dance floor tile', [[x+19,231],[x+49,231],[x+32,250],[x+2,250]], ink);
+}
+box(0, 'Floor top', 200, floorY, 560, 3, ink);
+box(0, 'Floor base', 200, 235, 560, 32, paper);
+box(0, 'Stage edge', 200, 252, 560, 4, ink);
+
 const fps = 60;
 object('timeline', { timelineName: 'Walk', fps, duration: fps, loop: 1 });
 function animate(id, property, at) {
   object('target', { objectId: id });
   object('channel', { property: fields[property][0] });
-  for (let frame = 0; frame <= fps; frame += 2) {
-    object('keyframe', { frame, interpolation: 1, value: at(frame / fps) });
+  for (let frame = 0; frame <= fps; frame++) {
+    object('keyframe', { frame, interpolation: 1, value: at(frame) });
   }
 }
-const tau = Math.PI * 2;
-const hipY = t => 146 - 2 * Math.sin(tau * t) ** 2;
-animate(body, 'y', hipY);
-animate(street, 'x', t => -76 * t);
+function sample(keys, frame) {
+  for (let i = 1; i < keys.length; i++) {
+    const [end, b] = keys[i];
+    if (frame > end) continue;
+    const [start, a] = keys[i - 1];
+    return a + (b - a) * (frame - start) / (end - start);
+  }
+  return keys.at(-1)[1];
+}
+// At 120 BPM the kick lands every 30 frames. Draw the contact, catch the
+// weight two frames later, hold it, then unwind into the next anticipation.
+const hipPose = [[0,145],[2,156],[6,156],[10,148],[15,143],[22,143],[26,142],[28,143],[30,145]];
+const lean = [[0,0.07],[2,0.19],[6,0.19],[13,-0.05],[21,-0.05],[27,-0.10],[30,0.07]];
+const headDrag = [[0,-0.09],[2,-0.14],[5,0.06],[8,0.06],[15,0],[24,0],[29,-0.11],[30,-0.09]];
+const hairDrag = [[0,0.04],[3,0.48],[6,0.48],[12,-0.21],[19,0.04],[27,0.04],[30,0.04]];
+const travel = [[0,0],[2,3],[6,3],[15,26],[24,49],[28,57],[30,60]];
+const heelLift = [[0,0],[4,0],[9,15],[15,31],[20,32],[25,32],[27,30],[28,24],[29,14],[30,0]];
+const swingX = [[0,-30],[5,-34],[10,-30],[16,-6],[21,20],[25,26],[27,27],[30,30]];
 
-function angles(t, offset, hipX) {
-  const phase = (t + offset) % 1;
-  const stance = phase < 0.5;
-  const u = stance ? phase * 2 : (phase - 0.5) * 2;
-  const footX = stance ? 19 - 38 * u : -19 + 38 * u * u * (3 - 2 * u);
-  const lift = stance ? 0 : 17 * Math.sin(Math.PI * u) ** 2;
-  const dx = footX - hipX, dy = 208 - lift - hipY(t);
-  const knee = 2 * Math.acos(Math.min(1, Math.hypot(dx, dy) / 68));
+animate(body, 'y', f => sample(hipPose, f % 30));
+animate(chest, 'rotation', f => sample(lean, f % 30));
+animate(head, 'rotation', f => sample(headDrag, f % 30));
+animate(hair, 'rotation', f => sample(hairDrag, f % 30));
+animate(floor, 'x', f => -60 * Math.floor(f / 30) - sample(travel, f % 30));
+animate(impact, 'x', f => 225 - sample(travel, f % 30));
+animate(impact, 'opacity', f => f % 30 < 4 ? 1 : 0);
+
+function legPose(frame, offset, hipX) {
+  const phase = (frame + offset) % 60;
+  const f = phase % 30;
+  const planted = phase < 30;
+  const x = planted ? 30 - sample(travel, f) : sample(swingX, f);
+  const y = floorY - 3 - (planted ? 0 : sample(heelLift, f));
+  const dx = x - hipX, dy = y - sample(hipPose, f);
+  const knee = 2 * Math.acos(Math.min(1, Math.hypot(dx, dy) / (2 * legLength)));
   const hip = -Math.atan2(dx, dy) - knee / 2;
-  return { hip, knee, ankle: -hip - knee };
+  const toeAngle = planted ? 0 : sample([[0,0],[9,0.55],[17,0.65],[25,-0.16],[30,0]], f);
+  return { hip, knee, ankle: toeAngle - hip - knee };
 }
-for (const [limb, offset] of [[nearLeg, 0], [farLeg, 0.5]]) {
-  for (const part of ['hip', 'knee', 'ankle']) {
-    animate(limb[part], 'rotation', t => angles(t, offset, limb.x)[part]);
+for (const [limb, offset] of [[nearLeg, 0], [farLeg, 30]]) {
+  for (const part of ['hip','knee','ankle']) {
+    animate(limb[part], 'rotation', frame => legPose(frame, offset, limb.x)[part]);
   }
 }
-for (const [limb, sign] of [[nearArm, 1], [farArm, -1]]) {
-  animate(limb.shoulder, 'rotation', t => sign * 0.46 * Math.cos(tau * t));
-  animate(limb.elbow, 'rotation', t => -0.62 + sign * 0.12 * Math.cos(tau * t));
+const armSwing = [[0,0.48],[3,0.63],[7,0.63],[17,-0.12],[24,-0.43],[30,-0.48]];
+for (const [limb, sign] of [[nearArm, 1],[farArm,-1]]) {
+  const swing = frame => (frame % 60 < 30 ? 1 : -1) * sign * sample(armSwing, frame % 30);
+  animate(limb.shoulder, 'rotation', swing);
+  animate(limb.elbow, 'rotation', frame => -0.5 + 0.26 * swing(frame));
 }
 writeFileSync(new URL('../../public/art/walk.riv', import.meta.url), Buffer.from(bytes));

@@ -18,7 +18,7 @@ From this demo directory, run `npm ci`, then `npm run dev` and open the local UR
 | `examples/walk/build-walk.mjs` | Generates the character, scrolling walkway and two-step timeline |
 | `src/audio.js` | Generates the audio previews locally using the Web Audio API |
 
-Press **Play preview** or click the walking scene. The synth plays at 120 BPM. Every half-second, the opposite heel lands and the sky changes color. The pavement scrolls under the planted foot. The browser samples the Web Audio clock to choose the Rive pose, so pausing freezes the scene and switching tracks starts it from the first beat. Reduced motion keeps the scene still.
+Press **Play preview** or click the walking scene. The synth plays at 120 BPM. On each half-second kick, the next heel plants, the knees compress, and the pose holds briefly. The dance floor lighting cuts between four saturated colors. The pavement scrolls under the planted foot. The browser samples the Web Audio clock to choose the Rive pose, so pausing freezes the scene and switching tracks starts it from the first beat. Reduced motion keeps the scene still.
 
 The artwork and walk cycle are in `public/art/walk.riv`. Edit `examples/walk/build-walk.mjs` and run `npm run generate:walk` to regenerate the file locally. The generator uses Node's standard library. Run `npm run build` to refresh the production preview.
 

@@ -23,8 +23,16 @@ details{border-block:1px solid #454548;padding:18px 4px;margin-bottom:32px}summa
 .transport input{width:64px;accent-color:#c7f54e}
 @media(max-width:720px){.record-button{width:auto;height:100%;max-width:100%}.stage{padding:8px 10px 12px}.transport{flex-direction:column-reverse;align-items:flex-end;gap:7px}}
 
-.stage{background:#d6bbdf;transition:background-color 130ms linear;grid-template-rows:minmax(0,1fr) auto}
-.stage[data-beat="1"]{background:#efbdad}
-.stage .grooves{display:none}
-.record-button{border-radius:8px;width:100%;height:100%;max-width:640px;aspect-ratio:auto}
-@media(prefers-reduced-motion:reduce){.stage{transition:none}}
+/* Each downbeat switches the whole lighting cue in one frame. */
+.stage {
+  --wash: #fa239d;
+  --beam: #c71388;
+  --angle: 112deg;
+  background: linear-gradient(var(--angle), transparent 19%, var(--beam) 19% 34%,
+    transparent 34% 64%, var(--beam) 64% 71%, transparent 71%), var(--wash);
+}
+.stage[data-beat="1"] { --wash: #09d7df; --beam: #00bbc7; --angle: 65deg; }
+.stage[data-beat="2"] { --wash: #ac63ff; --beam: #9242ef; --angle: 135deg; }
+.stage[data-beat="3"] { --wash: #c6f331; --beam: #a9d617; --angle: 74deg; }
+.stage .grooves { display: none; }
+.record-button { border-radius: 8px; width: 100%; height: 100%; max-width: 640px; aspect-ratio: auto; }

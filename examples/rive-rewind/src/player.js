@@ -15,7 +15,7 @@ export function mountPlayer(canvas, onError) {
 
   function draw() {
     const beats = reducedMotion.matches ? 0 : time / beatSeconds;
-    stage.dataset.beat = String(Math.floor(beats) % 2);
+    stage.dataset.beat = String(Math.floor(beats) % 4);
     // The animation is one second long and contains two heel strikes.
     const pose = (beats % 2) / 2;
     if (ready && lastPose !== pose) {
