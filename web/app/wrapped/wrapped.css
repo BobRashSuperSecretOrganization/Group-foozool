@@ -101,7 +101,7 @@
 .cw-search { width: 100%; text-align: start; }
 .cw-search label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 10px; }
 .cw-input { display: flex; align-items: center; gap: 8px; padding: 0 4px 0 13px; min-height: 48px; border: 1px solid #ffffff70; background: #141016; border-radius: 10px; color: #f3b4e1; }
-.cw-input:focus-within { outline: 2px solid #ff90dd; outline-offset: 3px; }
+.cw-input:focus-within { outline: none; border-color: #ff90dd; }
 .cw-input input { width: 100%; min-width: 0; height: 48px; border: 0; outline: none; background: transparent; color: #fff; font-size: 16px; padding: 0; }
 .cw-input input::placeholder { color: #afa6b2; opacity: 1; }
 .cw-input .cw-icon-button { background: transparent; }

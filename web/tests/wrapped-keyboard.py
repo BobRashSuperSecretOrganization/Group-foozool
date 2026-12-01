@@ -31,6 +31,8 @@ with sync_playwright() as p:
         page.evaluate('window.flights.forEach(a => a.finish())')
         field = page.get_by_role('combobox')
         expect(field).to_be_focused()
+        assert page.locator('.cw-input').evaluate('el => getComputedStyle(el).outlineStyle') == 'none'
+        assert field.evaluate('el => getComputedStyle(el).outlineStyle') == 'none'
         def input_layout():
             return page.locator('.cw-input').evaluate('el => { const r = el.getBoundingClientRect(); return [r.width, r.height, r.top + scrollY]; }')
         before = input_layout()
