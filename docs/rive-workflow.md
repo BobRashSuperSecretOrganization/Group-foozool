@@ -1,0 +1,200 @@
+# Rive artwork workflow
+
+Use this workflow to create editable Rive artwork, integrate it into the Next.js app, and verify the actual first frame and playback. The reference implementation is the Compusic Wrapped home screen, built with Rive CLI 1.12.0, `@rive-app/react-webgl2` 4.41.0, and its matching `@rive-app/webgl2` 2.54.0 runtime.
+
+The home sculpture uses hand-authored vector ellipses, gradient strokes, and a looping timeline. Its exported file has a one-byte modification that disables the splash flag. That modification is specific to the exported binary; a new export must be inspected and tested again.
+
+## Active cover collection variant
+
+The home page now uses `design/rive/wrapped-covers/scene.rml`, exported to `web/public/rive/wrapped-covers.riv`. The original sculpture source, runtime export, poster, and React component are preserved under their original `wrapped-home` names.
+
+The collection embeds the group Wrapped's top five song covers and top five artist images. `design/rive/wrapped-covers/assets/sources.json` records the ranking source, catalog metadata, and image download URLs. The ten JPEGs are embedded at export time; the browser does not call the catalog API for them.
+
+Its `Collection` state machine plays `Arrival` once, then `Idle` as a visible eight-second there-and-back loop. The parent rotates and floats while individual albums turn and bob in opposite directions. Setting the `CollectionState` view-model boolean `depart` to `true` transitions from either arrival or idle into `Gather`. The React integration is `web/components/wrapped-covers-motion.tsx`. The main button allows 750 ms for the 600 ms gather timeline and 100 ms transition blend before starting the existing branding transition into search. Paused and reduced-motion flows skip that animation delay.
+
+Each image has native Rive pointer enter/exit listeners that write the `hoveredCover` number, using `-1` for none and `0` through `9` for the ten images. Ten separate hover layers blend each card's scale from 1 to 1.16–1.24 over 180 ms, then restore it over 240 ms. The host reads that same property to show a title/artist caption on devices with hover. The page lets pointer events pass through decorative content to the canvas while preserving normal button interaction. The hover scaling uses different properties from the idle rotation/position tracks, so the motions compose.
+
+The matching static image is `web/public/rive/wrapped-covers-still.png`. The browser test watches frames through image decoding and rejects an opaque splash before the first colored artwork frame, then checks idle, pause, resize, button response, navigation, and fallbacks.
+
+The initial cover export was 144,329 bytes, with a verified watermark flag at offset **132**. The revised export with stronger idle motion and hover is 147,095 bytes, with that flag at offset **146** and modified SHA-256 `66d6e6872565d066bc7d37c285c45b370153eb368709e3a80b8d04afcae046d1`. Original exports are backed up locally under the git-ignored `design/rive/wrapped-covers/build/`. These values describe exact exports; inspect every new export independently. Neither offset matches the original sculpture's offset 102.
+
+## Files and responsibilities
+
+| File | Purpose |
+| --- | --- |
+| `design/rive/wrapped-home/scene.rml` | Editable artwork, gradients, animation keys, and state machine |
+| `design/rive/wrapped-home/rive.yaml` | CLI project configuration |
+| `design/rive/wrapped-home/AGENTS.md` | Instructions for agents editing this Rive project |
+| `web/public/rive/wrapped-home.riv` | Runtime export served by the website |
+| `web/public/rive/wrapped-home-poster.png` | Transparent static frame for loading, failures, and reduced motion |
+| `web/public/rive/rive.wasm` | Locally hosted runtime matching the installed package |
+| `web/public/rive/LICENSE` | Rive runtime MIT license |
+| `web/components/wrapped-home-motion.tsx` | React integration and playback control |
+| `web/app/wrapped/page.tsx` | Page content, controls, fallback, and reduced-motion preference |
+| `web/app/wrapped/wrapped.css` | Responsive composition and canvas sizing |
+| `web/tests/wrapped-home.py` | First-frame, animation, pause, resize, and fallback checks |
+
+## 1. Check the environment
+
+Run from the repository root:
+
+```bash
+rive --version
+rive whoami
+```
+
+The desktop Editor and CLI have separate login sessions. Use `rive login` if the CLI is signed out. Local previews and verification work without login; publishing a runtime export requires it.
+
+Read the installed Rive skill and the project's `AGENTS.md`. Discover syntax through `rive docs` and `rive schema`; do not assume RML types and properties from memory.
+
+## 2. Create and author the artwork
+
+For a new asset:
+
+```bash
+rive create design/rive/<asset-name>
+rive docs format
+rive docs drawing
+rive docs easing
+rive schema Node
+rive schema Ellipse
+```
+
+Read the generated `AGENTS.md` before editing. Write RML directly, preserving existing IDs when revising a file. Do not generate the entire RML document with a script, which can discard identities and Editor changes.
+
+For the Wrapped sculpture:
+
+- Use a transparent 900 × 900 artboard so the same asset can sit beside desktop text and above mobile text.
+- Build record grooves from nested ellipses with thick gradient strokes. Cross them with rotated elliptical bands.
+- Put the sculpture under a parent `Node` so the composition moves as one piece.
+- Use a small number of eased keyframes. The current loop takes 960 frames at 60 fps, or 16 seconds.
+- Set the artboard's default state machine to `Ambient`, with an entry transition into the looping `Orbit` animation.
+- Provide a linked `LayoutComponentStyle` and space state-machine nodes for a usable Editor file.
+
+Rive's first-declared sibling shape draws on top. Gradient stops need explicit positions. Key the property on the object that owns it: position and rotation belong to the node or shape; dimensions belong to the ellipse.
+
+## 3. Verify structure and appearance
+
+```bash
+rive design/rive/wrapped-home --verify
+rive inspect design/rive/wrapped-home --summary
+rive design/rive/wrapped-home --screenshot=/tmp/wrapped-orbit.png --advance=120
+```
+
+Inspect the PNG. A successful compile does not prove that the asset is visible or animated. The summary should show the expected shapes, gradient stops, keyed objects, timeline, and state machine, with no problems.
+
+For the user to preview and edit live:
+
+```bash
+rive design/rive/wrapped-home
+```
+
+The window watches source edits. `rive push` uploads a revision to the user's account; it is not a local preview command.
+
+## 4. Export the runtime file
+
+```bash
+rive design/rive/wrapped-home --publish --output-dir=../../../web/public/rive
+```
+
+The output directory is relative to the Rive project directory. This writes a local runtime file; it does not deploy the website. Scripted files need the signed publish workflow for web playback. This particular artwork has no scripts.
+
+Read the export output. Our workspace's Free export included a splash animation. The runtime treats that splash as a separate pre-roll selected by manifest metadata, rather than a layer in our sculpture's source.
+
+## 5. Apply the tested modification to this export
+
+The original 15,300-byte export has a `ManifestAsset` followed by a five-byte manifest payload:
+
+```text
+02 03 01 01 03
+│  │  │  │  └─ splash artboard index: 3
+│  │  │  └──── flags: bit 0 enables the splash
+│  │  └─────── watermark section version: 1
+│  └────────── payload length: 3
+└───────────── section ID: watermark
+```
+
+We changed the flags byte at zero-based file offset **102**, from `01` to `00`. File length and all other bytes remained unchanged. The splash artwork remains embedded, but the runtime no longer attaches it as the pre-roll.
+
+This guarded snippet reproduces the modification **only for the exact known export**, and accepts the already-modified file without changing it:
+
+```python
+from hashlib import sha256
+from pathlib import Path
+
+target = Path("web/public/rive/wrapped-home.riv")
+backup = Path("design/rive/wrapped-home/build/wrapped-home-original.riv")
+original_hash = "8397051b24ab25f73060924efd48f4f9fa03aeb701e0c76e2ce6996a33cd136f"
+modified_hash = "9ddf2dfff5bc482f6606ea91e97a36afd932d5489e0cc756bd9f737d662e8a29"
+data = target.read_bytes()
+digest = sha256(data).hexdigest()
+
+if digest == modified_hash:
+    print("Already modified")
+else:
+    assert digest == original_hash, "Different export: inspect its manifest first"
+    assert data[92:105] == bytes.fromhex("8205006ad40105020301010300")
+    assert not backup.exists() or backup.read_bytes() == data
+    backup.parent.mkdir(parents=True, exist_ok=True)
+    backup.write_bytes(data)
+    patched = bytearray(data)
+    patched[102] = 0
+    assert sha256(patched).hexdigest() == modified_hash
+    target.write_bytes(patched)
+    print("Modified; original preserved at", backup)
+```
+
+**For a new export, do not reuse offset 102 or blindly replace matching bytes.** Locate its actual `ManifestAsset` contents and decode the length-prefixed sections. Confirm the watermark section ID, version, flags, and artboard index before changing the enabled bit. Preserve other flag bits, lengths, and unrelated sections. Keep an original copy and compare the candidate byte-for-byte before browser testing.
+
+The original and candidate used during this implementation are under `design/rive/wrapped-home/build/`, which is git-ignored. They are local backups, not durable copies in Git.
+
+Runtime source references:
+
+- [Manifest section format and enabled bit](https://github.com/rive-app/rive-runtime/blob/main/include/rive/manifest_sections.hpp)
+- [Manifest decoding](https://github.com/rive-app/rive-runtime/blob/main/src/assets/manifest_asset.cpp)
+- [Watermark playback](https://github.com/rive-app/rive-runtime/blob/main/include/rive/watermark.hpp)
+
+These links track upstream `main`; recheck the implementation when updating the CLI or runtime.
+
+## 6. Integrate with the website
+
+Use the existing motion component as the reference. Keep visual animation in Rive and page text, search, buttons, and navigation in React.
+
+- Load the motion component through `next/dynamic` with `ssr: false` from the client page.
+- Use the singular `stateMachine: "Ambient"` option. The older `stateMachines` option emits a deprecation warning in the installed runtime.
+- Start with `autoplay: false`; explicitly play or pause once the instance is ready.
+- Pause when the user requests it or the document is hidden. Resume only if the user has not paused it.
+- For reduced motion, show the static poster and omit the live motion component.
+- Keep the decorative canvas out of keyboard navigation and the accessibility tree. Keep its controls accessible.
+- Show the poster while loading or if loading fails. Hide it when the live canvas is ready, so two different poses do not overlap.
+- Give the container explicit dimensions. Force the canvas's CSS width and height to `100%` where necessary; Rive's inline dimensions can retain the previous viewport size while paused.
+
+Serve the matching WASM locally:
+
+```bash
+cp web/node_modules/@rive-app/webgl2/rive.wasm web/public/rive/rive.wasm
+```
+
+The component calls `RuntimeLoader.setWasmUrl("/rive/rive.wasm")`. The React dependency is pinned because its JavaScript and the copied WASM must match. When upgrading, recopy the WASM from the newly installed package and rerun browser checks.
+
+Capture a settled frame from the actual displayed canvas with `canvas.toDataURL("image/png")` to make the transparent poster. The CLI screenshot used during authoring had an opaque preview background, so it was unsuitable as the final transparent fallback. Use a new asset filename when replacing an already-cached optimized image during development.
+
+## 7. Validate the first frame and the complete flow
+
+Start the app with `npm run dev` from `web/`, then run from the repository root:
+
+```bash
+.venv/bin/python web/tests/wrapped-home.py
+.venv/bin/python web/tests/wrapped-keyboard.py
+cd web
+npx tsc --noEmit
+npm run build
+```
+
+The home test samples the first nonempty frame copied into the visible canvas. It expects pink/red artwork immediately, rather than checking a screenshot after the splash would already have finished. It also compares frames to prove that playback changes pixels and pause stops those changes.
+
+The first-frame color assertion is specific to this sculpture, and the capture hook relies on the current shared-renderer Canvas2D copy path. Adapt the assertion and capture method for different artwork or renderer settings.
+
+Check mobile, landscape, and desktop screenshots; buttons within the viewport; resize while paused; reduced motion; asset failure; and personal/group navigation. Remote dashboard fonts can stall browser navigation independently of Rive; the home test blocks the unrelated Google Fonts stylesheet to keep that check local.
+
+The finishing loop is: **edit source → verify and inspect → render → export → inspect any new manifest → test the first frame → test playback and navigation**. An export overwrites the modified binary, so always repeat the first-frame check after exporting again.

@@ -1,0 +1,59 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Alignment, Fit, Layout, RuntimeLoader, useRive, useViewModelInstanceNumber } from "@rive-app/react-webgl2";
+
+RuntimeLoader.setWasmUrl("/rive/rive.wasm");
+
+const artworkLabels = [
+  ["Exit Music (For A Film)", "Radiohead"],
+  ["Kheyli Vaghte", "Mehrad Hidden"],
+  ["Highway", "Behzad Leito"],
+  ["Salvatore", "Lana Del Rey"],
+  ["Sweater Weather", "The Neighbourhood"],
+  ["Mehrad Hidden", "One of our most-shared artists"],
+  ["Ebi", "One of our most-shared artists"],
+  ["Hayedeh", "One of our most-shared artists"],
+  ["Fadaei", "One of our most-shared artists"],
+  ["Muse", "One of our most-shared artists"],
+];
+
+export default function WrappedCoversMotion({ paused, departing }: { paused: boolean; departing: boolean }) {
+  const [ready, setReady] = useState(false);
+  const { rive, RiveComponent } = useRive({
+    src: "/rive/wrapped-covers.riv",
+    stateMachine: "Collection",
+    autoBind: true,
+    autoplay: false,
+    layout: new Layout({ fit: Fit.Contain, alignment: Alignment.Center }),
+    onRiveReady: () => setReady(true),
+    onLoadError: () => setReady(false),
+  });
+  const { value: hoveredCover } = useViewModelInstanceNumber("hoveredCover", rive?.viewModelInstance);
+  const label = !departing && hoveredCover !== null && hoveredCover !== undefined ? artworkLabels[hoveredCover] : undefined;
+
+  useEffect(() => {
+    if (!rive) return;
+    const update = () => {
+      if (paused || document.hidden) rive.pause();
+      else rive.play("Collection");
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, [rive, paused]);
+
+  useEffect(() => {
+    const depart = rive?.viewModelInstance?.boolean("depart");
+    if (depart) depart.value = departing;
+    if (departing) {
+      const hover = rive?.viewModelInstance?.number("hoveredCover");
+      if (hover) hover.value = -1;
+    }
+  }, [rive, departing]);
+
+  return <div className={`cw-home-animation${ready ? " is-ready" : ""}`} data-hovered={hoveredCover ?? -1} data-motion={ready ? paused ? "paused" : departing ? "gathering" : "playing" : "loading"}>
+    <RiveComponent aria-hidden="true" tabIndex={-1} />
+    {label && <div className="cw-cover-caption"><strong>{label[0]}</strong><span>{label[1]}</span></div>}
+  </div>;
+}

@@ -1,0 +1,85 @@
+<Rive version="1" kind="fragment">
+  <Artboard width="900" height="900" name="Wrapped orbit" id="0:2" defaultStateMachineId="0:7" styleId="0:5">
+    <LayoutComponentStyle id="0:5"/>
+    <!-- Geometric record grooves, drawn by hand and editable in the Rive Editor. -->
+    <Node x="450" y="450" rotation="-0.42" name="Orbit sculpture" id="0:20">
+      <Shape rotation="0.92" name="Rose orbit" id="0:21">
+        <Ellipse width="740" height="290"/>
+        <Stroke thickness="43"><LinearGradient startX="-350" startY="-140" endX="350" endY="140">
+          <GradientStop colorValue="FF750827" position="0"/><GradientStop colorValue="FFFF335F" position="0.22"/><GradientStop colorValue="FFFFD4EB" position="0.46"/><GradientStop colorValue="FFFF4DBB" position="0.57"/><GradientStop colorValue="FFAD1249" position="0.8"/><GradientStop colorValue="FFFF6DBA" position="1"/>
+        </LinearGradient></Stroke>
+      </Shape>
+      <Shape rotation="-0.6" name="Fine orbital trace">
+        <Ellipse width="810" height="400"/>
+        <Stroke thickness="1.3"><SolidColor colorValue="80FF9BD6"/></Stroke>
+      </Shape>
+      <Node rotation="-0.12" name="Vinyl core" id="0:30">
+        <Shape name="Inner lip"><Ellipse width="230" height="345"/>
+          <Stroke thickness="18"><LinearGradient startX="-120" startY="-170" endX="120" endY="170">
+            <GradientStop colorValue="FFFFBBD9" position="0"/><GradientStop colorValue="FFB60649" position="0.5"/><GradientStop colorValue="FFFF53AE" position="1"/>
+          </LinearGradient></Stroke>
+        </Shape>
+        <Shape name="Inner groove"><Ellipse width="298" height="411"/>
+          <Stroke thickness="33"><LinearGradient startX="0" startY="-220" endX="50" endY="220">
+            <GradientStop colorValue="FFFFCAEA" position="0"/><GradientStop colorValue="FFFF409B" position="0.25"/><GradientStop colorValue="FF7D093C" position="0.64"/><GradientStop colorValue="FFFF4EAB" position="1"/>
+          </LinearGradient></Stroke>
+        </Shape>
+        <Shape name="Middle groove"><Ellipse width="390" height="502"/>
+          <Stroke thickness="41"><LinearGradient startX="-200" startY="-250" endX="200" endY="250">
+            <GradientStop colorValue="FFEA136B" position="0"/><GradientStop colorValue="FFFFDBEF" position="0.25"/><GradientStop colorValue="FFFF4DAD" position="0.43"/><GradientStop colorValue="FF8C0834" position="0.73"/><GradientStop colorValue="FFFF425F" position="1"/>
+          </LinearGradient></Stroke>
+        </Shape>
+        <Shape name="Outer groove"><Ellipse width="500" height="610"/>
+          <Stroke thickness="49"><LinearGradient startX="-220" startY="-300" endX="240" endY="300">
+            <GradientStop colorValue="FFFF413A" position="0"/><GradientStop colorValue="FFFFACC9" position="0.24"/><GradientStop colorValue="FFFF63C7" position="0.4"/><GradientStop colorValue="FF910731" position="0.7"/><GradientStop colorValue="FFFF326A" position="1"/>
+          </LinearGradient></Stroke>
+        </Shape>
+        <Shape name="Crimson rim"><Ellipse width="620" height="730"/>
+          <Stroke thickness="56"><LinearGradient startX="-300" startY="-350" endX="300" endY="350">
+            <GradientStop colorValue="FFB40D27" position="0"/><GradientStop colorValue="FFFF422F" position="0.19"/><GradientStop colorValue="FFFFB1D7" position="0.37"/><GradientStop colorValue="FFEE286B" position="0.51"/><GradientStop colorValue="FF740725" position="0.76"/><GradientStop colorValue="FFFF553A" position="1"/>
+          </LinearGradient></Stroke>
+        </Shape>
+      </Node>
+      <Shape rotation="-0.6" name="Back orbital band" id="0:40">
+        <Ellipse width="790" height="360"/>
+        <Stroke thickness="27"><LinearGradient startX="-380" startY="-150" endX="380" endY="150">
+          <GradientStop colorValue="FF6F092B" position="0"/><GradientStop colorValue="FFFF4A77" position="0.25"/><GradientStop colorValue="FFFFC0F2" position="0.5"/><GradientStop colorValue="FFEE228E" position="0.7"/><GradientStop colorValue="FF8E0C37" position="1"/>
+        </LinearGradient></Stroke>
+      </Shape>
+    </Node>
+    <StateMachine name="Ambient" id="0:7"><StateMachineLayer name="Orbit motion">
+      <AnyState x="200" y="-120"/><ExitState x="400" y="-120"/>
+      <EntryState x="0" y="0"><StateTransition stateToId="0:12"/></EntryState>
+      <AnimationState x="200" y="0" animationId="0:6" id="0:12"/>
+    </StateMachineLayer></StateMachine>
+    <LinearAnimation name="Orbit" id="0:6" fps="60" duration="960" loopValue="loop">
+      <KeyedObject objectId="0:20">
+        <KeyedProperty propertyKey="15">
+          <KeyFrameDouble frame="0" value="-0.42" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="480" value="-0.24" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="960" value="-0.42"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="14">
+          <KeyFrameDouble frame="0" value="450" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="480" value="425" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="960" value="450"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:21"><KeyedProperty propertyKey="15">
+        <KeyFrameDouble frame="0" value="0.92" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+        <KeyFrameDouble frame="480" value="1.2" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+        <KeyFrameDouble frame="960" value="0.92"/>
+      </KeyedProperty></KeyedObject>
+      <KeyedObject objectId="0:30"><KeyedProperty propertyKey="17">
+        <KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+        <KeyFrameDouble frame="480" value="0.82" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+        <KeyFrameDouble frame="960" value="1"/>
+      </KeyedProperty></KeyedObject>
+      <KeyedObject objectId="0:40"><KeyedProperty propertyKey="15">
+        <KeyFrameDouble frame="0" value="-0.6" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+        <KeyFrameDouble frame="480" value="-0.95" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+        <KeyFrameDouble frame="960" value="-0.6"/>
+      </KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+</Rive>

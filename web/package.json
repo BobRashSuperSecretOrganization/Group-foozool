@@ -13,6 +13,7 @@
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.5.0",
     "@mui/material": "^9.5.0",
+    "@rive-app/react-webgl2": "4.41.0",
     "@types/three": "^0.187.0",
     "allo-font": "^1.0.3",
     "next": "latest",

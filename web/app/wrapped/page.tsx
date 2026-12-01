@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
@@ -21,6 +22,7 @@ function Logo({ large = false }: { large?: boolean }) {
   return <Image className={`cw-logo${large ? " cw-logo-large" : ""}`} src="/compusic-logo-no-bg.png" alt="Compusic" width={large ? 160 : 56} height={large ? 160 : 56} priority />;
 }
 function Ribbons() { return <div className="cw-ribbons" aria-hidden="true"><div /><div /></div>; }
+const HomeMotion = dynamic(() => import("../../components/wrapped-covers-motion"), { ssr: false });
 
 export default function WrappedPage() {
   const [screen, setScreen] = useState<'home' | 'search'>('home');
@@ -46,6 +48,8 @@ export default function WrappedPage() {
   const selection = useRef<AbortController | null>(null);
   const searchVersion = useRef(0);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [homeMotionPaused, setHomeMotionPaused] = useState(false);
+  const [homeDeparting, setHomeDeparting] = useState(false);
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -126,6 +130,11 @@ export default function WrappedPage() {
     selection.current?.abort();
     const controller = new AbortController(); selection.current = controller;
     const reveal = () => setScreen('search');
+    if (!reducedMotion && !homeMotionPaused) {
+      setHomeDeparting(true);
+      await new Promise(resolve => setTimeout(resolve, 750));
+      if (controller.signal.aborted) return;
+    }
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { reveal(); setTimeout(() => input.current?.focus({ preventScroll: true }), 0); }
     else {
       const selectors = ['.cw-logo', '.cw-brand-title'];
@@ -192,6 +201,7 @@ export default function WrappedPage() {
   }
   function home() {
     selection.current?.abort(); setEntering(false); setLoading(false); setData(null);
+    setHomeDeparting(false);
     setScreen('home'); setError(''); setProgress(0); setNotice('');
   }
   async function groupWrapped() {
@@ -223,9 +233,12 @@ export default function WrappedPage() {
     } catch (e) { if ((e as Error).name !== 'AbortError') setNotice('Sharing isn’t available here. Try again in your browser.'); }
   }
   const cutoff = data ? new Date(`${data.cutoff}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
-  return <main className="cw-app" ref={app}>
+  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : ''}`} ref={app}>
     <section className={`cw-story ${data ? `story-${stories[step].id}${entering ? ' cw-entering' : ''}` : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`} onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={e => { if (!data || entering || (e.target as HTMLElement).closest('button, a')) return; const dx = touch.current.x - e.changedTouches[0].clientX; const dy = touch.current.y - e.changedTouches[0].clientY; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); }} aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}>
-      <Ribbons />
+      {data || screen !== 'home' ? <Ribbons /> : <div className="cw-home-art" aria-hidden="true">
+        <Image src="/rive/wrapped-covers-still.png" alt="" width={950} height={950} priority className="cw-home-poster" />
+        {!reducedMotion && <HomeMotion paused={homeMotionPaused} departing={homeDeparting} />}
+      </div>}
       {data ? <>
         <div className="cw-story-progress" aria-label={`Story ${step + 1} of ${total}`}>{Array.from({ length: total }, (_, i) => <button key={i} aria-label={`Go to story ${i + 1}`} aria-current={step === i ? 'step' : undefined} onClick={() => { setStep(i); setProgress(0); }}><span style={{ width: `${i < step ? 100 : i === step ? progress : 0}%` }} /></button>)}</div>
         <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a><span><bdi>{data.person.name}</bdi>’s {data.year}</span><div><button className="cw-icon-button" autoFocus onClick={() => setPaused(p => !p)} aria-label={paused ? 'Resume stories' : 'Pause stories'}>{paused ? <PlayArrowRounded /> : <PauseRounded />}</button><button className="cw-icon-button" onClick={close} aria-label="Close stories"><CloseRounded /></button></div></header>
@@ -234,12 +247,21 @@ export default function WrappedPage() {
         </div>
         <footer className="cw-story-bottom"><button className="cw-icon-button" onClick={() => move(-1)} disabled={step === 0} aria-label="Previous story"><ArrowBackRounded /></button><span>{data.year} so far · through {cutoff}</span><button className="cw-icon-button" onClick={() => move(1)} disabled={step === total - 1} aria-label="Next story"><ArrowForwardRounded /></button></footer>
       </> : screen === 'home' ? <div className="cw-entry-content">
-        <Logo large /><h1 className="cw-brand-title">2026<br />Wrapped</h1>
-        <div className="cw-home-actions">
-          <button className="cw-primary-button" disabled={loading || entering} onClick={() => void enterSearch()}>Get your wrapped<ArrowForwardRounded /></button>
-          <button className="cw-secondary-button" disabled={loading || entering} onClick={() => void groupWrapped()}>{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</button>
-          {error && <p className="cw-error" role="alert">{error}</p>}
+        <header className="cw-home-header">
+          <div className="cw-home-brand"><Logo large /><span>Compusic</span></div>
+          <span className="cw-home-edition">A year in good company</span>
+          {!reducedMotion && <button className="cw-home-motion-toggle" onClick={() => setHomeMotionPaused(p => !p)} aria-label={homeMotionPaused ? 'Play background animation' : 'Pause background animation'} aria-pressed={homeMotionPaused}>{homeMotionPaused ? <PlayArrowRounded /> : <PauseRounded />}</button>}
+        </header>
+        <div className="cw-home-copy">
+          <h1 className="cw-brand-title"><span>2026</span><br />Wrapped</h1>
+          <p className="cw-home-description">The tracks. The people.<br />The year we made together.</p>
+          <div className="cw-home-actions">
+            <button className="cw-primary-button" disabled={loading || entering || homeDeparting} onClick={() => void enterSearch()}>Get your wrapped<ArrowForwardRounded /></button>
+            <button className="cw-secondary-button" disabled={loading || entering || homeDeparting} onClick={() => void groupWrapped()}>{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</button>
+            {error && <p className="cw-error" role="alert">{error}</p>}
+          </div>
         </div>
+        <footer className="cw-home-footer"><span>Your group. Your soundtrack.</span><span className="cw-home-footer-note"><GraphicEqRounded />Made of everything you shared</span></footer>
       </div> : <>
         <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a><span>2026 Wrapped</span><button className="cw-icon-button" aria-label="Back to home" onClick={home}><CloseRounded /></button></header>
         <div className="cw-search-content">
