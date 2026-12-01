@@ -37,8 +37,24 @@ __pycache__/
 # Next.js frontend
 web/node_modules/
 web/.next/
+*.tsbuildinfo
 !web/data/
 !web/data/runtime/
+
+# Local browser captures and Figma transfer data
+.playwright-mcp/
+/figma.txt
+
+# Blender automatic backups (keep editable .blend sources)
+*.blend[0-9]*
+
+# Local social-world planning documents
+/docs/architecture.md
+/docs/avatar-pipeline.md
+/docs/database.md
+/docs/implementation-checklist.md
+/docs/multiplayer.md
+/docs/questionnaire-engine.md
 
 # Audio/media generated during processing
 *.wav

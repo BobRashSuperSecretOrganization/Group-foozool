@@ -1,11 +1,12 @@
-"""Build year-scoped Wrapped summaries without exposing Telegram account IDs."""
+"""Precompute year-scoped music-sharing stories; keep source IDs private."""
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sqlite3
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -15,6 +16,10 @@ YEAR = 2026
 TZ = ZoneInfo('Asia/Tehran')
 
 
+def ranked(counter):
+    return sorted(counter, key=lambda key: (-counter[key], str(key)))
+
+
 def build_wrapped(database: Path | None = None) -> dict:
     database = database or Path(os.environ.get('FOOZOOL_DB', ROOT / 'shared/foozool.db'))
     start = int(datetime(YEAR, 1, 1, tzinfo=TZ).timestamp())
@@ -22,38 +27,190 @@ def build_wrapped(database: Path | None = None) -> dict:
     with sqlite3.connect(f'file:{database.resolve()}?mode=ro', uri=True) as connection:
         connection.row_factory = sqlite3.Row
         accounts = connection.execute('SELECT id, display_name FROM account ORDER BY id').fetchall()
-        rows = connection.execute('''SELECT p.account_id, p.sent_unix, p.track_id,
+        rows = connection.execute('''SELECT p.message_id, p.account_id, p.sent_unix, p.track_id,
             p.n_reactions, t.title, t.display_artist, t.genre
             FROM post p LEFT JOIN track t ON t.id=p.track_id
-            WHERE p.sent_unix >= ? AND p.sent_unix < ?''', (start, end)).fetchall()
+            WHERE p.sent_unix >= ? AND p.sent_unix < ? ORDER BY p.sent_unix, p.message_id''', (start, end)).fetchall()
+        credits = connection.execute('''SELECT ta.track_id, a.id, a.name FROM track_artist ta
+            JOIN artist a ON a.id=ta.artist_id WHERE ta.role='main' ORDER BY a.id''').fetchall()
+        reactions = connection.execute('''SELECT r.message_id, r.account_id, r.emoji FROM reaction r
+            JOIN post p ON p.message_id=r.message_id WHERE p.sent_unix >= ? AND p.sent_unix < ?''', (start, end)).fetchall()
     cutoff = datetime.fromtimestamp(max((row['sent_unix'] for row in rows), default=start), TZ).date().isoformat()
-    people = []
-    for index, account in enumerate(accounts, 1):
-        public_id = account['id'] if re.fullmatch(r'listener-\d{1,9}', account['id']) else f'listener-{index:03d}'
-        posts = [row for row in rows if row['account_id'] == account['id']]
+    identities = {
+        a['id']: {'id': a['id'] if re.fullmatch(r'listener-\d{1,9}', a['id']) else f'listener-{i:03d}',
+                  'name': a['display_name'] or f'Listener {i:03d}'}
+        for i, a in enumerate(accounts, 1)
+    }
+    artist_names, track_artists = {}, defaultdict(set)
+    for credit in credits:
+        if credit['name']:
+            key = f"artist:{credit['id']}"
+            track_artists[credit['track_id']].add(key)
+            artist_names[key] = credit['name']
+    posts_by_person, posts_by_message = defaultdict(list), {}
+    for row in rows:
+        posts_by_person[row['account_id']].append(row)
+        posts_by_message[row['message_id']] = row
+        if row['track_id'] is not None and not track_artists[row['track_id']] and row['display_artist']:
+            key = f"credit:{row['display_artist'].casefold().strip()}"
+            track_artists[row['track_id']].add(key)
+            artist_names[key] = row['display_artist']
+    incoming, outgoing, given_posts = defaultdict(Counter), defaultdict(Counter), defaultdict(set)
+    attributed, given = Counter(), Counter()
+    for reaction in reactions:
+        poster = posts_by_message[reaction['message_id']]['account_id']
+        reactor = reaction['account_id']
+        attributed[poster] += 1
+        if reactor == poster or reactor not in identities or poster not in identities:
+            continue
+        incoming[poster][reactor] += 1
+        outgoing[reactor][poster] += 1
+        given[reactor] += 1
+        given_posts[reactor].add(reaction['message_id'])
+
+    def people_ranking(counts):
+        return [{**identities[key], 'count': counts[key]} for key in ranked(counts)[:3]]
+
+    people, profiles, artist_owners, artist_months_by_person = [], {}, defaultdict(set), {}
+    for account in accounts:
+        uid = account['id']
+        posts = posts_by_person[uid]
         artists, genres, months, tracks = Counter(), Counter(), Counter(), {}
+        artist_tracks, artist_months = defaultdict(set), defaultdict(set)
+        periods = defaultdict(list)
         for row in posts:
-            months[datetime.fromtimestamp(row['sent_unix'], TZ).strftime('%Y-%m')] += 1
+            date = datetime.fromtimestamp(row['sent_unix'], TZ)
+            month = date.strftime('%Y-%m')
+            months[month] += 1
+            periods[(date.month - 1) // 3].append(row)
             if row['genre']:
                 genres[row['genre']] += 1
-            # Display artist is catalog text and may represent a collaboration.
-            if row['display_artist']:
-                artists[row['display_artist']] += 1
+            for key in track_artists[row['track_id']]:
+                artists[key] += 1
+                artist_tracks[key].add(row['track_id'])
+                artist_months[key].add(month)
+                artist_owners[key].add(uid)
             if row['track_id'] is not None:
-                track = tracks.setdefault(row['track_id'], {'title': row['title'] or 'Untitled track', 'artist': row['display_artist'] or 'Unknown artist', 'count': 0, 'reactions': 0})
+                track = tracks.setdefault(row['track_id'], {'title': row['title'] or 'Untitled track',
+                    'artist': row['display_artist'] or 'Unknown artist', 'count': 0, 'reactions': 0})
                 track['count'] += 1
                 track['reactions'] += row['n_reactions'] or 0
+        # A repeat share affects favorites, but does not add evidence to taste matching.
+        profile = Counter()
+        covered = 0
+        for tid in tracks:
+            keys = track_artists[tid]
+            if keys:
+                covered += 1
+                for key in keys:
+                    profile[key] += 1 / len(keys)
+        if len(tracks) >= 15 and len(profile) >= 3 and covered / len(tracks) >= .6:
+            profiles[uid] = profile
+        artist_months_by_person[uid] = artist_months
+        order = sorted(tracks, key=lambda tid: (-tracks[tid]['reactions'], tracks[tid]['title'], tid))
+        crowd = [dict(tracks[tid], rank=1 + sum(tracks[other]['reactions'] > tracks[tid]['reactions'] for other in order))
+                 for tid in order[:5] if tracks[tid]['reactions'] > 0]
+        hit_rows = [row for row in posts if row['track_id'] in tracks and row['n_reactions']]
+        hit_rows.sort(key=lambda row: (-row['n_reactions'], row['sent_unix'], row['message_id']))
+        hit = None
+        hit_merged = False
+        if hit_rows:
+            row = hit_rows[0]
+            hit = {**tracks[row['track_id']], 'reactions': row['n_reactions'],
+                   'month': datetime.fromtimestamp(row['sent_unix'], TZ).strftime('%Y-%m'),
+                   'tied': sum(other['n_reactions'] == row['n_reactions'] for other in hit_rows) > 1}
+            hit_merged = bool(order and order[0] == row['track_id'] and tracks[order[0]]['count'] == 1)
+        chapters = []
+        for quarter, group in sorted(periods.items()):
+            known = [row for row in group if track_artists[row['track_id']]]
+            if len(known) < 5:
+                continue
+            counts = Counter(key for row in known for key in track_artists[row['track_id']])
+            leader = ranked(counts)[0]
+            begin = f'{YEAR}-{quarter * 3 + 1:02d}'
+            finish = min(f'{YEAR}-{quarter * 3 + 3:02d}', cutoff[:7])
+            if chapters and chapters[-1]['key'] == leader and chapters[-1]['quarter'] == quarter - 1:
+                chapters[-1].update(end=finish, quarter=quarter, count=chapters[-1]['count'] + len(group))
+            else:
+                chapters.append({'key': leader, 'quarter': quarter, 'start': begin, 'end': finish,
+                                 'artist': artist_names[leader], 'count': len(group)})
+        if len({chapter['key'] for chapter in chapters}) < 2:
+            chapters = []
+        else:
+            # ponytail: fixed quarters keep phases explainable; revisit if richer change detection is needed.
+            strongest = sorted(chapters, key=lambda c: (-c['count'], c['start']))[:3]
+            chapters = [{key: c[key] for key in ('start', 'end', 'artist', 'count')}
+                        for c in sorted(strongest, key=lambda c: c['start'])]
+        known_genres = sum(genres.values())
+        genre_coverage = known_genres / len(posts) if posts else 0
+        active_months = len(months)
+        persona = None
+        if len(posts) >= 5:
+            leader = ranked(artists)[0] if artists else None
+            evidence = [f'{len(tracks)} different tracks shared', f'{active_months} active {"month" if active_months == 1 else "months"}']
+            if leader and artists[leader] / len(posts) >= .4 and artists[leader] >= 3:
+                title = 'The Loyal Regular'
+                evidence = [f'{artists[leader]} shares featuring {artist_names[leader]}', f'{len(artist_tracks[leader])} different tracks by them']
+            elif known_genres >= 10 and genre_coverage >= .6 and len(genres) >= 4 and max(genres.values()) / known_genres <= .6:
+                title = 'The Genre Jumper'
+                evidence = [f'{len(genres)} genres shared', f'{len(artists)} artists in your picks']
+            elif active_months >= 6:
+                title = 'The Consistent Curator'
+            else:
+                title = 'The Group Curator'
+            persona = {'title': title, 'evidence': evidence}
         people.append({
-            'year': YEAR,
-            'person': {'id': public_id, 'name': account['display_name'] or f'Listener {index:03d}'},
-            'sharedCount': len(posts), 'uniqueTracks': len(tracks),
-            'artists': [{'name': name, 'count': count} for name, count in artists.most_common(5)],
-            'genres': [{'name': name, 'count': count} for name, count in genres.most_common(5)],
-            'tracks': sorted(tracks.values(), key=lambda track: (-track['count'], -track['reactions'], track['title']))[:5],
-            'months': [{'month': f'{YEAR}-{month:02d}', 'count': months[f'{YEAR}-{month:02d}']} for month in range(1, 13)],
-            'reactions': sum(row['n_reactions'] or 0 for row in posts), 'cutoff': cutoff,
+            'year': YEAR, 'person': identities[uid], 'sharedCount': len(posts), 'uniqueTracks': len(tracks),
+            'artists': [{'name': artist_names[key], 'count': artists[key], 'uniqueTracks': len(artist_tracks[key]),
+                         'rank': 1 + sum(n > artists[key] for n in artists.values())} for key in ranked(artists)[:5]],
+            'genres': [{'name': name, 'count': genres[name], 'percent': round(genres[name] / known_genres * 100, 1)} for name in ranked(genres)],
+            'genreCoverage': round(genre_coverage, 3), 'classifiedShares': known_genres,
+            'tracks': crowd, 'biggestHit': hit, 'hitMerged': hit_merged,
+            'months': [{'month': f'{YEAR}-{month:02d}', 'count': months[f'{YEAR}-{month:02d}']}
+                       for month in range(1, int(cutoff[5:7]) + 1)],
+            'chapters': chapters, 'reactions': sum(row['n_reactions'] or 0 for row in posts),
+            'reactionPeople': {'received': people_ranking(incoming[uid]), 'given': people_ranking(outgoing[uid]),
+                               'givenCount': given[uid], 'givenPosts': len(given_posts[uid]), 'givenPeople': len(outgoing[uid]),
+                               'attributedReceived': attributed[uid], 'complete': attributed[uid] == sum(row['n_reactions'] or 0 for row in posts)},
+            'twin': None, 'standout': None, 'persona': persona, 'cutoff': cutoff,
         })
-    return {'year': YEAR, 'timezone': str(TZ), 'cutoff': cutoff, 'people': people}
+    by_uid = dict(zip((a['id'] for a in accounts), people))
+    matches = {}
+    for uid, profile in profiles.items():
+        candidates = []
+        norm = math.sqrt(sum(n * n for n in profile.values()))
+        for other, theirs in profiles.items():
+            shared = profile.keys() & theirs.keys()
+            if other == uid or len(shared) < 2:
+                continue
+            similarity = sum(profile[key] * theirs[key] for key in shared) / (norm * math.sqrt(sum(n * n for n in theirs.values())))
+            if similarity >= .5:
+                shared_tracks = len({row['track_id'] for row in posts_by_person[uid]} & {row['track_id'] for row in posts_by_person[other]} - {None})
+                candidates.append((other, similarity, shared_tracks, shared))
+        if candidates:
+            matches[uid] = sorted(candidates, key=lambda c: (-c[1], -c[2], -len(c[3]), identities[c[0]]['id']))[0]
+    for uid, person in by_uid.items():
+        if uid in matches:
+            other, similarity, shared_tracks, shared = matches[uid]
+            person['twin'] = {'person': identities[other], 'mutual': other in matches and matches[other][0] == uid,
+                              'sharedArtists': [artist_names[key] for key in sorted(shared, key=lambda key: (-(profiles[uid][key] + profiles[other][key]), artist_names[key]))[:3]],
+                              'sharedArtistCount': len(shared), 'sharedTracks': shared_tracks}
+        posts = posts_by_person[uid]
+        if len(posts) < 3:
+            continue
+        exclusive = sum(owners == {uid} for owners in artist_owners.values())
+        recurring = artist_months_by_person[uid]
+        recurring_key = sorted(recurring, key=lambda key: (-len(recurring[key]), artist_names[key]))[0] if recurring else None
+        days = len({datetime.fromtimestamp(row['sent_unix'], TZ).date() for row in posts})
+        if exclusive >= 3:
+            person['standout'] = {'value': exclusive, 'label': 'artists only you shared', 'detail': 'Within this group’s archived music shares this year.'}
+        elif recurring_key and len(recurring[recurring_key]) >= 3:
+            person['standout'] = {'value': len(recurring[recurring_key]), 'label': 'months with the same favorite', 'detail': f'{artist_names[recurring_key]} kept returning to your shares.'}
+        else:
+            person['standout'] = {'value': days, 'label': 'different days with a music share', 'detail': 'Your contribution, one day at a time.'}
+    return {'year': YEAR, 'timezone': str(TZ), 'cutoff': cutoff,
+            'reactionScope': 'Recorded reactions on music posts shared during the recap period; reaction dates may differ.',
+            'people': people}
 
 
 def main() -> None:

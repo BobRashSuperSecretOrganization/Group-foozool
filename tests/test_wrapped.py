@@ -1,7 +1,7 @@
-"""Run with python3 tests/test_wrapped.py; checks year boundaries and aggregation."""
+"""Regression checks for year-scoped Wrapped stories and incomplete reactions."""
+import json
 import sqlite3
 import sys
-import tempfile
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -10,30 +10,181 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from build_wrapped import build_wrapped
 
 
-def test_year_scope():
-    with tempfile.TemporaryDirectory() as directory:
-        database = Path(directory) / 'fixture.db'
-        with sqlite3.connect(database) as connection:
-            connection.executescript('''
-                CREATE TABLE account(id TEXT, display_name TEXT);
-                CREATE TABLE track(id INTEGER, title TEXT, display_artist TEXT, genre TEXT);
-                CREATE TABLE post(account_id TEXT, sent_unix INTEGER, track_id INTEGER, n_reactions INTEGER);
-                INSERT INTO account VALUES ('private-user', 'Test');
-                INSERT INTO track VALUES (1, 'Song', 'Artist', 'Rock');
-            ''')
-            zone = ZoneInfo('Asia/Tehran')
-            start = int(datetime(2026, 1, 1, tzinfo=zone).timestamp())
-            end = int(datetime(2027, 1, 1, tzinfo=zone).timestamp())
-            connection.executemany('INSERT INTO post VALUES (?, ?, 1, 2)', [('private-user', stamp) for stamp in [start - 1, start, end - 1, end]])
-        data = build_wrapped(database)
-        person = data['people'][0]
-        assert person['person']['id'] == 'listener-001'
-        assert person['sharedCount'] == 2 and person['uniqueTracks'] == 1
-        assert person['reactions'] == 4
-        assert person['months'][0]['count'] == person['months'][-1]['count'] == 1
-        assert person['artists'] == [{'name': 'Artist', 'count': 2}]
+def stamp(month=1, day=1, year=2026):
+    return int(datetime(year, month, day, tzinfo=ZoneInfo('Asia/Tehran')).timestamp())
 
 
-if __name__ == '__main__':
-    test_year_scope()
-    print('Wrapped year-boundary and aggregation checks passed')
+def database(tmp_path, members=('a', 'b')):
+    path = tmp_path / 'fixture.db'
+    with sqlite3.connect(path) as con:
+        con.executescript('''
+            CREATE TABLE account(id TEXT, display_name TEXT);
+            CREATE TABLE track(id INTEGER, title TEXT, display_artist TEXT, genre TEXT);
+            CREATE TABLE post(message_id INTEGER PRIMARY KEY, account_id TEXT, sent_unix INTEGER, track_id INTEGER, n_reactions INTEGER);
+            CREATE TABLE artist(id INTEGER, name TEXT);
+            CREATE TABLE track_artist(track_id INTEGER, artist_id INTEGER, role TEXT);
+            CREATE TABLE reaction(message_id INTEGER, account_id TEXT, emoji TEXT, PRIMARY KEY(message_id, account_id, emoji));
+        ''')
+        con.executemany('INSERT INTO account VALUES (?, ?)', [(uid, f'Member {uid}') for uid in members])
+    return path
+
+
+def track(con, tid, artist=1, genre='Rock'):
+    con.execute('INSERT INTO track VALUES (?, ?, ?, ?)', (tid, f'Song {tid}', f'Artist {artist}', genre))
+    con.execute('INSERT INTO track_artist VALUES (?, ?, ?)', (tid, artist, 'main'))
+
+
+def post(con, mid, uid, tid, reactions=0, month=1, day=1):
+    con.execute('INSERT INTO post VALUES (?, ?, ?, ?, ?)', (mid, uid, stamp(month, day), tid, reactions))
+
+
+def test_year_scope(tmp_path):
+    path = database(tmp_path, ('private-user',))
+    with sqlite3.connect(path) as con:
+        con.execute("UPDATE account SET display_name='Test'")
+        con.execute("INSERT INTO track VALUES (1, 'Song', 'Artist', 'Rock')")
+        con.executemany('INSERT INTO post VALUES (?, ?, ?, 1, 2)',
+                        [(i, 'private-user', when) for i, when in enumerate([stamp()-1, stamp(), stamp(year=2027)-1, stamp(year=2027)], 1)])
+    data = build_wrapped(path)
+    person = data['people'][0]
+    assert person['person']['id'] == 'listener-001'
+    assert person['sharedCount'] == 2 and person['uniqueTracks'] == 1
+    assert person['reactions'] == 4
+    assert person['months'][0]['count'] == person['months'][-1]['count'] == 1
+    assert person['artists'][0] == {'name': 'Artist', 'count': 2, 'uniqueTracks': 1, 'rank': 1}
+    assert person['tracks'][0]['reactions'] == 4
+    assert 'private-user' not in json.dumps(data)
+
+
+def test_artists_credit_collaborations_and_songs_rank_by_reactions(tmp_path):
+    path = database(tmp_path)
+    with sqlite3.connect(path) as con:
+        con.executemany('INSERT INTO artist VALUES (?, ?)', [(1, 'One'), (2, 'Two'), (3, 'Featured')])
+        track(con, 1)
+        track(con, 2)
+        track(con, 3)
+        con.execute("UPDATE track SET display_artist='One & Two' WHERE id=1")
+        con.executemany('INSERT INTO track_artist VALUES (1, ?, ?)', [(2, 'main'), (3, 'featured')])
+        for mid in range(1, 5):
+            post(con, mid, 'a', 1, 2)
+        post(con, 5, 'a', 2, 15)
+        post(con, 6, 'a', 3, 15)
+    person = build_wrapped(path)['people'][0]
+    assert [(a['name'], a['count'], a['uniqueTracks']) for a in person['artists']] == [('One', 6, 3), ('Two', 4, 1)]
+    assert [(t['title'], t['reactions'], t['rank']) for t in person['tracks']] == [('Song 2', 15, 1), ('Song 3', 15, 1), ('Song 1', 8, 3)]
+    assert person['biggestHit']['reactions'] == 15
+    assert person['biggestHit']['tied']
+    assert person['hitMerged']
+
+
+def test_single_hit_can_differ_from_crowd_favorite(tmp_path):
+    path = database(tmp_path)
+    with sqlite3.connect(path) as con:
+        track(con, 1)
+        track(con, 2)
+        post(con, 1, 'a', 1, 8)
+        post(con, 2, 'a', 1, 8)
+        post(con, 3, 'a', 2, 15)
+    person = build_wrapped(path)['people'][0]
+    assert person['tracks'][0]['title'] == 'Song 1'
+    assert person['tracks'][0]['reactions'] == 16
+    assert person['biggestHit']['title'] == 'Song 2'
+    assert not person['hitMerged']
+
+
+def test_reactions_keep_totals_separate_from_people_and_exclude_self(tmp_path):
+    path = database(tmp_path)
+    with sqlite3.connect(path) as con:
+        track(con, 1)
+        post(con, 1, 'a', 1, 10)
+        post(con, 2, 'b', 1, 2)
+        con.execute('INSERT INTO post VALUES (3, ?, ?, 1, 99)', ('a', stamp(year=2025)))
+        con.executemany('INSERT INTO reaction VALUES (?, ?, ?)', [(1, 'b', '❤️'), (1, 'b', '🔥'), (1, 'a', '❤️'), (2, 'a', '❤️'), (3, 'b', '❤️')])
+    a, b = build_wrapped(path)['people']
+    assert a['reactions'] == 10
+    assert a['reactionPeople']['attributedReceived'] == 3
+    assert not a['reactionPeople']['complete']
+    assert a['reactionPeople']['received'] == [{'id': 'listener-002', 'name': 'Member b', 'count': 2}]
+    assert a['reactionPeople']['givenCount'] == 1
+    assert b['reactionPeople']['givenCount'] == 2
+    assert b['reactionPeople']['givenPosts'] == b['reactionPeople']['givenPeople'] == 1
+
+
+def test_genre_denominator_and_sparse_members(tmp_path):
+    path = database(tmp_path)
+    with sqlite3.connect(path) as con:
+        track(con, 1, genre='Rock')
+        track(con, 2, genre='Jazz')
+        track(con, 3, genre=None)
+        for mid, tid in enumerate([1, 2, 3, None], 1):
+            post(con, mid, 'a', tid)
+    a, b = build_wrapped(path)['people']
+    assert a['classifiedShares'] == 2 and a['genreCoverage'] == .5
+    assert [g['percent'] for g in a['genres']] == [50, 50]
+    assert a['uniqueTracks'] == 3
+    assert a['tracks'] == [] and a['biggestHit'] is None
+    assert not a['twin'] and not a['persona']
+    assert b['sharedCount'] == 0 and b['standout'] is None
+    assert b['reactionPeople']['given'] == []
+
+
+def test_chapters_merge_adjacent_periods_and_preserve_gaps(tmp_path):
+    path = database(tmp_path)
+    with sqlite3.connect(path) as con:
+        con.executemany('INSERT INTO artist VALUES (?, ?)', [(1, 'One'), (2, 'Two'), (3, 'Three')])
+        for tid in (1, 2, 3):
+            track(con, tid, tid)
+        for quarter, artist in enumerate([1, 1, 2, 3]):
+            for offset in range(5):
+                post(con, quarter * 5 + offset + 1, 'a', artist, month=quarter * 3 + 1)
+        for offset in range(5):
+            post(con, 30+offset, 'b', 1, month=1)
+            post(con, 40+offset, 'b', 1, month=7)
+    a, b = build_wrapped(path)['people']
+    assert [(c['start'], c['end'], c['artist']) for c in a['chapters']] == [('2026-01', '2026-06', 'One'), ('2026-07', '2026-09', 'Two'), ('2026-10', '2026-10', 'Three')]
+    assert a['chapters'][0]['count'] == 10
+    assert not b['chapters']
+
+
+def test_matches_use_distinct_tracks_artists_and_mutual_neighbors(tmp_path):
+    path = database(tmp_path, ('a', 'b', 'c', 'd', 'sparse'))
+    with sqlite3.connect(path) as con:
+        con.executemany('INSERT INTO artist VALUES (?, ?)', [(i, f'Artist {i}') for i in range(1, 7)])
+        for tid in range(1, 31):
+            track(con, tid, artist=(tid-1)//5+1)
+        mid = 0
+        for uid in ('a', 'b', 'c', 'd'):
+            for tid in range(1 if uid != 'd' else 16, 16 if uid != 'd' else 31):
+                mid += 1
+                post(con, mid, uid, tid)
+        for i in range(30):
+            mid += 1
+            post(con, mid, 'sparse', 1)
+    data = build_wrapped(path)
+    a, b, c, d, sparse = data['people']
+    assert a['twin']['person']['id'] == b['person']['id']
+    assert b['twin']['person']['id'] == a['person']['id']
+    assert a['twin']['mutual'] and b['twin']['mutual']
+    assert c['twin']['person']['id'] == a['person']['id'] and not c['twin']['mutual']
+    assert a['twin']['sharedArtistCount'] == 3 and a['twin']['sharedTracks'] == 15
+    assert d['twin'] is None  # Same genre, no shared artists.
+    assert sparse['twin'] is None  # Repeat posts cannot meet distinct-track eligibility.
+    assert a['persona']['title'] == 'The Group Curator'
+    assert sparse['persona']['title'] == 'The Loyal Regular'
+    assert build_wrapped(path) == data
+    for uid in ('"a"', '"b"', '"c"', '"d"', '"sparse"'):
+        assert uid not in json.dumps(data)
+
+
+def test_standout_and_persona_are_backed_by_facts(tmp_path):
+    path = database(tmp_path)
+    with sqlite3.connect(path) as con:
+        con.executemany('INSERT INTO artist VALUES (?, ?)', [(i, f'Artist {i}') for i in range(1, 6)])
+        for tid in range(1, 6):
+            track(con, tid, tid, genre=f'Genre {tid}')
+            for repeat in range(2):
+                post(con, tid * 2 + repeat, 'a', tid)
+    person = build_wrapped(path)['people'][0]
+    assert person['persona']['title'] == 'The Genre Jumper'
+    assert person['standout']['value'] == 5
+    assert person['standout']['label'] == 'artists only you shared'
