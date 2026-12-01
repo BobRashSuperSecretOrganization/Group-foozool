@@ -22,15 +22,21 @@ with sync_playwright() as p:
             const a = animate.apply(this, args); a.pause(); window.flights.push(a); return a;
           };
         }''')
+        page.evaluate('window.originalCanvas = document.querySelector(".cw-home-art canvas")')
         page.get_by_role('button', name='Get your wrapped').click()
-        page.wait_for_function('window.flights.length === 3')
+        page.wait_for_function('window.flights.length >= 4')
+        flight_count = page.evaluate('window.flights.length')
         expect(page.get_by_role('combobox')).not_to_be_visible()
+        assert page.evaluate('document.querySelector(".cw-home-art canvas") === window.originalCanvas'), 'Rive must stay mounted throughout the handoff'
         assert [el.replace('\n', '') for el in page.locator('.cw-app > .cw-brand-title').all_text_contents()] == ['2026Wrapped', 'Compusic']
-        page.evaluate('window.flights.forEach(a => a.currentTime = 450)')
+        page.evaluate('window.flights.forEach(a => a.currentTime = Math.min(640, a.effect.getTiming().duration))')
         assert page.locator('.cw-app > .cw-logo').bounding_box()['width'] > page.locator('.cw-story-toolbar .cw-logo').bounding_box()['width']
+        assert page.locator('.cw-app > .cw-brand-title').last.evaluate('el => getComputedStyle(el).visibility') == 'visible'
         page.evaluate('window.flights.forEach(a => a.finish())')
         field = page.get_by_role('combobox')
         expect(field).to_be_focused()
+        expect(page.locator('.cw-home-art')).to_have_count(0)
+        expect(page.locator('.cw-app > [inert]')).to_have_count(0)
         assert page.locator('.cw-input').evaluate('el => getComputedStyle(el).outlineStyle') == 'none'
         assert field.evaluate('el => getComputedStyle(el).outlineStyle') == 'none'
         def input_layout():
@@ -55,7 +61,7 @@ with sync_playwright() as p:
         assert page.get_by_role('option').get_by_role('button').evaluate('el => getComputedStyle(el).borderRadius') == '14px'
         page.get_by_role('option').get_by_role('button').click()
         expect(page.get_by_role('button', name='Close stories')).to_be_visible()
-        assert page.evaluate('window.flights.length') == 3  # No second branding animation.
+        assert page.evaluate('window.flights.length') == flight_count  # No second branding animation.
         page.get_by_role('button', name='Close stories').click()
         expect(field).to_have_value('kiyarash')
         page.get_by_role('button', name='Back to home').click()

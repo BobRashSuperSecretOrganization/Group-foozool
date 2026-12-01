@@ -86,6 +86,14 @@ with sync_playwright() as p:
     assert before != frame(), 'The main button must animate the collection before navigation.'
     expect(page.get_by_role('combobox')).to_be_focused()
     page.get_by_role('button', name='Back to home').click()
+    expect(motion).to_have_attribute('data-motion', 'playing')
+    page.get_by_role('button', name='Get your wrapped').click()
+    page.wait_for_timeout(200)
+    page.keyboard.press('Escape')
+    expect(page.get_by_role('button', name='Get your wrapped')).to_be_enabled()
+    expect(motion).to_have_attribute('data-motion', 'playing')
+    expect(page.locator('.cw-app > [inert]')).to_have_count(0)
+    assert page.locator('.cw-home-art').evaluate('el => getComputedStyle(el).position') == 'absolute'
     page.emulate_media(reduced_motion='reduce')
     expect(canvas).to_have_count(0)
     expect(page.locator('.cw-home-poster')).to_be_visible()
@@ -99,6 +107,8 @@ with sync_playwright() as p:
     expect(page.locator('.cw-home-animation')).to_have_attribute('data-motion', 'loading')
     expect(page.locator('.cw-home-poster')).to_be_visible()
     expect(page.get_by_role('button', name='Get your wrapped')).to_be_enabled()
+    page.get_by_role('button', name='Get your wrapped').click()
+    expect(page.get_by_role('combobox')).to_be_focused()
     assert not errors, errors
     browser.close()
     print('Passed: simplified home, artwork on first frame, entrance, idle playback, real cover enlargement and hover labels/reset, resize, responsive actions, main-button response, reduced motion, search, asset fallback')

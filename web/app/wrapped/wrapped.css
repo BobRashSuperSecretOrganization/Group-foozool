@@ -123,8 +123,6 @@
 @keyframes cw-enter { from { opacity: 0; } to { opacity: 1; } }
 .cw-entering > :not(.cw-ribbons), .cw-entering ~ .cw-story-actions { visibility: hidden; }
 .cw-entering .cw-story-content { animation: none; }
-.cw-entering .cw-ribbons > div:first-child { top: -64%; left: 35%; }
-.cw-entering .cw-ribbons > div:last-child { bottom: -63%; left: -29%; }
 @media (max-width: 600px) {
   .cw-app { padding: max(24px, env(safe-area-inset-top)) 0 env(safe-area-inset-bottom); }
   .cw-story { border-radius: 16px; padding-inline: 16px; }
@@ -211,11 +209,11 @@
 .cw-search-results li + li button { border-top: 0; }
 
 /* The entry screen is an album cover; stories retain their portrait stage. */
-.cw-home { padding: 0; background: #080808; font-family: Allo, Arial, sans-serif; }
+.cw-home { position: relative; padding: 0; background: #080808; font-family: Allo, Arial, sans-serif; }
 .cw-home .cw-entry {
   width: 100%; max-width: 1800px; min-height: 100svh; height: auto; aspect-ratio: auto;
   padding: clamp(24px, 3.5vw, 56px) clamp(24px, 6vw, 108px);
-  border-radius: 0; box-shadow: none; background: #080808;
+  border-radius: 0; box-shadow: none; background: transparent; pointer-events: none;
 }
 .cw-home .cw-entry-content {
   position: relative; z-index: 1; display: flex; flex: 1; flex-direction: column;
@@ -249,6 +247,15 @@
 /* Rive's inline canvas size can retain the previous viewport while paused. */
 .cw-home-animation canvas { width: 100% !important; height: 100% !important; }
 .cw-home .cw-story-actions { display: none; }
+.cw-cinema { overflow: clip; }
+.cw-cinema .cw-home-art { aspect-ratio: auto; }
+.cw-cinema .cw-story { box-shadow: none; }
+.cw-cinema .cw-ribbons { animation: cw-search-stage 1.28s ease both; }
+.cw-cinema .cw-home-art:not(:has(.is-ready)) .cw-home-poster { animation: cw-poster-exit 1.28s ease both; }
+.cw-search-page:not(.cw-entering) .cw-search-content { animation: cw-search-arrive .3s ease-out both; }
+@keyframes cw-search-arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes cw-search-stage { 0%, 55% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes cw-poster-exit { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
 .cw-home-collection .cw-home-art { pointer-events: auto; }
 .cw-home-collection .cw-entry-content { pointer-events: none; }
 .cw-home-collection .cw-home-header,
