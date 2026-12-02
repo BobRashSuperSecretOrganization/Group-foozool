@@ -23,6 +23,9 @@ with sync_playwright() as p:
     motion = page.locator('.cw-people-motion')
     expect(motion).to_have_attribute('data-motion', 'playing', timeout=15000)
     expect(page.locator('.cw-home-art')).to_have_count(0)
+    layout = page.locator('.cw-picker-layout')
+    expect(layout).to_have_css('overflow-y', 'visible')
+    expect(page.locator('.cw-search-page')).to_have_css('overflow-y', 'clip')
     entrance = page.locator('.cw-picker-copy h1').evaluate("e => e.getAnimations().map(a => a.animationName)")
     assert 'cw-picker-title-enter' in entrance, 'The headline must reveal with the portrait entrance.'
     assert not page.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Search must not focus when the portrait entrance starts.'
@@ -30,6 +33,8 @@ with sync_playwright() as p:
     assert not page.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Search must wait through the portrait entrance.'
     page.wait_for_timeout(1800)
     expect(page.get_by_role('combobox', name='Name on Telegram')).to_be_focused()
+    expect(layout).to_have_css('overflow-y', 'auto')
+    expect(page.locator('.cw-picker-copy h1')).to_have_css('clip-path', 'none')
     assert page.locator('.cw-search-content').evaluate("e => Number(getComputedStyle(e).opacity)") == 1
     canvas = motion.locator('canvas')
     pixels = canvas.evaluate('''c => {
@@ -41,12 +46,6 @@ with sync_playwright() as p:
     frame = lambda: canvas.evaluate('c => c.toDataURL()')
     before = frame(); page.wait_for_timeout(900)
     assert before != frame(), 'The portrait field must visibly drift.'
-    page.get_by_role('button', name='Pause portrait animation').click()
-    expect(motion).to_have_attribute('data-motion', 'paused')
-    page.wait_for_timeout(100)
-    before = frame(); page.wait_for_timeout(300)
-    assert before == frame(), 'Pause must freeze the actual canvas.'
-    page.get_by_role('button', name='Play portrait animation').click()
     for width, height in [(390, 844), (375, 667), (844, 390), (390, 450), (1440, 1000)]:
         page.set_viewport_size({'width': width, 'height': height})
         page.wait_for_timeout(500)
@@ -54,13 +53,7 @@ with sync_playwright() as p:
         expect(page.get_by_role('combobox')).to_be_in_viewport()
         art = page.locator('.cw-picker-art').bounding_box()
         assert abs(canvas.evaluate('c => parseFloat(getComputedStyle(c).width)') - art['width']) < 1
-    # A new scene entered with the persisted pause preference still has visible artwork.
-    page.get_by_role('button', name='Pause portrait animation').click()
-    page.get_by_role('button', name='Back to home').click()
-    page.get_by_role('button', name='Get your wrapped', exact=True).click()
-    expect(page.locator('.cw-picker-art .cw-people-poster')).to_be_visible(timeout=15000)
-    page.get_by_role('button', name='Play portrait animation').click()
-    page.get_by_role('button', name='Back to home').click()
+    page.get_by_role('link', name='Compusic home').click()
     page.get_by_role('button', name='Get your wrapped', exact=True).click()
     page.wait_for_timeout(100)
     page.keyboard.press('Escape')
@@ -73,8 +66,8 @@ with sync_playwright() as p:
     expect(poster).to_be_visible()
     page.wait_for_function("document.querySelector('.cw-picker-art .cw-people-poster')?.naturalWidth > 0")
     page.emulate_media(reduced_motion='no-preference')
-    page.get_by_role('button', name='Back to home').click()
-    page.route('**/rive/wrapped-people.riv', lambda route: route.abort())
+    page.get_by_role('link', name='Compusic home').click()
+    page.route('**/wrapped-people.riv', lambda route: route.abort())
     page.get_by_role('button', name='Get your wrapped', exact=True).click()
     expect(page.locator('.cw-people-motion')).to_have_attribute('data-motion', 'fallback', timeout=15000)
     expect(page.locator('.cw-picker-art .cw-people-poster')).to_be_visible()
@@ -97,9 +90,11 @@ with sync_playwright() as p:
     expect(phone.locator('.cw-people-motion')).to_have_attribute('data-motion', 'playing', timeout=15000)
     phone.wait_for_timeout(2000)
     assert not phone.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Touch entry must not open the keyboard automatically.'
-    for selector in ['.cw-picker-art', '.cw-picker-copy h1', '.cw-search-content']:
-        bounds = phone.locator(selector).bounding_box()
-        assert abs(bounds['x'] + bounds['width'] / 2 - 195) < 1, selector
+    art = phone.locator('.cw-picker-art').bounding_box()
+    assert abs(art['x'] + art['width'] / 2 - 195) < 1
+    title = phone.locator('.cw-picker-copy h1')
+    assert abs(title.bounding_box()['x'] - phone.locator('.cw-search-content').bounding_box()['x']) < 1
+    assert title.evaluate("e => getComputedStyle(e).textAlign === 'start' && e.scrollWidth <= e.clientWidth")
     phone.screenshot(path='/tmp/wrapped-search-mobile-centered.png')
     phone.get_by_role('combobox').tap()
     phone.evaluate('''() => {

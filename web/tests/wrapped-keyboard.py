@@ -72,7 +72,7 @@ with sync_playwright() as p:
         expect(field).to_have_value('kiyarash')
         page.get_by_role('button', name='Clear search').click()
         expect(shortcut).to_be_visible()
-        page.get_by_role('button', name='Back to home').click()
+        page.get_by_role('link', name='Compusic home').click()
         expect(page.get_by_role('button', name='Get your wrapped')).to_be_enabled()
 
         # The group destination uses the same mounted canvas and cinematic handoff.
@@ -96,7 +96,7 @@ with sync_playwright() as p:
     page.emulate_media(reduced_motion='reduce')
     page.get_by_role('button', name='Get your wrapped').click()
     expect(page.get_by_role('combobox')).to_be_visible()
-    page.get_by_role('button', name='Back to home').click()
+    page.get_by_role('link', name='Compusic home').click()
     page.get_by_role('button', name='Compusic’s Wrapped').click()
     expect(page.get_by_role('button', name='Close stories')).to_be_visible()
     expect(page.locator('.cw-story-content')).to_contain_text('Our year,')

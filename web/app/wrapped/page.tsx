@@ -62,7 +62,6 @@ export default function WrappedPage() {
   const selection = useRef<AbortController | null>(null);
   const searchVersion = useRef(0);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [pickerMotionPaused, setPickerMotionPaused] = useState(false);
   const [homeDeparting, setHomeDeparting] = useState(false);
   const [artworkVersion, setArtworkVersion] = useState(0);
   const [transitionFrame, setTransitionFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
@@ -389,20 +388,16 @@ export default function WrappedPage() {
           </div>
         </div>
       </div> : <>
-        <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a><span>2026 Wrapped</span><div>
-          {!reducedMotion && <button className="cw-icon-button" aria-label={pickerMotionPaused ? 'Play portrait animation' : 'Pause portrait animation'} onClick={() => setPickerMotionPaused(value => !value)}>{pickerMotionPaused ? <PlayArrowRounded /> : <PauseRounded />}</button>}
-          <button className="cw-icon-button" aria-label="Back to home" onClick={home}><CloseRounded /></button>
-        </div></header>
+        <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a></header>
         <div className="cw-picker-layout">
           <div className="cw-picker-copy">
-            <h1>Your year,<br />in music.</h1>
-            <p>Choose your Telegram name to see your Wrapped.</p>
+            <h1><span>Get Your</span><br />Wrapped.</h1>
             <div className="cw-search-content">
               <form className="cw-search" onSubmit={e => { e.preventDefault(); if (active >= 0 && candidates[active]) void lookup(candidates[active]); }}>
                 <div className="cw-input"><SearchRounded /><input ref={input} id="telegram-name" aria-label="Name on Telegram" type="text" role="combobox" aria-autocomplete="list" aria-expanded={candidates.length > 0} aria-controls="cw-members" aria-activedescendant={active >= 0 ? `cw-member-${active}` : undefined} aria-describedby="cw-search-status" autoComplete="off" autoCapitalize="none" spellCheck={false} value={name} onChange={e => changeName(e.target.value)} onKeyDown={e => {
                   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(0, Math.min(candidates.length - 1, a + (e.key === 'ArrowDown' ? 1 : -1)))); }
                   if (e.key === 'Escape') { changeName(''); }
-                }} placeholder="Name on Telegram" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={() => { changeName(''); input.current?.focus(); }}><CloseRounded /></button>}</div>
+                }} placeholder="Your Name on Telegram" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={() => { changeName(''); input.current?.focus(); }}><CloseRounded /></button>}</div>
                 <div className="cw-search-results">
                   {!name.trim() && <button className="cw-picker-group" type="button" disabled={loading} onClick={() => void groupWrapped()}>{loading ? 'Opening the group recap…' : 'Play the group recap'}<ArrowForwardRounded /></button>}
                   <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your year…' : searching ? 'Finding your name…' : searchError || (candidates.length ? (matchCount > candidates.length ? `First ${candidates.length} of ${matchCount} matches. Type more to narrow.` : '') : '')}</p>
@@ -414,8 +409,8 @@ export default function WrappedPage() {
           </div>
           <div className="cw-picker-art" aria-hidden="true">
             {reducedMotion
-              ? <img className="cw-people-poster" src="/rive/wrapped-people-still.png" alt="" />
-              : <PeopleMotion paused={pickerMotionPaused} arriving={entering} onEntranceComplete={focusSearchAfterEntrance} />}
+              ? <img className="cw-people-poster" src={process.env.NEXT_PUBLIC_WRAPPED_PEOPLE_POSTER || "/rive/wrapped-people-still.png"} alt="" />
+              : <PeopleMotion arriving={entering} onEntranceComplete={focusSearchAfterEntrance} />}
           </div>
         </div>
       </>}

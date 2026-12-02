@@ -94,7 +94,7 @@ with sync_playwright() as p:
     assert before != frame(), 'The main button must animate the collection before navigation.'
     expect(page.get_by_role('combobox')).to_be_focused()
     assert page.evaluate('() => { watchWidth = false; return widthSamples.every(([viewport, width]) => width <= viewport); }'), 'No frame of the cinematic transition may widen the page.'
-    page.get_by_role('button', name='Back to home').click()
+    page.get_by_role('link', name='Compusic home').click()
     expect(motion).to_have_attribute('data-motion', 'playing')
     page.get_by_role('button', name='Get your wrapped').click()
     page.wait_for_timeout(200)
@@ -122,7 +122,7 @@ with sync_playwright() as p:
     assert page.locator('.cw-home-poster').evaluate('el => el.complete && el.naturalWidth > 0')
     page.get_by_role('button', name='Get your wrapped').click()
     expect(page.get_by_role('combobox')).to_be_focused()
-    page.get_by_role('button', name='Back to home').click()
+    page.get_by_role('link', name='Compusic home').click()
     page.emulate_media(reduced_motion='no-preference')
     page.route('**/rive/wrapped-covers.riv', lambda route: route.abort())
     page.reload(wait_until='domcontentloaded')

@@ -44,6 +44,7 @@ web/.next/
 # Local browser captures and Figma transfer data
 .playwright-mcp/
 /figma.txt
+web/public/rive/local/
 
 # Blender automatic backups (keep editable .blend sources)
 *.blend[0-9]*

@@ -1,17 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alignment, Fit, Layout, RuntimeLoader, useRive } from "@rive-app/react-webgl2";
 
 RuntimeLoader.setWasmUrl("/rive/rive.wasm");
 RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm");
 
-export default function WrappedPeopleMotion({ paused, arriving, onEntranceComplete }: { paused: boolean; arriving: boolean; onEntranceComplete: () => void }) {
+export default function WrappedPeopleMotion({ arriving, onEntranceComplete }: { arriving: boolean; onEntranceComplete: () => void }) {
   const [failed, setFailed] = useState(false);
-  const [hasPlayed, setHasPlayed] = useState(false);
   const surface = useRef<HTMLDivElement>(null);
   const { rive, RiveComponent } = useRive({
-    src: "/rive/wrapped-people.riv",
+    src: process.env.NEXT_PUBLIC_WRAPPED_PEOPLE_SRC || "/rive/wrapped-people.riv",
     stateMachine: "Constellation",
     autoplay: false,
     shouldDisableRiveListeners: true,
@@ -19,35 +18,44 @@ export default function WrappedPeopleMotion({ paused, arriving, onEntranceComple
     onLoadError: () => setFailed(true),
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if ((!rive && !failed) || arriving) return;
     const incoming = surface.current?.parentElement;
-    if (!incoming) return;
+    const layout = incoming?.closest(".cw-picker-layout");
+    if (!incoming || !layout) return;
+    layout.setAttribute("data-camera-moving", "");
     const target = incoming.getBoundingClientRect();
     const from = `translate(${window.innerWidth / 2 - target.left - target.width / 2}px, ${window.innerHeight / 2 - target.top - target.height / 2}px) scale(1.8)`;
     const animation = incoming.animate([{ transform: from }, { transform: 'translate(0, 0) scale(1)' }], {
       duration: 1200, easing: 'cubic-bezier(.22,.6,.22,1)',
     });
-    void animation.finished.then(onEntranceComplete, () => {});
-    return () => animation.cancel();
+    const restoreOverflow = () => layout.removeAttribute("data-camera-moving");
+    void animation.finished.then(() => {
+      restoreOverflow();
+      onEntranceComplete();
+    }, () => {});
+    return () => {
+      animation.cancel();
+      restoreOverflow();
+    };
   }, [rive, failed, arriving, onEntranceComplete]);
 
   useEffect(() => {
     if (!rive) return;
     const update = () => {
-      if (arriving || paused || document.hidden) rive.pause();
-      else { rive.play("Constellation"); setHasPlayed(true); }
+      if (arriving || document.hidden) rive.pause();
+      else rive.play("Constellation");
     };
     update();
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
-  }, [rive, arriving, paused]);
+  }, [rive, arriving]);
 
-  const showPoster = failed || (!rive && !arriving) || (paused && !hasPlayed);
+  const showPoster = failed || (!rive && !arriving);
   return <div ref={surface} className="cw-people-motion" aria-hidden="true" style={{ visibility: arriving ? "hidden" : "visible" }}
     data-entrance={!arriving && (rive || failed) ? "started" : "waiting"}
-    data-motion={arriving ? "waiting" : failed ? "fallback" : !rive ? "loading" : paused ? "paused" : "playing"}>
-    {showPoster && <img className="cw-people-poster" src="/rive/wrapped-people-still.png" alt="" />}
+    data-motion={arriving ? "waiting" : failed ? "fallback" : !rive ? "loading" : "playing"}>
+    {showPoster && <img className="cw-people-poster" src={process.env.NEXT_PUBLIC_WRAPPED_PEOPLE_POSTER || "/rive/wrapped-people-still.png"} alt="" />}
     {!failed && <RiveComponent tabIndex={-1} style={{ visibility: arriving || showPoster ? "hidden" : "visible" }} />}
   </div>;
 }
