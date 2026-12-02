@@ -1,0 +1,141 @@
+"""Run against next dev: .venv/bin/python web/tests/wrapped-people.py [URL]."""
+import sys
+from playwright.sync_api import expect, sync_playwright
+
+url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:3000/wrapped'
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel='chrome')
+    page = browser.new_page(viewport={'width': 1440, 'height': 1000})
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(url, wait_until='networkidle')
+    page.wait_for_function("document.querySelector('.cw-app')?.dataset.ready === 'true'", timeout=60000)
+    page.wait_for_timeout(1200)
+    page.get_by_role('button', name='Get your wrapped', exact=True).click()
+    page.wait_for_timeout(850)
+    # The incoming scene is prepared but cannot play over the departing home.
+    expect(page.locator('.cw-people-motion')).to_have_attribute('data-motion', 'waiting')
+    assert page.locator('.cw-people-motion').evaluate("e => getComputedStyle(e).visibility") == 'hidden'
+    assert page.locator('.cw-people-motion canvas').evaluate("e => getComputedStyle(e).visibility") == 'hidden'
+    overlay = page.locator('.cw-home-art')
+    if overlay.count():
+        assert float(overlay.evaluate('e => getComputedStyle(e).opacity')) < .95
+    motion = page.locator('.cw-people-motion')
+    expect(motion).to_have_attribute('data-motion', 'playing', timeout=15000)
+    expect(page.locator('.cw-home-art')).to_have_count(0)
+    entrance = page.locator('.cw-picker-copy h1').evaluate("e => e.getAnimations().map(a => a.animationName)")
+    assert 'cw-picker-title-enter' in entrance, 'The headline must reveal with the portrait entrance.'
+    assert not page.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Search must not focus when the portrait entrance starts.'
+    page.wait_for_timeout(500)
+    assert not page.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Search must wait through the portrait entrance.'
+    page.wait_for_timeout(1800)
+    expect(page.get_by_role('combobox', name='Name on Telegram')).to_be_focused()
+    assert page.locator('.cw-search-content').evaluate("e => Number(getComputedStyle(e).opacity)") == 1
+    canvas = motion.locator('canvas')
+    pixels = canvas.evaluate('''c => {
+      const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      let visible=0; for(let i=3;i<p.length;i+=4) if(p[i]>128) visible++;
+      return visible/(p.length/4);
+    }''')
+    assert .03 < pixels < .65, f'Expected transparent portrait artwork, got {pixels}'
+    frame = lambda: canvas.evaluate('c => c.toDataURL()')
+    before = frame(); page.wait_for_timeout(900)
+    assert before != frame(), 'The portrait field must visibly drift.'
+    page.get_by_role('button', name='Pause portrait animation').click()
+    expect(motion).to_have_attribute('data-motion', 'paused')
+    page.wait_for_timeout(100)
+    before = frame(); page.wait_for_timeout(300)
+    assert before == frame(), 'Pause must freeze the actual canvas.'
+    page.get_by_role('button', name='Play portrait animation').click()
+    for width, height in [(390, 844), (375, 667), (844, 390), (390, 450), (1440, 1000)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        page.wait_for_timeout(500)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        expect(page.get_by_role('combobox')).to_be_in_viewport()
+        art = page.locator('.cw-picker-art').bounding_box()
+        assert abs(canvas.evaluate('c => parseFloat(getComputedStyle(c).width)') - art['width']) < 1
+    # A new scene entered with the persisted pause preference still has visible artwork.
+    page.get_by_role('button', name='Pause portrait animation').click()
+    page.get_by_role('button', name='Back to home').click()
+    page.get_by_role('button', name='Get your wrapped', exact=True).click()
+    expect(page.locator('.cw-picker-art .cw-people-poster')).to_be_visible(timeout=15000)
+    page.get_by_role('button', name='Play portrait animation').click()
+    page.get_by_role('button', name='Back to home').click()
+    page.get_by_role('button', name='Get your wrapped', exact=True).click()
+    page.wait_for_timeout(100)
+    page.keyboard.press('Escape')
+    expect(page.get_by_role('button', name='Get your wrapped', exact=True)).to_be_visible()
+    expect(motion).to_have_count(0)
+    page.emulate_media(reduced_motion='reduce')
+    page.get_by_role('button', name='Get your wrapped', exact=True).click()
+    expect(page.locator('.cw-people-motion')).to_have_count(0)
+    poster = page.locator('.cw-picker-art .cw-people-poster')
+    expect(poster).to_be_visible()
+    page.wait_for_function("document.querySelector('.cw-picker-art .cw-people-poster')?.naturalWidth > 0")
+    page.emulate_media(reduced_motion='no-preference')
+    page.get_by_role('button', name='Back to home').click()
+    page.route('**/rive/wrapped-people.riv', lambda route: route.abort())
+    page.get_by_role('button', name='Get your wrapped', exact=True).click()
+    expect(page.locator('.cw-people-motion')).to_have_attribute('data-motion', 'fallback', timeout=15000)
+    expect(page.locator('.cw-picker-art .cw-people-poster')).to_be_visible()
+    assert not errors, errors
+    mobile = browser.new_context(**{**p.devices['iPhone 13'], 'viewport': {'width': 390, 'height': 844}, 'device_scale_factor': 1})
+    phone = mobile.new_page()
+    # A phone/tablet may report a fine pointer when a mouse is connected.
+    phone.add_init_script('''{
+      const original = window.matchMedia.bind(window);
+      window.matchMedia = query => {
+        const result = original(query);
+        if (query === '(hover: hover) and (pointer: fine)') Object.defineProperty(result, 'matches', {value: true});
+        return result;
+      };
+    }''')
+    phone.on('pageerror', lambda error: errors.append(str(error)))
+    phone.goto(url, wait_until='networkidle')
+    phone.wait_for_function("document.querySelector('.cw-app')?.dataset.ready === 'true'", timeout=60000)
+    phone.get_by_role('button', name='Get your wrapped', exact=True).tap()
+    expect(phone.locator('.cw-people-motion')).to_have_attribute('data-motion', 'playing', timeout=15000)
+    phone.wait_for_timeout(2000)
+    assert not phone.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Touch entry must not open the keyboard automatically.'
+    for selector in ['.cw-picker-art', '.cw-picker-copy h1', '.cw-search-content']:
+        bounds = phone.locator(selector).bounding_box()
+        assert abs(bounds['x'] + bounds['width'] / 2 - 195) < 1, selector
+    phone.screenshot(path='/tmp/wrapped-search-mobile-centered.png')
+    phone.get_by_role('combobox').tap()
+    phone.evaluate('''() => {
+      window.keyboardHeight = visualViewport.height;
+      Object.defineProperty(visualViewport, 'height', { get: () => window.keyboardHeight, configurable: true });
+      window.keyboardFrames = []; window.sampleKeyboard = true;
+      const sample = (time) => {
+        const c = document.querySelector('.cw-people-motion canvas');
+        const r = c.getBoundingClientRect();
+        window.keyboardFrames.push({t:time, x:r.x+r.width/2, y:r.y, visualWidth:r.width, width:c.width, height:c.height});
+        if (window.sampleKeyboard) requestAnimationFrame(sample);
+      }; requestAnimationFrame(sample);
+    }''')
+    for height in [790, 730, 670, 610, 550, 490, 430]:
+        phone.evaluate('h => { window.keyboardHeight=h; visualViewport.dispatchEvent(new Event("resize")); }', height)
+        phone.wait_for_timeout(45)
+    phone.wait_for_timeout(500)
+    phone.evaluate('window.sampleKeyboard = false')
+    frames = phone.evaluate('window.keyboardFrames')
+    assert len({(f['width'], f['height']) for f in frames}) == 1, 'Keyboard must not resize the Rive backing surface.'
+    assert 290 < frames[-1]['x'] < 310, 'Portraits must settle in the right pane.'
+    speeds = [abs(b['y'] - a['y']) / (b['t'] - a['t']) for a, b in zip(frames, frames[1:]) if b['t'] > a['t']]
+    assert max(speeds) < 1.5, f'Keyboard compression must move continuously: {max(speeds)} px/ms'
+    assert any(150 < f['visualWidth'] < 300 for f in frames), 'Compression must render intermediate scales.'
+    heading = phone.locator('.cw-picker-copy h1').bounding_box()
+    art = phone.locator('.cw-people-motion canvas').bounding_box()
+    assert heading['x'] + heading['width'] <= art['x'] + 12, 'Text and portrait panes must not overlap.'
+    assert abs(heading['y'] + heading['height'] / 2 - art['y'] - art['height'] / 2) < 20, 'The two panes must align vertically.'
+    assert phone.get_by_role('combobox').bounding_box()['y'] + phone.get_by_role('combobox').bounding_box()['height'] < 430
+    assert phone.locator('.cw-picker-copy h1').evaluate("e => e.getAnimations().every(a => a.playState === 'finished')"), 'Keyboard opening must not replay the entrance.'
+    phone.screenshot(path='/tmp/wrapped-search-mobile-keyboard.png')
+    phone.evaluate('window.keyboardHeight=844;visualViewport.dispatchEvent(new Event("resize"))')
+    phone.wait_for_timeout(500)
+    assert not phone.locator('.cw-app').evaluate('e => e.hasAttribute("data-keyboard")')
+    bounds = phone.locator('.cw-people-motion canvas').bounding_box()
+    assert abs(bounds['x'] + bounds['width'] / 2 - 195) < 1, 'Dismissal must restore the centered constellation.'
+    assert not errors, errors
+    print('PASS: spatial entrance, playback, fallbacks, centered mobile, touch focus, animated dual panes, stable canvas, keyboard dismissal')
+    browser.close()

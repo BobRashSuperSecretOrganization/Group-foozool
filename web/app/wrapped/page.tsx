@@ -25,6 +25,7 @@ function Logo({ large = false }: { large?: boolean }) {
   return <Image className={`cw-logo${large ? " cw-logo-large" : ""}`} src="/compusic-logo-no-bg.png" alt="Compusic" width={large ? 160 : 56} height={large ? 160 : 56} priority />;
 }
 const HomeMotion = dynamic(() => import("../../components/wrapped-covers-motion"), { ssr: false });
+const PeopleMotion = dynamic(() => import("../../components/wrapped-people-motion"), { ssr: false });
 
 const RecapMotion = dynamic(() => import("../../components/wrapped-recap-motion"), { ssr: false });
 
@@ -73,6 +74,12 @@ export default function WrappedPage() {
   const [fallbackFont, setFallbackFont] = useState(false);
   const motionPrepared = useCallback(() => setMotionState('ready'), []);
   const motionFailed = useCallback(() => setMotionState('failed'), []);
+  const focusSearchAfterEntrance = useCallback(() => {
+    // Keep touch keyboards closed, and do not steal focus after another interaction.
+    if (navigator.maxTouchPoints === 0 && matchMedia('(hover: hover) and (pointer: fine)').matches && document.activeElement === document.body) {
+      input.current?.focus({ preventScroll: true });
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -95,10 +102,26 @@ export default function WrappedPage() {
 
   useEffect(() => {
     const viewport = window.visualViewport;
-    const update = () => app.current?.style.setProperty('--cw-viewport-height', `${viewport?.height ?? window.innerHeight}px`);
+    let fullHeight = window.innerHeight;
+    let width = window.innerWidth;
+    const update = () => {
+      if (width !== window.innerWidth) { width = window.innerWidth; fullHeight = window.innerHeight; }
+      fullHeight = Math.max(fullHeight, window.innerHeight);
+      const height = viewport?.height ?? window.innerHeight;
+      app.current?.style.setProperty('--cw-viewport-height', `${height}px`);
+      app.current?.toggleAttribute('data-keyboard', fullHeight - height > 140 && document.activeElement === input.current);
+    };
     update(); viewport?.addEventListener('resize', update);
-    return () => viewport?.removeEventListener('resize', update);
+    window.addEventListener('resize', update);
+    document.addEventListener('focusin', update); document.addEventListener('focusout', update);
+    return () => {
+      viewport?.removeEventListener('resize', update); window.removeEventListener('resize', update);
+      document.removeEventListener('focusin', update); document.removeEventListener('focusout', update);
+    };
   }, []);
+  useEffect(() => {
+    if (openingComplete && !reducedMotion) void import('../../components/wrapped-people-motion');
+  }, [openingComplete, reducedMotion]);
   useEffect(() => {
     if (active >= 0) document.getElementById(`cw-member-${active}`)?.scrollIntoView({ block: 'nearest' });
   }, [active]);
@@ -135,7 +158,7 @@ export default function WrappedPage() {
   useEffect(() => { setNotice(''); }, [step]);
   useEffect(() => { if (progress >= 100) { setStep(s => Math.min(s + 1, total - 1)); setProgress(0); } }, [progress, total]);
   function move(direction: number) { setStep(s => Math.max(0, Math.min(total - 1, s + direction))); setProgress(0); }
-  function close() { if (entering) { home(); return; } selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setProgress(0); setNotice(''); if (screen === 'search') setTimeout(() => input.current?.focus(), 0); }
+  function close() { if (entering) { home(); return; } selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setProgress(0); setNotice(''); if (screen === 'search') setTimeout(focusSearchAfterEntrance, 0); }
   useEffect(() => {
     if (!data) return;
     function key(e: KeyboardEvent) {
@@ -178,7 +201,7 @@ export default function WrappedPage() {
     };
     const focusDestination = () => {
       if (wrapped) app.current?.querySelector<HTMLButtonElement>('[aria-label="Pause stories"]')?.focus({ preventScroll: true });
-      else input.current?.focus({ preventScroll: true });
+      else if (matchMedia('(prefers-reduced-motion: reduce)').matches) focusSearchAfterEntrance();
     };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       reveal();
@@ -222,8 +245,9 @@ export default function WrappedPage() {
       });
       const timing = { duration: 1280, easing: 'cubic-bezier(.65, 0, .2, 1)', fill: 'forwards' as const };
       animations.push(artwork.current!.animate([
-        { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` },
-        { left: '0px', top: '0px', width: `${window.innerWidth}px`, height: `${window.innerHeight}px` },
+        { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, opacity: 1 },
+        ...(!wrapped ? [{ offset: .48, opacity: 1 }] : []),
+        { left: '0px', top: '0px', width: `${window.innerWidth}px`, height: `${window.innerHeight}px`, opacity: wrapped ? 1 : 0 },
       ], timing));
       brand.forEach(({ ghost, rect: source }, index) => {
         const target = app.current!.querySelector<HTMLElement>(`.cw-story-toolbar ${index === 0 ? '.cw-logo' : '.cw-brand-title'}`)!;
@@ -366,7 +390,7 @@ export default function WrappedPage() {
         </div>
       </div> : <>
         <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a><span>2026 Wrapped</span><div>
-          {!reducedMotion && <button className="cw-icon-button" aria-label={pickerMotionPaused ? 'Play sleeve animation' : 'Pause sleeve animation'} onClick={() => setPickerMotionPaused(value => !value)}>{pickerMotionPaused ? <PlayArrowRounded /> : <PauseRounded />}</button>}
+          {!reducedMotion && <button className="cw-icon-button" aria-label={pickerMotionPaused ? 'Play portrait animation' : 'Pause portrait animation'} onClick={() => setPickerMotionPaused(value => !value)}>{pickerMotionPaused ? <PlayArrowRounded /> : <PauseRounded />}</button>}
           <button className="cw-icon-button" aria-label="Back to home" onClick={home}><CloseRounded /></button>
         </div></header>
         <div className="cw-picker-layout">
@@ -389,8 +413,9 @@ export default function WrappedPage() {
             </div>
           </div>
           <div className="cw-picker-art" aria-hidden="true">
-            <div className="liner-print"><RecapMotion variant="orbit" paused={pickerMotionPaused} reducedMotion={reducedMotion} /></div>
-            <Jacket year={2026} track={{ artist: 'Lana Del Rey', title: 'Salvatore' }} />
+            {reducedMotion
+              ? <img className="cw-people-poster" src="/rive/wrapped-people-still.png" alt="" />
+              : <PeopleMotion paused={pickerMotionPaused} arriving={entering} onEntranceComplete={focusSearchAfterEntrance} />}
           </div>
         </div>
       </>}

@@ -270,8 +270,6 @@
 .cw-cinema .cw-story { box-shadow: none; }
 .cw-cinema .cw-ribbons { animation: cw-search-stage 1.28s ease both; }
 .cw-cinema .cw-home-art:not(:has(.is-ready)) .cw-home-poster { animation: cw-poster-exit 1.28s ease both; }
-.cw-search-page:not(.cw-entering) .cw-search-content { animation: cw-search-arrive .3s ease-out both; }
-@keyframes cw-search-arrive { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cw-search-stage { 0%, 55% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes cw-poster-exit { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
 .cw-home-collection .cw-home-art { pointer-events: auto; }

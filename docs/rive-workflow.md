@@ -24,7 +24,73 @@ The matching static image is `web/public/rive/wrapped-covers-still.png`. The bro
 
 The initial cover export was 144,329 bytes, with a verified watermark flag at offset **132**. The cinematic export is 147,751 bytes, with that flag at offset **146** and modified SHA-256 `a001c13529059b933930651bdb4b2eae9fc9866f7deaa3f4fb472c69643b824e`. Original exports are backed up locally under the git-ignored `design/rive/wrapped-covers/build/`. These values describe exact exports; inspect every new export independently. Neither offset matches the original sculpture's offset 102.
 
-## Files and responsibilities
+## Search portrait constellation
+
+The search page uses `design/rive/wrapped-people/scene.rml`, exported to
+`web/public/rive/wrapped-people.riv`. Nine circular portrait images form an
+asymmetric field, with blush orbital traces, two star accents, and a transparent
+plum atmosphere. `Constellation` plays the 1.2-second `Arrival` timeline once,
+then the eight-second, ping-pong `Drift` timeline (16 seconds per full cycle).
+All artwork and movement are authored in Rive; React controls playback only.
+
+`web/components/wrapped-people-motion.tsx` starts the incoming scene after a
+completed home handoff, using the parent's `entering` flag rather than a timer.
+The Rive runtime can load during departure, but stays paused and hidden until
+the outgoing canvas and header animations finish. Only then do the portraits
+travel inward from beyond the artboard as an oversized, rotated constellation
+recedes into its final pose. The search artwork's container follows the camera
+from the viewport center into its destination after the home canvas leaves.
+The home canvas fades during the latter part of its existing 1,280 ms
+transition. This applies only to personal search; the group story handoff
+retains its full overlay. Desktop search receives focus after the portrait
+entrance's camera animation finishes, using its completion promise. It skips
+automatic focus if another control has received focus in the meantime;
+touch-capable devices (including tablets with a fine pointer) wait for the
+user to tap, preserving the entrance before opening
+the keyboard. Escape cancels the sequence.
+The heading reveals through a rising mask as the portrait entrance starts;
+the hint, search field, year, and toolbar controls follow in a short stagger.
+These CSS animations follow the Rive component's stable `data-entrance` state,
+so loading waits for the scene, pause/resume and keyboard changes do not
+replay them, and all content finishes entering before automatic desktop focus.
+The logo and wordmark retain their existing home-to-header handoff. Reduced
+motion displays the content immediately.
+Playback pauses for the toolbar control and hidden tabs. Reduced motion and
+load failure use `web/public/rive/wrapped-people-still.png`, captured from the
+transparent browser canvas. With the keyboard closed, the mobile composition
+centers the artwork, heading, hint, and search in one column. Visual viewport
+changes toggle a keyboard state after 140 px of height loss while the input
+is focused. The heading narrows into a left pane while the constellation
+scales and moves into a right pane on the same row; the hint and search stay
+full width underneath. The canvas retains its square render size. Space,
+position, and heading dimensions interpolate together over 360 ms without
+switching grid templates. Closing the keyboard reverses the movement.
+Reduced motion disables these transitions. The tests simulate a gradual
+visual-viewport contraction and check stable backing dimensions, aligned
+panes without overlap, intermediate scales, continuous movement, and return
+to the centered layout. This emulation is not a physical-device keyboard test.
+
+**The nine portraits are sample photos, not member identities or rankings.**
+`design/rive/wrapped-people/assets/sources.json` records their URLs and the
+runtime export hashes. Replace `portrait-1.jpg` through `portrait-9.jpg` with
+approved, square member images, adjust image scales if the dimensions differ
+from 128 × 128, re-export, and recapture the poster. No remote image requests
+are needed during playback. The vector circles, orbits, stars, and gradients
+were authored by hand; no Quiver generation or agent credits were used.
+
+The current 67,250-byte export's manifest begins at offset 110. Its watermark
+section has version 1, enabled flag at offset 120, and splash artboard index 3.
+The enabled flag was cleared following the existing home export workflow; the
+original is preserved under the ignored `build/` directory. Exact hashes are
+in `assets/sources.json`. As with the home scene, inspect each new export
+independently rather than reusing a byte offset.
+
+Preview the editable scene with `rive design/rive/wrapped-people`.
+Run `.venv/bin/python web/tests/wrapped-people.py` against the running app to
+check arrival overlap, rendered pixels, drift, pause, resize, focus, Escape,
+reduced motion, and load failure.
+
+## Home files and responsibilities
 
 | File | Purpose |
 | --- | --- |
