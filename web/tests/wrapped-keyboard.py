@@ -13,6 +13,7 @@ with sync_playwright() as p:
         page.goto(url)
         page.wait_for_load_state('networkidle')
         expect(page.get_by_role('combobox')).to_have_count(0)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         expect(page.get_by_role('button', name='Compusic’s Wrapped')).to_be_visible()
         page.evaluate('''() => {
           window.flights = [];
@@ -32,9 +33,11 @@ with sync_playwright() as p:
         page.evaluate('window.flights.forEach(a => a.currentTime = Math.min(640, a.effect.getTiming().duration))')
         assert page.locator('.cw-app > .cw-logo').bounding_box()['width'] > page.locator('.cw-story-toolbar .cw-logo').bounding_box()['width']
         assert page.locator('.cw-app > .cw-brand-title').last.evaluate('el => getComputedStyle(el).visibility') == 'visible'
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.evaluate('window.flights.forEach(a => a.finish())')
         field = page.get_by_role('combobox')
         expect(field).to_be_focused()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         expect(page.locator('.cw-home-art')).to_have_count(0)
         expect(page.locator('.cw-app > [inert]')).to_have_count(0)
         assert page.locator('.cw-input').evaluate('el => getComputedStyle(el).outlineStyle') == 'none'

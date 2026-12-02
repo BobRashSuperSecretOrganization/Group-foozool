@@ -80,11 +80,20 @@ with sync_playwright() as p:
         assert abs(canvas.bounding_box()['width'] - art['width']) < 1
     expect(motion).to_have_attribute('data-motion', 'playing')
     before = frame()
+    page.evaluate('''() => {
+      window.widthSamples = []; window.watchWidth = true;
+      const sample = () => {
+        widthSamples.push([innerWidth, document.documentElement.scrollWidth]);
+        if (watchWidth) requestAnimationFrame(sample);
+      };
+      sample();
+    }''')
     page.get_by_role('button', name='Get your wrapped').click()
     expect(motion).to_have_attribute('data-motion', 'gathering')
     page.wait_for_timeout(300)
     assert before != frame(), 'The main button must animate the collection before navigation.'
     expect(page.get_by_role('combobox')).to_be_focused()
+    assert page.evaluate('() => { watchWidth = false; return widthSamples.every(([viewport, width]) => width <= viewport); }'), 'No frame of the cinematic transition may widen the page.'
     page.get_by_role('button', name='Back to home').click()
     expect(motion).to_have_attribute('data-motion', 'playing')
     page.get_by_role('button', name='Get your wrapped').click()

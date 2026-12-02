@@ -3,6 +3,9 @@
   --cw-red: #ef230e;
   --cw-muted: #bcb8bf;
   min-height: 100svh;
+  width: 100%;
+  min-width: 0;
+  overflow-x: clip;
   padding: 20px 16px 12px;
   display: flex;
   flex-direction: column;
@@ -232,8 +235,8 @@
 .cw-home .cw-brand-title > span { display: inline-block; font-size: .34em; line-height: 1.65; font-weight: 500; letter-spacing: -.04em; }
 .cw-home .cw-home-description { margin: 30px 0 34px; font-size: clamp(18px, 1.65vw, 24px); line-height: 1.5; letter-spacing: -.025em; color: #c9bcc7; }
 .cw-home .cw-home-actions { width: 292px; max-width: 100%; gap: 10px; }
-.cw-home .cw-primary-button { min-height: 58px; justify-content: space-between; padding-inline: 25px; background: #ffc3eb; border-color: #ffc3eb; box-shadow: 0 4px 28px #ff40ca18; }
-.cw-home .cw-primary-button:hover { background: #ffdaf3; box-shadow: 0 4px 36px #ff40ca30; }
+.cw-home .cw-primary-button { position: relative; min-height: 58px; justify-content: center; padding-inline: 52px; background: #ffc3eb; border-color: #ffc3eb; box-shadow: 0 4px 28px #ff40ca18; }
+.cw-home .cw-primary-button:hover { background: #ffdaf3; border-color: #ffe5f6; box-shadow: 0 4px 36px #ff40ca30; }
 .cw-home .cw-secondary-button { min-height: 52px; border-color: #ffffff26; background: #08080880; color: #e2d3de; }
 .cw-home .cw-secondary-button:hover { background: #ffffff0f; border-color: #ffffff50; }
 .cw-home .cw-home-actions button { font-family: inherit; font-size: 15px; font-weight: 700; }
@@ -253,7 +256,7 @@
 .cw-cinema .cw-ribbons { animation: cw-search-stage 1.28s ease both; }
 .cw-cinema .cw-home-art:not(:has(.is-ready)) .cw-home-poster { animation: cw-poster-exit 1.28s ease both; }
 .cw-search-page:not(.cw-entering) .cw-search-content { animation: cw-search-arrive .3s ease-out both; }
-@keyframes cw-search-arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes cw-search-arrive { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cw-search-stage { 0%, 55% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes cw-poster-exit { 0%, 40% { opacity: 1; } 100% { opacity: 0; } }
 .cw-home-collection .cw-home-art { pointer-events: auto; }
@@ -268,10 +271,9 @@
 }
 .cw-cover-caption span { color: #cbb9c6; font-size: 12px; }
 @media (hover: none) { .cw-cover-caption { display: none; } }
-.cw-home .cw-primary-button { transition: transform .18s ease, box-shadow .18s ease, background .18s ease; }
-.cw-home .cw-primary-button svg { transition: transform .18s ease; }
+.cw-home .cw-primary-button { transition: box-shadow .22s ease, background .22s ease, border-color .22s ease; }
+.cw-home .cw-primary-button svg { position: absolute; right: 22px; top: 0; bottom: 0; margin-block: auto; transition: transform .18s ease; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .cw-home .cw-primary-button:hover:not(:disabled) { transform: translateY(-2px); }
   .cw-home .cw-primary-button:hover:not(:disabled) svg { transform: translateX(4px); }
 }
 @media (min-width: 701px) and (min-height: 601px) {
