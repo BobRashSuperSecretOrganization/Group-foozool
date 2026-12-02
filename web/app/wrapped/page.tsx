@@ -264,6 +264,8 @@ export default function WrappedPage() {
   }
   const cutoff = data ? new Date(`${data.cutoff}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : ''}${entering ? ' cw-cinema' : ''}`} ref={app}>
+    <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
+    <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     {((!data && screen === 'home') || entering) && <div ref={artwork} className="cw-home-art" aria-hidden="true" style={transitionFrame ? { position: 'fixed', ...transitionFrame, right: 'auto', transform: 'none', zIndex: 40, pointerEvents: 'none' } : undefined}>
       <Image src="/rive/wrapped-covers-still.png" alt="" width={950} height={950} priority className="cw-home-poster" />
       {!reducedMotion && <HomeMotion key={artworkVersion} departing={homeDeparting} />}

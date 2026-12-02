@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Alignment, Fit, Layout, RuntimeLoader, useRive, useViewModelInstanceNumber } from "@rive-app/react-webgl2";
 
 RuntimeLoader.setWasmUrl("/rive/rive.wasm");
+RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm");
 
 const artworkLabels = [
   ["Exit Music (For A Film)", "Radiohead"],

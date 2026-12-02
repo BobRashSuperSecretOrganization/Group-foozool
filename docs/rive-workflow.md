@@ -34,6 +34,7 @@ The initial cover export was 144,329 bytes, with a verified watermark flag at of
 | `web/public/rive/wrapped-home.riv` | Runtime export served by the website |
 | `web/public/rive/wrapped-home-poster.png` | Transparent static frame for loading, failures, and reduced motion |
 | `web/public/rive/rive.wasm` | Locally hosted runtime matching the installed package |
+| `web/public/rive/rive_fallback.wasm` | Locally hosted runtime for older browser architectures |
 | `web/public/rive/LICENSE` | Rive runtime MIT license |
 | `web/components/wrapped-home-motion.tsx` | React integration and playback control |
 | `web/app/wrapped/page.tsx` | Page content, controls, fallback, and reduced-motion preference |
@@ -179,9 +180,30 @@ Serve the matching WASM locally:
 
 ```bash
 cp web/node_modules/@rive-app/webgl2/rive.wasm web/public/rive/rive.wasm
+cp web/node_modules/@rive-app/webgl2/rive_fallback.wasm web/public/rive/rive_fallback.wasm
 ```
 
-The component calls `RuntimeLoader.setWasmUrl("/rive/rive.wasm")`. The React dependency is pinned because its JavaScript and the copied WASM must match. When upgrading, recopy the WASM from the newly installed package and rerun browser checks.
+The component calls `RuntimeLoader.setWasmUrl("/rive/rive.wasm")` and `RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm")`. Rive's default fallback is on a public CDN, so setting only the primary URL does not make every loading path local. The React dependency is pinned because its JavaScript and the copied WASM must match. When upgrading, recopy both WASM files from the newly installed package and rerun browser checks.
+
+## Loading on phones over the local network
+
+The Wrapped page preloads the primary WASM and `.riv` with `as="fetch"` and matching anonymous CORS settings. The browser discovers them in the initial HTML instead of waiting for React hydration and the dynamic Rive component. Both requests should be reused, not downloaded twice. Their preload media query excludes reduced-motion sessions.
+
+`web/components/app-shell.tsx` keeps the heavy dashboard module behind a conditional dynamic import. Importing `DashboardShell` directly from `app/dashboard.tsx` in the root layout caused the Wrapped home to download dashboard charts and Three.js even though the shell returned only its children on that route. Keep that module out of the initial home dependency path.
+
+DM Mono is self-hosted under `web/public/fonts/dm-mono/`, with its Open Font License. Do not restore a Google Fonts CSS import in the global stylesheet: that request leaves the LAN and can delay page startup even when the app is served locally.
+
+Use a production preview for phone performance checks:
+
+```bash
+cd web
+npm run build
+npm run start -- -p 3001
+```
+
+Open `http://<computer-LAN-IP>:3001` on the phone. Development mode serves much larger JavaScript, includes development tooling, and may compile routes on demand; a local connection does not remove JavaScript parsing, WASM initialization, and GPU startup costs on the phone.
+
+An initial Chromium test at 390 × 844, 3× pixel density, 10 Mbps download, 20 ms latency, and 4× CPU throttling measured about 9.5 seconds to the first artwork frame in development mode. The optimized production preview measured about 2.4 seconds. These are desktop-emulation observations, not timings captured from the user's Android phone. The normal home path and a forced primary-WASM failure are checked for local-only requests by `web/tests/wrapped-loading.py`.
 
 Capture a settled frame from the actual displayed canvas with `canvas.toDataURL("image/png")` to make the transparent poster. The CLI screenshot used during authoring had an opaque preview background, so it was unsuitable as the final transparent fallback. Use a new asset filename when replacing an already-cached optimized image during development.
 
@@ -192,6 +214,7 @@ Start the app with `npm run dev` from `web/`, then run from the repository root:
 ```bash
 .venv/bin/python web/tests/wrapped-home.py
 .venv/bin/python web/tests/wrapped-keyboard.py
+.venv/bin/python web/tests/wrapped-loading.py
 cd web
 npx tsc --noEmit
 npm run build
