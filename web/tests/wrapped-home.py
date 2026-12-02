@@ -33,6 +33,9 @@ with sync_playwright() as p:
     page.goto(url, wait_until='domcontentloaded', timeout=60000)
     motion = page.locator('.cw-home-animation')
     expect(motion).to_have_attribute('data-motion', 'playing', timeout=60000)
+    for text in ['A year in good company', 'Made of everything you shared', 'Your group. Your soundtrack.']:
+        expect(page.get_by_text(text, exact=True)).to_have_count(0)
+    expect(page.get_by_role('button', name='Pause background animation')).to_have_count(0)
     page.wait_for_function('window.riveFirstArtwork !== undefined')
     assert not page.evaluate('Boolean(window.riveOpaquePreroll)'), 'An opaque logo splash must not precede the artwork.'
     page.wait_for_timeout(1500)  # Let the one-time fan-out finish before checking idle.
@@ -67,12 +70,6 @@ with sync_playwright() as p:
     before = frame()
     page.wait_for_timeout(700)
     assert before != frame(), 'The background should animate.'
-    page.get_by_role('button', name='Pause background animation').click()
-    expect(motion).to_have_attribute('data-motion', 'paused')
-    page.wait_for_timeout(100)
-    before = frame()
-    page.wait_for_timeout(700)
-    assert before == frame(), 'Pause must stop actual rendering.'
     for width, height in [(375, 812), (812, 375), (1280, 900)]:
         page.set_viewport_size({'width': width, 'height': height})
         page.wait_for_timeout(150)
@@ -81,15 +78,44 @@ with sync_playwright() as p:
         expect(page.get_by_role('button', name='Compusic’s Wrapped')).to_be_in_viewport()
         art = page.locator('.cw-home-art').bounding_box()
         assert abs(canvas.bounding_box()['width'] - art['width']) < 1
-    page.get_by_role('button', name='Play background animation').click()
     expect(motion).to_have_attribute('data-motion', 'playing')
     before = frame()
+    page.evaluate('''() => {
+      window.widthSamples = []; window.watchWidth = true;
+      const sample = () => {
+        widthSamples.push([innerWidth, document.documentElement.scrollWidth]);
+        if (watchWidth) requestAnimationFrame(sample);
+      };
+      sample();
+    }''')
     page.get_by_role('button', name='Get your wrapped').click()
     expect(motion).to_have_attribute('data-motion', 'gathering')
     page.wait_for_timeout(300)
     assert before != frame(), 'The main button must animate the collection before navigation.'
     expect(page.get_by_role('combobox')).to_be_focused()
+    assert page.evaluate('() => { watchWidth = false; return widthSamples.every(([viewport, width]) => width <= viewport); }'), 'No frame of the cinematic transition may widen the page.'
     page.get_by_role('button', name='Back to home').click()
+    expect(motion).to_have_attribute('data-motion', 'playing')
+    page.get_by_role('button', name='Get your wrapped').click()
+    page.wait_for_timeout(200)
+    page.keyboard.press('Escape')
+    expect(page.get_by_role('button', name='Get your wrapped')).to_be_enabled()
+    expect(motion).to_have_attribute('data-motion', 'playing')
+    expect(page.locator('.cw-app > [inert]')).to_have_count(0)
+    assert page.locator('.cw-home-art').evaluate('el => getComputedStyle(el).position') == 'absolute'
+    page.get_by_role('button', name='Compusic’s Wrapped').click()
+    expect(motion).to_have_attribute('data-motion', 'gathering')
+    page.wait_for_timeout(200)
+    page.keyboard.press('Escape')
+    expect(page.get_by_role('button', name='Compusic’s Wrapped')).to_be_enabled()
+    expect(motion).to_have_attribute('data-motion', 'playing')
+    expect(page.locator('.cw-app > [inert]')).to_have_count(0)
+    page.route('**/api/wrapped?group=1', lambda route: route.fulfill(status=503, content_type='application/json', body='{}'))
+    page.get_by_role('button', name='Compusic’s Wrapped').click()
+    expect(page.locator('.cw-error[role="alert"]')).to_contain_text('Couldn’t load the group’s year.')
+    expect(page.get_by_role('button', name='Compusic’s Wrapped')).to_be_enabled()
+    expect(motion).to_have_attribute('data-motion', 'playing')
+    page.unroute('**/api/wrapped?group=1')
     page.emulate_media(reduced_motion='reduce')
     expect(canvas).to_have_count(0)
     expect(page.locator('.cw-home-poster')).to_be_visible()
@@ -103,6 +129,8 @@ with sync_playwright() as p:
     expect(page.locator('.cw-home-animation')).to_have_attribute('data-motion', 'loading')
     expect(page.locator('.cw-home-poster')).to_be_visible()
     expect(page.get_by_role('button', name='Get your wrapped')).to_be_enabled()
+    page.get_by_role('button', name='Get your wrapped').click()
+    expect(page.get_by_role('combobox')).to_be_focused()
     assert not errors, errors
     browser.close()
-    print('Passed: artwork on first frame, entrance, idle playback, real cover enlargement and hover labels/reset, pause, resize while paused, responsive actions, main-button response, reduced motion, search, asset fallback')
+    print('Passed: simplified home, artwork on first frame, entrance, idle playback, real cover enlargement and hover labels/reset, resize, responsive actions, main-button response, reduced motion, search, asset fallback')

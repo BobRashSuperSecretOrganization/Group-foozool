@@ -13,6 +13,7 @@ with sync_playwright() as p:
         page.goto(url)
         page.wait_for_load_state('networkidle')
         expect(page.get_by_role('combobox')).to_have_count(0)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         expect(page.get_by_role('button', name='Compusic’s Wrapped')).to_be_visible()
         page.evaluate('''() => {
           window.flights = [];
@@ -22,12 +23,17 @@ with sync_playwright() as p:
             const a = animate.apply(this, args); a.pause(); window.flights.push(a); return a;
           };
         }''')
+        page.evaluate('window.originalCanvas = document.querySelector(".cw-home-art canvas")')
         page.get_by_role('button', name='Get your wrapped').click()
-        page.wait_for_function('window.flights.length === 3')
+        page.wait_for_function('window.flights.length >= 4')
+        flight_count = page.evaluate('window.flights.length')
         expect(page.get_by_role('combobox')).not_to_be_visible()
+        assert page.evaluate('document.querySelector(".cw-home-art canvas") === window.originalCanvas'), 'Rive must stay mounted throughout the handoff'
         assert [el.replace('\n', '') for el in page.locator('.cw-app > .cw-brand-title').all_text_contents()] == ['2026Wrapped', 'Compusic']
-        page.evaluate('window.flights.forEach(a => a.currentTime = 450)')
+        page.evaluate('window.flights.forEach(a => a.currentTime = Math.min(640, a.effect.getTiming().duration))')
         assert page.locator('.cw-app > .cw-logo').bounding_box()['width'] > page.locator('.cw-story-toolbar .cw-logo').bounding_box()['width']
+        assert page.locator('.cw-app > .cw-brand-title').last.evaluate('el => getComputedStyle(el).visibility') == 'visible'
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.evaluate('window.flights.forEach(a => a.finish())')
         field = page.get_by_role('combobox')
         expect(field).to_be_focused()
@@ -38,6 +44,11 @@ with sync_playwright() as p:
         expect(page.locator('.cw-story-content')).to_contain_text('Our year,')
         page.get_by_role('button', name='Close stories').click()
         expect(field).to_be_focused()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        expect(page.locator('.cw-home-art')).to_have_count(0)
+        expect(page.locator('.cw-app > [inert]')).to_have_count(0)
+        assert page.locator('.cw-input').evaluate('el => getComputedStyle(el).outlineStyle') == 'none'
+        assert field.evaluate('el => getComputedStyle(el).outlineStyle') == 'none'
         field.fill('a')
         expect(shortcut).to_have_count(0)
         expect(page.get_by_role('option').first).to_be_visible()
@@ -56,13 +67,30 @@ with sync_playwright() as p:
         expect(cards.first).to_have_attribute('aria-selected', 'true')
         field.press('Enter')
         expect(page.get_by_role('button', name='Close stories')).to_be_visible()
-        assert page.evaluate('window.flights.length') == 3  # No second branding animation.
+        assert page.evaluate('window.flights.length') == flight_count  # No second branding animation.
         page.get_by_role('button', name='Close stories').click()
         expect(field).to_have_value('kiyarash')
         page.get_by_role('button', name='Clear search').click()
         expect(shortcut).to_be_visible()
         page.get_by_role('button', name='Back to home').click()
         expect(page.get_by_role('button', name='Get your wrapped')).to_be_enabled()
+
+        # The group destination uses the same mounted canvas and cinematic handoff.
+        page.evaluate('window.originalCanvas = document.querySelector(".cw-home-art canvas")')
+        page.get_by_role('button', name='Compusic’s Wrapped').click()
+        page.wait_for_function(f'window.flights.length > {flight_count}')
+        expect(page.locator('.cw-home-animation')).to_have_attribute('data-motion', 'gathering')
+        assert page.evaluate('document.querySelector(".cw-home-art canvas") === window.originalCanvas')
+        page.evaluate(f'window.flights.slice({flight_count}).forEach(a => a.currentTime = Math.min(640, a.effect.getTiming().duration))')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        expect(page.locator('.cw-story-content')).not_to_be_visible()
+        page.evaluate(f'window.flights.slice({flight_count}).forEach(a => a.finish())')
+        expect(page.get_by_role('button', name='Pause stories')).to_be_focused()
+        expect(page.locator('.cw-story-content')).to_contain_text('Our year,')
+        expect(page.locator('.cw-home-art')).to_have_count(0)
+        expect(page.locator('.cw-app > [inert]')).to_have_count(0)
+        page.get_by_role('button', name='Close stories').click()
+        expect(page.get_by_role('button', name='Compusic’s Wrapped')).to_be_enabled()
 
     page.goto(url)
     page.emulate_media(reduced_motion='reduce')

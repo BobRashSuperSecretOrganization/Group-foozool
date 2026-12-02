@@ -5,6 +5,7 @@ import { Alignment, Fit, Layout, RuntimeLoader, useRive } from "@rive-app/react-
 
 // Serve the matching runtime locally so animation never depends on a third-party CDN.
 RuntimeLoader.setWasmUrl("/rive/rive.wasm");
+RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm");
 
 export default function WrappedHomeMotion({ paused }: { paused: boolean }) {
   const [ready, setReady] = useState(false);

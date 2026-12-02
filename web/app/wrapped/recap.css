@@ -7,7 +7,7 @@
   padding: 0;
   background: #080808;
   color: var(--ink);
-  font-family: Allo, Arial, sans-serif;
+  font-family: var(--font-allo), Arial, sans-serif;
 }
 
 .cw-deck .cw-story {
@@ -86,7 +86,7 @@
 .liner-body { grid-area: body; position: relative; min-width: 0; margin-top: 24px; }
 .cw-deck .liner-body h2 { font-size: clamp(29px, 3.6vw, 68px); font-weight: 700; margin: 0 0 8px; line-height: 1; letter-spacing: -.055em; }
 .cw-deck .liner-body p { margin: 10px 0; font-size: clamp(16px, 1.45vw, 24px); color: var(--subtle); line-height: 1.4; }
-.cw-deck .liner-body .cw-footnote { font: 12px/1.5 Allo, Arial, sans-serif; color: var(--subtle); margin: 16px 0 0; max-width: 65ch; }
+.cw-deck .liner-body .cw-footnote { font: 12px/1.5 var(--font-allo), Arial, sans-serif; color: var(--subtle); margin: 16px 0 0; max-width: 65ch; }
 .liner-art { grid-area: art; position: relative; align-self: center; width: 100%; aspect-ratio: 1; pointer-events: none; isolation: isolate; }
 .liner-print { position: absolute; inset: 0; filter: sepia(1) saturate(3) hue-rotate(291deg) brightness(.93); }
 .liner-welcome .liner-print { opacity: .73; }

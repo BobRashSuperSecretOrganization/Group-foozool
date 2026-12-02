@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Image from "next/image";
 import dynamic from "next/dynamic";
@@ -57,11 +57,41 @@ export default function WrappedPage() {
   const touch = useRef({ x: 0, y: 0 });
   const input = useRef<HTMLInputElement>(null);
   const app = useRef<HTMLElement>(null);
+  const artwork = useRef<HTMLDivElement>(null);
   const selection = useRef<AbortController | null>(null);
   const searchVersion = useRef(0);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [homeMotionPaused, setHomeMotionPaused] = useState(false);
+  const [pickerMotionPaused, setPickerMotionPaused] = useState(false);
   const [homeDeparting, setHomeDeparting] = useState(false);
+  const [artworkVersion, setArtworkVersion] = useState(0);
+  const [transitionFrame, setTransitionFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [fontState, setFontState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [motionState, setMotionState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [posterSettled, setPosterSettled] = useState(false);
+  const [openingComplete, setOpeningComplete] = useState(false);
+  const [openingExpired, setOpeningExpired] = useState(false);
+  const [fallbackFont, setFallbackFont] = useState(false);
+  const motionPrepared = useCallback(() => setMotionState('ready'), []);
+  const motionFailed = useCallback(() => setMotionState('failed'), []);
+
+  useEffect(() => {
+    let active = true;
+    const family = getComputedStyle(document.documentElement).getPropertyValue('--font-allo');
+    Promise.all([document.fonts.load(`400 24px ${family}`, 'Compusic'), document.fonts.load(`850 32px ${family}`, 'Wrapped')])
+      .then(() => { if (active) setFontState('ready'); })
+      .catch(() => { if (active) setFontState('failed'); });
+    // Count from navigation, including hydration, so a failed asset cannot trap the user.
+    const deadline = setTimeout(() => setOpeningExpired(true), Math.max(0, 12000 - performance.now()));
+    return () => { active = false; clearTimeout(deadline); };
+  }, []);
+  useEffect(() => {
+    if (openingComplete) return;
+    const visualReady = reducedMotion ? posterSettled : motionState === 'ready' || (motionState === 'failed' && posterSettled);
+    if (openingExpired || (fontState !== 'loading' && visualReady)) {
+      setFallbackFont(fontState !== 'ready');
+      setOpeningComplete(true);
+    }
+  }, [openingComplete, openingExpired, fontState, motionState, reducedMotion, posterSettled]);
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -105,7 +135,7 @@ export default function WrappedPage() {
   useEffect(() => { setNotice(''); }, [step]);
   useEffect(() => { if (progress >= 100) { setStep(s => Math.min(s + 1, total - 1)); setProgress(0); } }, [progress, total]);
   function move(direction: number) { setStep(s => Math.max(0, Math.min(total - 1, s + direction))); setProgress(0); }
-  function close() { selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setProgress(0); setNotice(''); if (screen === 'search') setTimeout(() => input.current?.focus(), 0); }
+  function close() { if (entering) { home(); return; } selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setProgress(0); setNotice(''); if (screen === 'search') setTimeout(() => input.current?.focus(), 0); }
   useEffect(() => {
     if (!data) return;
     function key(e: KeyboardEvent) {
@@ -138,82 +168,108 @@ export default function WrappedPage() {
     } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Please try again.'); }
     finally { if (!controller.signal.aborted) setLoading(false); }
   }
-  async function enterSearch() {
-    selection.current?.abort();
-    const controller = new AbortController(); selection.current = controller;
-    const reveal = () => setScreen('search');
-    if (!reducedMotion && !homeMotionPaused) {
-      setHomeDeparting(true);
-      await new Promise(resolve => setTimeout(resolve, 750));
-      if (controller.signal.aborted) return;
+  async function enterFromHome(wrapped?: Wrapped, activeSelection?: AbortController) {
+    if (!activeSelection) selection.current?.abort();
+    const controller = activeSelection ?? new AbortController(); selection.current = controller;
+    setError('');
+    const reveal = () => {
+      if (wrapped) { setData(wrapped); setStep(0); setProgress(0); setPaused(false); setNotice(''); }
+      else setScreen('search');
+    };
+    const focusDestination = () => {
+      if (wrapped) app.current?.querySelector<HTMLButtonElement>('[aria-label="Pause stories"]')?.focus({ preventScroll: true });
+      else input.current?.focus({ preventScroll: true });
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      reveal();
+      setTimeout(focusDestination, 0);
+      return;
     }
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { reveal(); setTimeout(() => input.current?.focus({ preventScroll: true }), 0); }
-    else {
-      const selectors = ['.cw-logo', '.cw-brand-title'];
-      // Keep the entry branding visible while the destination layout is measured.
-      const flights = selectors.map(selector => {
-        const source = app.current!.querySelector<HTMLElement>(selector)!;
-        const rect = source.getBoundingClientRect();
-        const style = getComputedStyle(source);
-        const ghost = source.cloneNode(true) as HTMLElement;
-        ghost.setAttribute('aria-hidden', 'true');
-        Object.assign(ghost.style, {
-          position: 'fixed', zIndex: '50', pointerEvents: 'none', margin: '0',
-          left: '0', top: '0', width: `${rect.width}px`, height: `${rect.height}px`,
-          transformOrigin: 'top left', transform: `translate(${rect.left}px, ${rect.top}px)`,
-          font: style.font, letterSpacing: style.letterSpacing,
-          lineHeight: style.lineHeight, textAlign: style.textAlign,
-        });
-        app.current!.append(ghost);
-        return { ghost, rect };
+    const ghosts: HTMLElement[] = [];
+    function snapshot(source: HTMLElement) {
+      const rect = source.getBoundingClientRect();
+      const ghost = source.cloneNode(true) as HTMLElement;
+      // Freeze descendants too: the year has its own typography in the home layout.
+      const originals = [source, ...source.querySelectorAll<HTMLElement>('*')];
+      const copies = [ghost, ...ghost.querySelectorAll<HTMLElement>('*')];
+      originals.forEach((element, index) => {
+        const computed = getComputedStyle(element);
+        for (const property of computed) copies[index].style.setProperty(property, computed.getPropertyValue(property));
+        copies[index].removeAttribute('id');
+        copies[index].style.animation = 'none';
+        copies[index].style.transition = 'none';
       });
-      const animations: Animation[] = [];
-      const cancel = () => animations.forEach(animation => animation.cancel());
-      controller.signal.addEventListener('abort', cancel, { once: true });
-      try {
-        flushSync(() => { setEntering(true); reveal(); });
-        const timing = { duration: 900, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' as const };
-        flights.forEach(({ ghost, rect }, index) => {
-          const target = app.current!.querySelector<HTMLElement>(`.cw-story-toolbar ${selectors[index]}`)!;
-          const destination = target.getBoundingClientRect();
-          const from = `translate(${rect.left}px, ${rect.top}px)`;
-          const to = `translate(${destination.left}px, ${destination.top}px) scale(${destination.width / rect.width}, ${destination.height / rect.height})`;
-          animations.push(ghost.animate([
-            { transform: from, opacity: 1 },
-            ...(index === 1 ? [{ offset: .45, opacity: 0 }] : []),
-            { transform: to, opacity: index === 0 ? 1 : 0 },
+      ghost.setAttribute('aria-hidden', 'true'); ghost.setAttribute('inert', '');
+      Object.assign(ghost.style, {
+        position: 'fixed', zIndex: '50', pointerEvents: 'none', visibility: 'visible', margin: '0', left: '0', top: '0',
+        width: `${rect.width}px`, height: `${rect.height}px`, transformOrigin: 'top left',
+        transform: `translate(${rect.left}px, ${rect.top}px)`,
+      });
+      app.current!.append(ghost); ghosts.push(ghost);
+      return { ghost, rect };
+    }
+    const brand = ['.cw-logo', '.cw-brand-title'].map(selector => snapshot(app.current!.querySelector<HTMLElement>(selector)!));
+    const supporting = ['.cw-home-description', '.cw-home-actions'].map(selector => snapshot(app.current!.querySelector<HTMLElement>(selector)!));
+    const rect = artwork.current!.getBoundingClientRect();
+    const animations: Animation[] = [];
+    const cancel = () => animations.forEach(animation => animation.cancel());
+    controller.signal.addEventListener('abort', cancel, { once: true });
+    try {
+      // Keep the same Rive instance mounted while the destination is prepared behind it.
+      flushSync(() => {
+        setTransitionFrame({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+        setHomeDeparting(true); setEntering(true); reveal();
+      });
+      const timing = { duration: 1280, easing: 'cubic-bezier(.65, 0, .2, 1)', fill: 'forwards' as const };
+      animations.push(artwork.current!.animate([
+        { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` },
+        { left: '0px', top: '0px', width: `${window.innerWidth}px`, height: `${window.innerHeight}px` },
+      ], timing));
+      brand.forEach(({ ghost, rect: source }, index) => {
+        const target = app.current!.querySelector<HTMLElement>(`.cw-story-toolbar ${index === 0 ? '.cw-logo' : '.cw-brand-title'}`)!;
+        const destination = target.getBoundingClientRect();
+        const from = `translate(${source.left}px, ${source.top}px)`;
+        const to = `translate(${destination.left}px, ${destination.top}px) scale(${destination.width / source.width}, ${destination.height / source.height})`;
+        animations.push(ghost.animate([
+          { transform: from, opacity: 1 },
+          { offset: .28, transform: `translate(${source.left}px, ${Math.max(12, source.top - 20)}px) scale(.96)`, opacity: index === 0 ? 1 : .65 },
+          ...(index === 1 ? [{ offset: .62, opacity: 0 }] : []),
+          { transform: to, opacity: index === 0 ? 1 : 0 },
+        ], timing));
+        if (index === 1) {
+          const { ghost: wordmark } = snapshot(target);
+          animations.push(wordmark.animate([
+            { transform: `translate(${destination.left}px, ${destination.top + 10}px)`, opacity: 0 },
+            { offset: .65, opacity: 0 },
+            { transform: `translate(${destination.left}px, ${destination.top}px)`, opacity: 1 },
           ], timing));
-          if (index === 1) {
-            const wordmark = target.cloneNode(true) as HTMLElement;
-            Object.assign(wordmark.style, {
-              position: 'fixed', zIndex: '50', pointerEvents: 'none',
-              left: '0', top: '0', margin: '0', color: '#fff', fontSize: '16px',
-              fontWeight: '800', letterSpacing: '-.7px', transformOrigin: 'top left',
-            });
-            wordmark.setAttribute('aria-hidden', 'true');
-            app.current!.append(wordmark);
-            flights.push({ ghost: wordmark, rect: destination });
-            animations.push(wordmark.animate([
-              { transform: `${from} scale(${rect.width / destination.width})`, opacity: 0 },
-              { offset: .45, opacity: 0 },
-              { transform: `translate(${destination.left}px, ${destination.top}px)`, opacity: 1 },
-            ], timing));
-          }
-        });
-        await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
-      } finally {
-        controller.signal.removeEventListener('abort', cancel);
-        if (!controller.signal.aborted) {
-          flushSync(() => setEntering(false));
-          input.current?.focus({ preventScroll: true });
         }
-        flights.forEach(({ ghost }) => ghost.remove());
+      });
+      supporting.forEach(({ ghost, rect: source }) => animations.push(ghost.animate([
+        { transform: `translate(${source.left}px, ${source.top}px)`, opacity: 1 },
+        { transform: `translate(${source.left}px, ${source.top - 12}px)`, opacity: 0 },
+      ], { duration: 240, easing: 'ease-out', fill: 'forwards' })));
+      await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
+    } finally {
+      controller.signal.removeEventListener('abort', cancel);
+      ghosts.forEach(ghost => ghost.remove());
+      if (!controller.signal.aborted) {
+        flushSync(() => { setEntering(false); setTransitionFrame(null); setHomeDeparting(false); });
+        focusDestination();
       }
     }
   }
+  useEffect(() => {
+    if (!entering || data) return;
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') home(); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [entering, data]);
   function home() {
     selection.current?.abort(); setEntering(false); setLoading(false); setData(null);
     setHomeDeparting(false);
+    setTransitionFrame(null);
+    setArtworkVersion(version => version + 1);
     setScreen('home'); setError(''); setProgress(0); setNotice('');
   }
   async function groupWrapped() {
@@ -225,7 +281,13 @@ export default function WrappedPage() {
       if (!response.ok) throw new Error('Couldn’t load the group’s year. Try again.');
       const result: WrappedResponse = await response.json();
       if (!controller.signal.aborted && result.status === 'ok') {
-        setData(result.wrapped); setStep(0); setProgress(0); setPaused(false); setNotice('');
+        if (screen === 'home') {
+          await enterFromHome(result.wrapped, controller);
+        } else {
+          setData(result.wrapped); setStep(0); setProgress(0); setPaused(false); setNotice('');
+        }
+      } else if (!controller.signal.aborted) {
+        throw new Error('Couldn’t load the group’s year. Try again.');
       }
     } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Please try again.'); }
     finally { if (!controller.signal.aborted) setLoading(false); }
@@ -248,12 +310,19 @@ export default function WrappedPage() {
   const story = stories[step];
   const design = story ? storyDesign(story.id) : null;
   const feature = design && (design.layout !== 'notes' || (story.id === 'received' && data?.scope === 'group'));
-  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}`} ref={app}>
-    <section className={`cw-story ${data ? `story-${stories[step].id}${entering ? ' cw-entering' : ''}` : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`} onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={e => { if (!data || entering || (e.target as HTMLElement).closest('button, a')) return; const dx = touch.current.x - e.changedTouches[0].clientX; const dy = touch.current.y - e.changedTouches[0].clientY; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); }} aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}>
-      {!data && screen === 'home' && <div className="cw-home-art" aria-hidden="true">
-        <Image src="/rive/wrapped-covers-still.png" alt="" width={950} height={950} priority className="cw-home-poster" />
-        {!reducedMotion && <HomeMotion paused={homeMotionPaused} departing={homeDeparting} />}
-      </div>}
+  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
+    <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
+    <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
+    {((!data && screen === 'home') || entering) && <div ref={artwork} className="cw-home-art" aria-hidden="true" style={transitionFrame ? { position: 'fixed', ...transitionFrame, right: 'auto', transform: 'none', zIndex: 40, pointerEvents: 'none' } : undefined}>
+      <Image src="/rive/wrapped-covers-still.png" alt="" width={950} height={950} priority className="cw-home-poster" onLoad={() => setPosterSettled(true)} onError={() => setPosterSettled(true)} />
+      {!reducedMotion && <HomeMotion key={artworkVersion} departing={homeDeparting} start={openingComplete} onReady={motionPrepared} onError={motionFailed} />}
+    </div>}
+    <div className="cw-opening" aria-hidden={openingComplete}>
+      <div className="cw-opening-top" aria-hidden="true" />
+      <div className="cw-opening-bottom" aria-hidden="true" />
+      <span className="cw-opening-status" role="status">Preparing your Wrapped</span>
+    </div>
+    <section inert={!openingComplete} className={`cw-story ${data ? `story-${stories[step].id}${entering ? ' cw-entering' : ''}` : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`} onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={e => { if (!data || entering || (e.target as HTMLElement).closest('button, a')) return; const dx = touch.current.x - e.changedTouches[0].clientX; const dy = touch.current.y - e.changedTouches[0].clientY; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); }} aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}>
       {data ? <>
         <div className="cw-story-progress" aria-label={`Story ${step + 1} of ${total}`}>{Array.from({ length: total }, (_, i) => <button key={i} aria-label={`Go to story ${i + 1}`} aria-current={step === i ? 'step' : undefined} onClick={() => { setStep(i); setProgress(0); }}><span style={{ width: `${i < step ? 100 : i === step ? progress : 0}%` }} /></button>)}</div>
         <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a><span><bdi>{data.person.name}</bdi> · {data.year}</span><div><button className="cw-icon-button" autoFocus onClick={() => setPaused(p => !p)} aria-label={paused ? 'Resume stories' : 'Pause stories'}>{paused ? <PlayArrowRounded /> : <PauseRounded />}</button><button className="cw-icon-button" onClick={close} aria-label="Close stories"><CloseRounded /></button></div></header>
@@ -285,22 +354,19 @@ export default function WrappedPage() {
       </> : screen === 'home' ? <div className="cw-entry-content">
         <header className="cw-home-header">
           <div className="cw-home-brand"><Logo large /><span>Compusic</span></div>
-          <span className="cw-home-edition">A year in good company</span>
-          {!reducedMotion && <button className="cw-home-motion-toggle" onClick={() => setHomeMotionPaused(p => !p)} aria-label={homeMotionPaused ? 'Play background animation' : 'Pause background animation'} aria-pressed={homeMotionPaused}>{homeMotionPaused ? <PlayArrowRounded /> : <PauseRounded />}</button>}
         </header>
         <div className="cw-home-copy">
           <h1 className="cw-brand-title"><span>2026</span><br />Wrapped</h1>
           <p className="cw-home-description">The tracks. The people.<br />The year we made together.</p>
           <div className="cw-home-actions">
-            <button className="cw-primary-button" disabled={loading || entering || homeDeparting} onClick={() => void enterSearch()}>Get your wrapped<ArrowForwardRounded /></button>
+            <button className="cw-primary-button" disabled={loading || entering || homeDeparting} onClick={() => void enterFromHome()}>Get your wrapped<ArrowForwardRounded /></button>
             <button className="cw-secondary-button" disabled={loading || entering || homeDeparting} onClick={() => void groupWrapped()}>{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</button>
             {error && <p className="cw-error" role="alert">{error}</p>}
           </div>
         </div>
-        <footer className="cw-home-footer"><span>Your group. Your soundtrack.</span><span className="cw-home-footer-note"><GraphicEqRounded />Made of everything you shared</span></footer>
       </div> : <>
         <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a><span>2026 Wrapped</span><div>
-          {!reducedMotion && <button className="cw-icon-button" aria-label={homeMotionPaused ? 'Play sleeve animation' : 'Pause sleeve animation'} onClick={() => setHomeMotionPaused(value => !value)}>{homeMotionPaused ? <PlayArrowRounded /> : <PauseRounded />}</button>}
+          {!reducedMotion && <button className="cw-icon-button" aria-label={pickerMotionPaused ? 'Play sleeve animation' : 'Pause sleeve animation'} onClick={() => setPickerMotionPaused(value => !value)}>{pickerMotionPaused ? <PlayArrowRounded /> : <PauseRounded />}</button>}
           <button className="cw-icon-button" aria-label="Back to home" onClick={home}><CloseRounded /></button>
         </div></header>
         <div className="cw-picker-layout">
@@ -323,7 +389,7 @@ export default function WrappedPage() {
             </div>
           </div>
           <div className="cw-picker-art" aria-hidden="true">
-            <div className="liner-print"><RecapMotion variant="orbit" paused={homeMotionPaused} reducedMotion={reducedMotion} /></div>
+            <div className="liner-print"><RecapMotion variant="orbit" paused={pickerMotionPaused} reducedMotion={reducedMotion} /></div>
             <Jacket year={2026} track={{ artist: 'Lana Del Rey', title: 'Salvatore' }} />
           </div>
         </div>

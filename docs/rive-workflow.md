@@ -10,13 +10,19 @@ The home page now uses `design/rive/wrapped-covers/scene.rml`, exported to `web/
 
 The collection embeds the group Wrapped's top five song covers and top five artist images. `design/rive/wrapped-covers/assets/sources.json` records the ranking source, catalog metadata, and image download URLs. The ten JPEGs are embedded at export time; the browser does not call the catalog API for them.
 
-Its `Collection` state machine plays `Arrival` once, then `Idle` as a visible eight-second there-and-back loop. The parent rotates and floats while individual albums turn and bob in opposite directions. Setting the `CollectionState` view-model boolean `depart` to `true` transitions from either arrival or idle into `Gather`. The React integration is `web/components/wrapped-covers-motion.tsx`. The main button allows 750 ms for the 600 ms gather timeline and 100 ms transition blend before starting the existing branding transition into search. Paused and reduced-motion flows skip that animation delay.
+Its `Collection` state machine plays `Arrival` once, then `Idle` as a visible eight-second there-and-back loop. The parent rotates and floats while individual albums turn and bob in opposite directions. Setting the `CollectionState` view-model boolean `depart` to `true` transitions from either arrival or idle into `Gather`. The React integration is `web/components/wrapped-covers-motion.tsx`.
+
+The main-button handoff is one 1,280 ms sequence. The 72-frame Rive `Gather` timeline draws the cards inward, winds the collection, and sends the covers past the camera as a pink aperture expands. The same canvas stays mounted outside the page card while its container opens to the viewport. Logo/title motion and supporting-text fades run concurrently with that Rive timeline, with search prepared behind the scene. The clones preserve computed styles on descendants so the smaller year does not change size when the home layout unmounts. Search is focused after the sequence, and all clones and the overlay are removed. Escape cancels the sequence, resets the overlay, and remounts the home artwork. Reduced motion skips the sequence. The home has no manual pause button; playback still pauses automatically while the tab is hidden.
+
+Both home buttons share `enterFromHome` in `web/app/wrapped/page.tsx`. With no recap argument it reveals personal search; with a loaded group recap it prepares the first group story behind the same Rive overlay. The group request is completed before measuring its destination header, and the same abort controller covers the request and transition. Story progress stays stopped until the transition ends; focus then moves to the story controls. A failed group request leaves the home canvas running and offers retry. Escape cancels either handoff, and reduced motion opens either destination directly.
+
+The Rive canvas intentionally extends past the home composition. The Wrapped root has `width: 100%`, `min-width: 0`, and `overflow-x: clip` so decorative artwork cannot increase document width. Check `document.documentElement.scrollWidth <= innerWidth` on home, mid-transition, and search, including landscape. The live browser test samples width throughout the transition.
 
 Each image has native Rive pointer enter/exit listeners that write the `hoveredCover` number, using `-1` for none and `0` through `9` for the ten images. Ten separate hover layers blend each card's scale from 1 to 1.16–1.24 over 180 ms, then restore it over 240 ms. The host reads that same property to show a title/artist caption on devices with hover. The page lets pointer events pass through decorative content to the canvas while preserving normal button interaction. The hover scaling uses different properties from the idle rotation/position tracks, so the motions compose.
 
-The matching static image is `web/public/rive/wrapped-covers-still.png`. The browser test watches frames through image decoding and rejects an opaque splash before the first colored artwork frame, then checks idle, pause, resize, button response, navigation, and fallbacks.
+The matching static image is `web/public/rive/wrapped-covers-still.png`. The browser test watches frames through image decoding and rejects an opaque splash before the first colored artwork frame, then checks idle, resize, button response, navigation, and fallbacks.
 
-The initial cover export was 144,329 bytes, with a verified watermark flag at offset **132**. The revised export with stronger idle motion and hover is 147,095 bytes, with that flag at offset **146** and modified SHA-256 `66d6e6872565d066bc7d37c285c45b370153eb368709e3a80b8d04afcae046d1`. Original exports are backed up locally under the git-ignored `design/rive/wrapped-covers/build/`. These values describe exact exports; inspect every new export independently. Neither offset matches the original sculpture's offset 102.
+The initial cover export was 144,329 bytes, with a verified watermark flag at offset **132**. The cinematic export is 147,751 bytes, with that flag at offset **146** and modified SHA-256 `a001c13529059b933930651bdb4b2eae9fc9866f7deaa3f4fb472c69643b824e`. Original exports are backed up locally under the git-ignored `design/rive/wrapped-covers/build/`. These values describe exact exports; inspect every new export independently. Neither offset matches the original sculpture's offset 102.
 
 ## Files and responsibilities
 
@@ -28,11 +34,12 @@ The initial cover export was 144,329 bytes, with a verified watermark flag at of
 | `web/public/rive/wrapped-home.riv` | Runtime export served by the website |
 | `web/public/rive/wrapped-home-poster.png` | Transparent static frame for loading, failures, and reduced motion |
 | `web/public/rive/rive.wasm` | Locally hosted runtime matching the installed package |
+| `web/public/rive/rive_fallback.wasm` | Locally hosted runtime for older browser architectures |
 | `web/public/rive/LICENSE` | Rive runtime MIT license |
 | `web/components/wrapped-home-motion.tsx` | React integration and playback control |
 | `web/app/wrapped/page.tsx` | Page content, controls, fallback, and reduced-motion preference |
 | `web/app/wrapped/wrapped.css` | Responsive composition and canvas sizing |
-| `web/tests/wrapped-home.py` | First-frame, animation, pause, resize, and fallback checks |
+| `web/tests/wrapped-home.py` | First-frame, animation, hover, resize, and fallback checks |
 
 ## 1. Check the environment
 
@@ -163,19 +170,46 @@ Use the existing motion component as the reference. Keep visual animation in Riv
 - Load the motion component through `next/dynamic` with `ssr: false` from the client page.
 - Use the singular `stateMachine: "Ambient"` option. The older `stateMachines` option emits a deprecation warning in the installed runtime.
 - Start with `autoplay: false`; explicitly play or pause once the instance is ready.
-- Pause when the user requests it or the document is hidden. Resume only if the user has not paused it.
+- Pause when the document is hidden, and resume when it becomes visible. The active home page has no manual pause control.
 - For reduced motion, show the static poster and omit the live motion component.
 - Keep the decorative canvas out of keyboard navigation and the accessibility tree. Keep its controls accessible.
-- Show the poster while loading or if loading fails. Hide it when the live canvas is ready, so two different poses do not overlap.
+- Keep the initial page behind the branded opening until the display font and a prepared Rive frame are ready. Keep the poster for failed artwork and reduced motion. Hide it when the live canvas starts, so two different poses do not overlap.
 - Give the container explicit dimensions. Force the canvas's CSS width and height to `100%` where necessary; Rive's inline dimensions can retain the previous viewport size while paused.
 
 Serve the matching WASM locally:
 
 ```bash
 cp web/node_modules/@rive-app/webgl2/rive.wasm web/public/rive/rive.wasm
+cp web/node_modules/@rive-app/webgl2/rive_fallback.wasm web/public/rive/rive_fallback.wasm
 ```
 
-The component calls `RuntimeLoader.setWasmUrl("/rive/rive.wasm")`. The React dependency is pinned because its JavaScript and the copied WASM must match. When upgrading, recopy the WASM from the newly installed package and rerun browser checks.
+The component calls `RuntimeLoader.setWasmUrl("/rive/rive.wasm")` and `RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm")`. Rive's default fallback is on a public CDN, so setting only the primary URL does not make every loading path local. The React dependency is pinned because its JavaScript and the copied WASM must match. When upgrading, recopy both WASM files from the newly installed package and rerun browser checks.
+
+## Loading on phones over the local network
+
+The Wrapped page preloads the primary WASM and `.riv` with `as="fetch"` and matching anonymous CORS settings. The browser discovers them in the initial HTML instead of waiting for React hydration and the dynamic Rive component. Both requests should be reused, not downloaded twice. Their preload media query excludes reduced-motion sessions.
+
+`web/components/app-shell.tsx` keeps the heavy dashboard module behind a conditional dynamic import. Importing `DashboardShell` directly from `app/dashboard.tsx` in the root layout caused the Wrapped home to download dashboard charts and Three.js even though the shell returned only its children on that route. Keep that module out of the initial home dependency path.
+
+DM Mono is self-hosted under `web/public/fonts/dm-mono/`, with its Open Font License. Do not restore a Google Fonts CSS import in the global stylesheet: that request leaves the LAN and can delay page startup even when the app is served locally.
+
+Allo is loaded through `next/font/local` in the root layout, with `display: "block"` and the `--font-allo` CSS variable. This preloads the variable font from the initial HTML. The oblique face is separate and is not preloaded. Keep its license under `web/public/fonts/allo/`. Do not restore the package's CSS import, which uses `font-display: swap` and exposes fallback text before the font arrives.
+
+The opening is a solid muted-charcoal (`#1c1a1e`) CSS curtain with no visible logo or loading indicator. Two overlapping polygons divide it diagonally through the center. The page explicitly loads Allo's regular and heavy weights through `document.fonts.load`. The motion component draws a paused frame at its actual canvas size and signals readiness on the following animation frame. Only then does `Collection` start and the curtain separate vertically: the upper half moves up and the lower half down over 900 ms. The curtain clips its moving panels to the viewport and stays above the page until the reveal finishes. It needs no Rive runtime or image assets of its own. There is no artificial minimum loading wait. Page controls remain inert while assets prepare; returning home does not repeat the opening. Reduced motion removes the curtain movement.
+
+Reduced-motion sessions wait for the font and static poster. A Rive load error also uses that poster. A 12-second deadline measured from navigation lets visitors through if an asset hangs. If the font misses the deadline or fails, the page keeps fallback typography for that visit to prevent a later visible font swap. `web/tests/wrapped-opening.py` delays each dependency independently and checks the deadline and fallback paths.
+
+Use a production preview for phone performance checks:
+
+```bash
+cd web
+npm run build
+npm run start -- -p 3001
+```
+
+Open `http://<computer-LAN-IP>:3001` on the phone. Development mode serves much larger JavaScript, includes development tooling, and may compile routes on demand; a local connection does not remove JavaScript parsing, WASM initialization, and GPU startup costs on the phone.
+
+An initial Chromium test at 390 × 844, 3× pixel density, 10 Mbps download, 20 ms latency, and 4× CPU throttling measured about 9.5 seconds to the first artwork frame in development mode. The optimized production preview measured about 2.4 seconds. These are desktop-emulation observations, not timings captured from the user's Android phone. The normal home path and a forced primary-WASM failure are checked for local-only requests by `web/tests/wrapped-loading.py`.
 
 Capture a settled frame from the actual displayed canvas with `canvas.toDataURL("image/png")` to make the transparent poster. The CLI screenshot used during authoring had an opaque preview background, so it was unsuitable as the final transparent fallback. Use a new asset filename when replacing an already-cached optimized image during development.
 
@@ -186,15 +220,17 @@ Start the app with `npm run dev` from `web/`, then run from the repository root:
 ```bash
 .venv/bin/python web/tests/wrapped-home.py
 .venv/bin/python web/tests/wrapped-keyboard.py
+.venv/bin/python web/tests/wrapped-loading.py
+.venv/bin/python web/tests/wrapped-opening.py
 cd web
 npx tsc --noEmit
 npm run build
 ```
 
-The home test samples the first nonempty frame copied into the visible canvas. It expects pink/red artwork immediately, rather than checking a screenshot after the splash would already have finished. It also compares frames to prove that playback changes pixels and pause stops those changes.
+The home test samples the first nonempty frame copied into the visible canvas. It expects pink/red artwork immediately, rather than checking a screenshot after the splash would already have finished. The active cover test also compares frames to prove that playback changes pixels and hovering enlarges the rendered cover.
 
 The first-frame color assertion is specific to this sculpture, and the capture hook relies on the current shared-renderer Canvas2D copy path. Adapt the assertion and capture method for different artwork or renderer settings.
 
-Check mobile, landscape, and desktop screenshots; buttons within the viewport; resize while paused; reduced motion; asset failure; and personal/group navigation. Remote dashboard fonts can stall browser navigation independently of Rive; the home test blocks the unrelated Google Fonts stylesheet to keep that check local.
+Check mobile, landscape, and desktop screenshots; buttons within the viewport; canvas resizing; reduced motion; asset failure; and personal/group navigation. All startup dependencies should come from the local server.
 
 The finishing loop is: **edit source → verify and inspect → render → export → inspect any new manifest → test the first frame → test playback and navigation**. An export overwrites the modified binary, so always repeat the first-frame check after exporting again.
