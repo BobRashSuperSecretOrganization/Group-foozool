@@ -17,6 +17,21 @@
   font-family: Arial, Helvetica, sans-serif;
 }
 .cw-app button, .cw-app input { font: inherit; }
+.cw-opening {
+  position: fixed; z-index: 100; inset: 0; overflow: hidden; visibility: visible;
+}
+.cw-opening-top, .cw-opening-bottom {
+  position: absolute; inset: 0; background: #1c1a1e;
+  transform: translateY(0); transition: transform .9s cubic-bezier(.76, 0, .24, 1);
+}
+.cw-opening-top { clip-path: polygon(0 0, 100% 0, 100% calc(38% + 1px), 0 calc(62% + 1px)); }
+.cw-opening-bottom { clip-path: polygon(0 62%, 100% 38%, 100% 100%, 0 100%); }
+.cw-opening-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cw-opening-pending > .cw-story, .cw-opening-pending > .cw-home-art { visibility: hidden; }
+.cw-opening-ready .cw-opening { visibility: hidden; transition: visibility 0s .9s; }
+.cw-opening-ready .cw-opening-top { transform: translateY(-64%); }
+.cw-opening-ready .cw-opening-bottom { transform: translateY(64%); }
+.cw-font-fallback { --font-allo: Arial; }
 .cw-app button, .cw-app a { -webkit-tap-highlight-color: transparent; }
 .cw-app button { cursor: pointer; }
 .cw-app button:disabled { cursor: default; opacity: .35; }
@@ -212,7 +227,7 @@
 .cw-search-results li + li button { border-top: 0; }
 
 /* The entry screen is an album cover; stories retain their portrait stage. */
-.cw-home { position: relative; padding: 0; background: #080808; font-family: Allo, Arial, sans-serif; }
+.cw-home { position: relative; padding: 0; background: #080808; font-family: var(--font-allo), Arial, sans-serif; }
 .cw-home .cw-entry {
   width: 100%; max-width: 1800px; min-height: 100svh; height: auto; aspect-ratio: auto;
   padding: clamp(24px, 3.5vw, 56px) clamp(24px, 6vw, 108px);
@@ -244,7 +259,7 @@
 .cw-home-poster, .cw-home-animation { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cw-home-poster { object-fit: contain; }
 .cw-home-art:has(.is-ready) .cw-home-poster { opacity: 0; }
-.cw-home-animation { opacity: 0; transition: opacity .6s ease; }
+.cw-home-animation { opacity: 0; }
 .cw-home-animation.is-ready { opacity: 1; }
 .cw-home-animation > div:not(.cw-cover-caption), .cw-home-animation canvas { width: 100%; height: 100%; display: block; }
 /* Rive's inline canvas size can retain the previous viewport while paused. */
@@ -266,7 +281,7 @@
 .cw-cover-caption {
   position: absolute; inset: auto 8% 0; display: flex; flex-direction: column; gap: 5px;
   width: auto !important; height: auto !important; padding: 12px 18px; border-radius: 14px;
-  background: #080808e8; color: #ffe4f5; font: 14px/1.35 Allo, Arial, sans-serif;
+  background: #080808e8; color: #ffe4f5; font: 14px/1.35 var(--font-allo), Arial, sans-serif;
   text-align: center; pointer-events: none;
 }
 .cw-cover-caption span { color: #cbb9c6; font-size: 12px; }

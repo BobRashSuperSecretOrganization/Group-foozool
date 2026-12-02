@@ -173,7 +173,7 @@ Use the existing motion component as the reference. Keep visual animation in Riv
 - Pause when the document is hidden, and resume when it becomes visible. The active home page has no manual pause control.
 - For reduced motion, show the static poster and omit the live motion component.
 - Keep the decorative canvas out of keyboard navigation and the accessibility tree. Keep its controls accessible.
-- Show the poster while loading or if loading fails. Hide it when the live canvas is ready, so two different poses do not overlap.
+- Keep the initial page behind the branded opening until the display font and a prepared Rive frame are ready. Keep the poster for failed artwork and reduced motion. Hide it when the live canvas starts, so two different poses do not overlap.
 - Give the container explicit dimensions. Force the canvas's CSS width and height to `100%` where necessary; Rive's inline dimensions can retain the previous viewport size while paused.
 
 Serve the matching WASM locally:
@@ -192,6 +192,12 @@ The Wrapped page preloads the primary WASM and `.riv` with `as="fetch"` and matc
 `web/components/app-shell.tsx` keeps the heavy dashboard module behind a conditional dynamic import. Importing `DashboardShell` directly from `app/dashboard.tsx` in the root layout caused the Wrapped home to download dashboard charts and Three.js even though the shell returned only its children on that route. Keep that module out of the initial home dependency path.
 
 DM Mono is self-hosted under `web/public/fonts/dm-mono/`, with its Open Font License. Do not restore a Google Fonts CSS import in the global stylesheet: that request leaves the LAN and can delay page startup even when the app is served locally.
+
+Allo is loaded through `next/font/local` in the root layout, with `display: "block"` and the `--font-allo` CSS variable. This preloads the variable font from the initial HTML. The oblique face is separate and is not preloaded. Keep its license under `web/public/fonts/allo/`. Do not restore the package's CSS import, which uses `font-display: swap` and exposes fallback text before the font arrives.
+
+The opening is a solid muted-charcoal (`#1c1a1e`) CSS curtain with no visible logo or loading indicator. Two overlapping polygons divide it diagonally through the center. The page explicitly loads Allo's regular and heavy weights through `document.fonts.load`. The motion component draws a paused frame at its actual canvas size and signals readiness on the following animation frame. Only then does `Collection` start and the curtain separate vertically: the upper half moves up and the lower half down over 900 ms. The curtain clips its moving panels to the viewport and stays above the page until the reveal finishes. It needs no Rive runtime or image assets of its own. There is no artificial minimum loading wait. Page controls remain inert while assets prepare; returning home does not repeat the opening. Reduced motion removes the curtain movement.
+
+Reduced-motion sessions wait for the font and static poster. A Rive load error also uses that poster. A 12-second deadline measured from navigation lets visitors through if an asset hangs. If the font misses the deadline or fails, the page keeps fallback typography for that visit to prevent a later visible font swap. `web/tests/wrapped-opening.py` delays each dependency independently and checks the deadline and fallback paths.
 
 Use a production preview for phone performance checks:
 
@@ -215,6 +221,7 @@ Start the app with `npm run dev` from `web/`, then run from the repository root:
 .venv/bin/python web/tests/wrapped-home.py
 .venv/bin/python web/tests/wrapped-keyboard.py
 .venv/bin/python web/tests/wrapped-loading.py
+.venv/bin/python web/tests/wrapped-opening.py
 cd web
 npx tsc --noEmit
 npm run build
@@ -224,6 +231,6 @@ The home test samples the first nonempty frame copied into the visible canvas. I
 
 The first-frame color assertion is specific to this sculpture, and the capture hook relies on the current shared-renderer Canvas2D copy path. Adapt the assertion and capture method for different artwork or renderer settings.
 
-Check mobile, landscape, and desktop screenshots; buttons within the viewport; canvas resizing; reduced motion; asset failure; and personal/group navigation. Remote dashboard fonts can stall browser navigation independently of Rive; the home test blocks the unrelated Google Fonts stylesheet to keep that check local.
+Check mobile, landscape, and desktop screenshots; buttons within the viewport; canvas resizing; reduced motion; asset failure; and personal/group navigation. All startup dependencies should come from the local server.
 
 The finishing loop is: **edit source → verify and inspect → render → export → inspect any new manifest → test the first frame → test playback and navigation**. An export overwrites the modified binary, so always repeat the first-frame check after exporting again.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Image from "next/image";
 import dynamic from "next/dynamic";
@@ -52,6 +52,33 @@ export default function WrappedPage() {
   const [homeDeparting, setHomeDeparting] = useState(false);
   const [artworkVersion, setArtworkVersion] = useState(0);
   const [transitionFrame, setTransitionFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [fontState, setFontState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [motionState, setMotionState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [posterSettled, setPosterSettled] = useState(false);
+  const [openingComplete, setOpeningComplete] = useState(false);
+  const [openingExpired, setOpeningExpired] = useState(false);
+  const [fallbackFont, setFallbackFont] = useState(false);
+  const motionPrepared = useCallback(() => setMotionState('ready'), []);
+  const motionFailed = useCallback(() => setMotionState('failed'), []);
+
+  useEffect(() => {
+    let active = true;
+    const family = getComputedStyle(document.documentElement).getPropertyValue('--font-allo');
+    Promise.all([document.fonts.load(`400 24px ${family}`, 'Compusic'), document.fonts.load(`850 32px ${family}`, 'Wrapped')])
+      .then(() => { if (active) setFontState('ready'); })
+      .catch(() => { if (active) setFontState('failed'); });
+    // Count from navigation, including hydration, so a failed asset cannot trap the user.
+    const deadline = setTimeout(() => setOpeningExpired(true), Math.max(0, 12000 - performance.now()));
+    return () => { active = false; clearTimeout(deadline); };
+  }, []);
+  useEffect(() => {
+    if (openingComplete) return;
+    const visualReady = reducedMotion ? posterSettled : motionState === 'ready' || (motionState === 'failed' && posterSettled);
+    if (openingExpired || (fontState !== 'loading' && visualReady)) {
+      setFallbackFont(fontState !== 'ready');
+      setOpeningComplete(true);
+    }
+  }, [openingComplete, openingExpired, fontState, motionState, reducedMotion, posterSettled]);
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -263,14 +290,19 @@ export default function WrappedPage() {
     } catch (e) { if ((e as Error).name !== 'AbortError') setNotice('Sharing isn’t available here. Try again in your browser.'); }
   }
   const cutoff = data ? new Date(`${data.cutoff}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
-  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : ''}${entering ? ' cw-cinema' : ''}`} ref={app}>
+  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : ''}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     {((!data && screen === 'home') || entering) && <div ref={artwork} className="cw-home-art" aria-hidden="true" style={transitionFrame ? { position: 'fixed', ...transitionFrame, right: 'auto', transform: 'none', zIndex: 40, pointerEvents: 'none' } : undefined}>
-      <Image src="/rive/wrapped-covers-still.png" alt="" width={950} height={950} priority className="cw-home-poster" />
-      {!reducedMotion && <HomeMotion key={artworkVersion} departing={homeDeparting} />}
+      <Image src="/rive/wrapped-covers-still.png" alt="" width={950} height={950} priority className="cw-home-poster" onLoad={() => setPosterSettled(true)} onError={() => setPosterSettled(true)} />
+      {!reducedMotion && <HomeMotion key={artworkVersion} departing={homeDeparting} start={openingComplete} onReady={motionPrepared} onError={motionFailed} />}
     </div>}
-    <section className={`cw-story ${data ? `story-${stories[step].id}${entering ? ' cw-entering' : ''}` : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`} onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={e => { if (!data || entering || (e.target as HTMLElement).closest('button, a')) return; const dx = touch.current.x - e.changedTouches[0].clientX; const dy = touch.current.y - e.changedTouches[0].clientY; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); }} aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}>
+    <div className="cw-opening" aria-hidden={openingComplete}>
+      <div className="cw-opening-top" aria-hidden="true" />
+      <div className="cw-opening-bottom" aria-hidden="true" />
+      <span className="cw-opening-status" role="status">Preparing your Wrapped</span>
+    </div>
+    <section inert={!openingComplete} className={`cw-story ${data ? `story-${stories[step].id}${entering ? ' cw-entering' : ''}` : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`} onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={e => { if (!data || entering || (e.target as HTMLElement).closest('button, a')) return; const dx = touch.current.x - e.changedTouches[0].clientX; const dy = touch.current.y - e.changedTouches[0].clientY; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); }} aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}>
       {(data || screen !== 'home') && <Ribbons />}
       {data ? <>
         <div className="cw-story-progress" aria-label={`Story ${step + 1} of ${total}`}>{Array.from({ length: total }, (_, i) => <button key={i} aria-label={`Go to story ${i + 1}`} aria-current={step === i ? 'step' : undefined} onClick={() => { setStep(i); setProgress(0); }}><span style={{ width: `${i < step ? 100 : i === step ? progress : 0}%` }} /></button>)}</div>
