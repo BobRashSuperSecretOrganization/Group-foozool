@@ -37,38 +37,43 @@ with sync_playwright() as p:
         page.evaluate('window.flights.forEach(a => a.finish())')
         field = page.get_by_role('combobox')
         expect(field).to_be_focused()
+        expect(page.get_by_role('heading', name='Your year,')).to_be_visible()
+        shortcut = page.get_by_role('button', name='Play the group recap')
+        expect(shortcut).to_be_in_viewport()
+        shortcut.click()
+        expect(page.locator('.cw-story-content')).to_contain_text('Our year,')
+        page.get_by_role('button', name='Close stories').click()
+        expect(field).to_be_focused()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         expect(page.locator('.cw-home-art')).to_have_count(0)
         expect(page.locator('.cw-app > [inert]')).to_have_count(0)
         assert page.locator('.cw-input').evaluate('el => getComputedStyle(el).outlineStyle') == 'none'
         assert field.evaluate('el => getComputedStyle(el).outlineStyle') == 'none'
-        def input_layout():
-            return page.locator('.cw-input').evaluate('el => { const r = el.getBoundingClientRect(); return [r.width, r.height, r.top + scrollY]; }')
-        before = input_layout()
         field.fill('a')
+        expect(shortcut).to_have_count(0)
         expect(page.get_by_role('option').first).to_be_visible()
         cards = page.get_by_role('option')
-        first, second = cards.nth(0).bounding_box(), cards.nth(1).bounding_box()
-        assert abs(first['y'] + first['height'] - second['y']) < 1
-        assert cards.first.get_by_role('button').evaluate('el => getComputedStyle(el).borderBottomLeftRadius') == '0px'
-        assert cards.nth(1).get_by_role('button').evaluate('el => getComputedStyle(el).borderTopLeftRadius') == '0px'
+        assert cards.first.get_by_role('button').bounding_box()['height'] >= 44
         page.evaluate("Object.defineProperty(visualViewport, 'height', {configurable:true, value:360}); visualViewport.dispatchEvent(new Event('resize'))")
-        assert input_layout() == before
-        if width == 375:
-            first = page.get_by_role('option').first.bounding_box()
-            assert first['y'] + first['height'] <= 360
+        page.wait_for_function("document.querySelector('.cw-app').style.getPropertyValue('--cw-viewport-height') === '360px'")
+        for target in [page.locator('.cw-input'), cards.first.get_by_role('button')]:
+            box = target.bounding_box()
+            assert box['height'] >= 44 and box['y'] >= 0 and box['y'] + box['height'] <= 361
         page.get_by_role('option').last.scroll_into_view_if_needed()
         expect(page.get_by_role('option').last).to_be_in_viewport()
         field.fill('kiyarash')
         expect(page.get_by_role('option')).to_have_count(1)
-        assert page.get_by_role('option').get_by_role('button').evaluate('el => getComputedStyle(el).borderRadius') == '14px'
-        page.get_by_role('option').get_by_role('button').click()
+        field.press('ArrowDown')
+        expect(cards.first).to_have_attribute('aria-selected', 'true')
+        field.press('Enter')
         expect(page.get_by_role('button', name='Close stories')).to_be_visible()
         assert page.evaluate('window.flights.length') == flight_count  # No second branding animation.
         page.get_by_role('button', name='Close stories').click()
         expect(field).to_have_value('kiyarash')
+        page.get_by_role('button', name='Clear search').click()
+        expect(shortcut).to_be_visible()
         page.get_by_role('button', name='Back to home').click()
-        expect(page.get_by_role('button', name='Get your wrapped')).to_be_visible()
+        expect(page.get_by_role('button', name='Get your wrapped')).to_be_enabled()
 
         # The group destination uses the same mounted canvas and cinematic handoff.
         page.evaluate('window.originalCanvas = document.querySelector(".cw-home-art canvas")')

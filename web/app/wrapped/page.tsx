@@ -15,14 +15,26 @@ import IosShareRounded from "@mui/icons-material/IosShareRounded";
 import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
 import { createStories } from "./stories";
+import { Jacket, LeadArtwork } from "./recap-art";
 import "./wrapped.css";
+import "./recap.css";
+import "./picker.css";
 
 const count = (n: number) => n.toLocaleString();
 function Logo({ large = false }: { large?: boolean }) {
   return <Image className={`cw-logo${large ? " cw-logo-large" : ""}`} src="/compusic-logo-no-bg.png" alt="Compusic" width={large ? 160 : 56} height={large ? 160 : 56} priority />;
 }
-function Ribbons() { return <div className="cw-ribbons" aria-hidden="true"><div /><div /></div>; }
 const HomeMotion = dynamic(() => import("../../components/wrapped-covers-motion"), { ssr: false });
+
+const RecapMotion = dynamic(() => import("../../components/wrapped-recap-motion"), { ssr: false });
+
+function storyDesign(id: string) {
+  if (id === 'welcome') return { layout: 'cover', variant: 'orbit' } as const;
+  if (['shares', 'standout'].includes(id)) return { layout: 'single', variant: 'pulse' } as const;
+  if (['month', 'chapters', 'genres', 'given'].includes(id)) return { layout: 'notes', variant: 'sweep' } as const;
+  if (['received', 'hit', 'persona'].includes(id)) return { layout: 'notes', variant: 'pulse' } as const;
+  return { layout: 'notes', variant: 'orbit' } as const;
+}
 
 export default function WrappedPage() {
   const [screen, setScreen] = useState<'home' | 'search'>('home');
@@ -49,6 +61,7 @@ export default function WrappedPage() {
   const selection = useRef<AbortController | null>(null);
   const searchVersion = useRef(0);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [pickerMotionPaused, setPickerMotionPaused] = useState(false);
   const [homeDeparting, setHomeDeparting] = useState(false);
   const [artworkVersion, setArtworkVersion] = useState(0);
   const [transitionFrame, setTransitionFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
@@ -122,7 +135,7 @@ export default function WrappedPage() {
   useEffect(() => { setNotice(''); }, [step]);
   useEffect(() => { if (progress >= 100) { setStep(s => Math.min(s + 1, total - 1)); setProgress(0); } }, [progress, total]);
   function move(direction: number) { setStep(s => Math.max(0, Math.min(total - 1, s + direction))); setProgress(0); }
-  function close() { if (entering) { home(); return; } selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setProgress(0); setNotice(''); if (data?.scope === 'group') { setScreen('home'); } else setTimeout(() => input.current?.focus(), 0); }
+  function close() { if (entering) { home(); return; } selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setProgress(0); setNotice(''); if (screen === 'search') setTimeout(() => input.current?.focus(), 0); }
   useEffect(() => {
     if (!data) return;
     function key(e: KeyboardEvent) {
@@ -268,7 +281,11 @@ export default function WrappedPage() {
       if (!response.ok) throw new Error('Couldn’t load the group’s year. Try again.');
       const result: WrappedResponse = await response.json();
       if (!controller.signal.aborted && result.status === 'ok') {
-        await enterFromHome(result.wrapped, controller);
+        if (screen === 'home') {
+          await enterFromHome(result.wrapped, controller);
+        } else {
+          setData(result.wrapped); setStep(0); setProgress(0); setPaused(false); setNotice('');
+        }
       } else if (!controller.signal.aborted) {
         throw new Error('Couldn’t load the group’s year. Try again.');
       }
@@ -290,7 +307,10 @@ export default function WrappedPage() {
     } catch (e) { if ((e as Error).name !== 'AbortError') setNotice('Sharing isn’t available here. Try again in your browser.'); }
   }
   const cutoff = data ? new Date(`${data.cutoff}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
-  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : ''}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
+  const story = stories[step];
+  const design = story ? storyDesign(story.id) : null;
+  const feature = design && (design.layout !== 'notes' || (story.id === 'received' && data?.scope === 'group'));
+  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     {((!data && screen === 'home') || entering) && <div ref={artwork} className="cw-home-art" aria-hidden="true" style={transitionFrame ? { position: 'fixed', ...transitionFrame, right: 'auto', transform: 'none', zIndex: 40, pointerEvents: 'none' } : undefined}>
@@ -303,14 +323,34 @@ export default function WrappedPage() {
       <span className="cw-opening-status" role="status">Preparing your Wrapped</span>
     </div>
     <section inert={!openingComplete} className={`cw-story ${data ? `story-${stories[step].id}${entering ? ' cw-entering' : ''}` : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`} onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={e => { if (!data || entering || (e.target as HTMLElement).closest('button, a')) return; const dx = touch.current.x - e.changedTouches[0].clientX; const dy = touch.current.y - e.changedTouches[0].clientY; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); }} aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}>
-      {(data || screen !== 'home') && <Ribbons />}
       {data ? <>
         <div className="cw-story-progress" aria-label={`Story ${step + 1} of ${total}`}>{Array.from({ length: total }, (_, i) => <button key={i} aria-label={`Go to story ${i + 1}`} aria-current={step === i ? 'step' : undefined} onClick={() => { setStep(i); setProgress(0); }}><span style={{ width: `${i < step ? 100 : i === step ? progress : 0}%` }} /></button>)}</div>
-        <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a><span><bdi>{data.person.name}</bdi>’s {data.year}</span><div><button className="cw-icon-button" autoFocus onClick={() => setPaused(p => !p)} aria-label={paused ? 'Resume stories' : 'Pause stories'}>{paused ? <PlayArrowRounded /> : <PauseRounded />}</button><button className="cw-icon-button" onClick={close} aria-label="Close stories"><CloseRounded /></button></div></header>
-        <div className="cw-story-content" key={step} aria-live="polite">
-          {stories[step].content}
+        <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a><span><bdi>{data.person.name}</bdi> · {data.year}</span><div><button className="cw-icon-button" autoFocus onClick={() => setPaused(p => !p)} aria-label={paused ? 'Resume stories' : 'Pause stories'}>{paused ? <PlayArrowRounded /> : <PauseRounded />}</button><button className="cw-icon-button" onClick={close} aria-label="Close stories"><CloseRounded /></button></div></header>
+        <div className={`cw-story-content liner-layout ${feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} aria-live="polite">
+          <div className="liner-heading" key={'heading-' + story.id}>
+            <span className="liner-kicker">{story.kicker}</span>
+            <h1>{story.title}</h1>
+          </div>
+          <div className="liner-art" aria-hidden="true">
+            <div className="liner-print">
+              <RecapMotion scene={story.id} variant={design!.variant} paused={paused} reducedMotion={reducedMotion} />
+            </div>
+            {story.id === 'welcome' && <Jacket year={data.year} track={data.tracks[0]} />}
+            {(story.id === 'artists' || story.id === 'songs') && <LeadArtwork data={data} kind={story.id} />}
+          </div>
+          <div className="liner-body" key={'body-' + story.id}>{story.body}</div>
         </div>
-        <footer className="cw-story-bottom"><button className="cw-icon-button" onClick={() => move(-1)} disabled={step === 0} aria-label="Previous story"><ArrowBackRounded /></button><span>{data.year} so far · through {cutoff}</span><button className="cw-icon-button" onClick={() => move(1)} disabled={step === total - 1} aria-label="Next story"><ArrowForwardRounded /></button></footer>
+        <footer className="cw-story-bottom">
+          <div className="liner-position"><b>{String(step + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</b><span>Through {cutoff}, {data.year}</span></div>
+          <div className="liner-controls">
+            {step > 0 && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
+            <button className="cw-icon-button" onClick={() => move(-1)} disabled={step === 0} aria-label="Previous story"><ArrowBackRounded /></button>
+            {step === total - 1
+              ? <button className="cw-icon-button liner-next" onClick={() => { setStep(0); setProgress(0); setNotice(''); }} aria-label="Play it again"><ReplayRounded /></button>
+              : <button className="cw-icon-button liner-next" onClick={() => move(1)} aria-label="Next story"><ArrowForwardRounded /></button>}
+          </div>
+        </footer>
+        {notice && <p className="liner-notice" role="status">{notice}</p>}
       </> : screen === 'home' ? <div className="cw-entry-content">
         <header className="cw-home-header">
           <div className="cw-home-brand"><Logo large /><span>Compusic</span></div>
@@ -325,26 +365,35 @@ export default function WrappedPage() {
           </div>
         </div>
       </div> : <>
-        <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a><span>2026 Wrapped</span><button className="cw-icon-button" aria-label="Back to home" onClick={home}><CloseRounded /></button></header>
-        <div className="cw-search-content">
-          <form className="cw-search" onSubmit={e => { e.preventDefault(); if (active >= 0 && candidates[active]) void lookup(candidates[active]); }}>
-            <div className="cw-input"><SearchRounded /><input ref={input} id="telegram-name" aria-label="Name on Telegram" type="text" role="combobox" aria-autocomplete="list" aria-expanded={candidates.length > 0} aria-controls="cw-members" aria-activedescendant={active >= 0 ? `cw-member-${active}` : undefined} aria-describedby="cw-search-status" autoComplete="off" autoCapitalize="none" spellCheck={false} value={name} onChange={e => changeName(e.target.value)} onKeyDown={e => {
-              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(0, Math.min(candidates.length - 1, a + (e.key === 'ArrowDown' ? 1 : -1)))); }
-              if (e.key === 'Escape') { changeName(''); }
-            }} placeholder="Name on Telegram" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={() => { changeName(''); input.current?.focus(); }}><CloseRounded /></button>}</div>
-            <div className="cw-search-results">
-              <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your year…' : searching ? 'Finding your name…' : searchError || (candidates.length ? (matchCount > candidates.length ? `First ${candidates.length} of ${matchCount} matches. Type more to narrow.` : '') : '')}</p>
-              <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true"><GraphicEqRounded /></span><span className="cw-member-copy"><strong dir="auto">{person.name}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} in 2026` : 'No music shares in 2026'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
-              {error && <p className="cw-error" role="alert">{error}</p>}
+        <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a><span>2026 Wrapped</span><div>
+          {!reducedMotion && <button className="cw-icon-button" aria-label={pickerMotionPaused ? 'Play sleeve animation' : 'Pause sleeve animation'} onClick={() => setPickerMotionPaused(value => !value)}>{pickerMotionPaused ? <PlayArrowRounded /> : <PauseRounded />}</button>}
+          <button className="cw-icon-button" aria-label="Back to home" onClick={home}><CloseRounded /></button>
+        </div></header>
+        <div className="cw-picker-layout">
+          <div className="cw-picker-copy">
+            <h1>Your year,<br />in music.</h1>
+            <p>Choose your Telegram name to see your Wrapped.</p>
+            <div className="cw-search-content">
+              <form className="cw-search" onSubmit={e => { e.preventDefault(); if (active >= 0 && candidates[active]) void lookup(candidates[active]); }}>
+                <div className="cw-input"><SearchRounded /><input ref={input} id="telegram-name" aria-label="Name on Telegram" type="text" role="combobox" aria-autocomplete="list" aria-expanded={candidates.length > 0} aria-controls="cw-members" aria-activedescendant={active >= 0 ? `cw-member-${active}` : undefined} aria-describedby="cw-search-status" autoComplete="off" autoCapitalize="none" spellCheck={false} value={name} onChange={e => changeName(e.target.value)} onKeyDown={e => {
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(0, Math.min(candidates.length - 1, a + (e.key === 'ArrowDown' ? 1 : -1)))); }
+                  if (e.key === 'Escape') { changeName(''); }
+                }} placeholder="Name on Telegram" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={() => { changeName(''); input.current?.focus(); }}><CloseRounded /></button>}</div>
+                <div className="cw-search-results">
+                  {!name.trim() && <button className="cw-picker-group" type="button" disabled={loading} onClick={() => void groupWrapped()}>{loading ? 'Opening the group recap…' : 'Play the group recap'}<ArrowForwardRounded /></button>}
+                  <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your year…' : searching ? 'Finding your name…' : searchError || (candidates.length ? (matchCount > candidates.length ? `First ${candidates.length} of ${matchCount} matches. Type more to narrow.` : '') : '')}</p>
+                  <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true"><GraphicEqRounded /></span><span className="cw-member-copy"><strong dir="auto">{person.name}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} in 2026` : 'No music shares in 2026'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
+                  {error && <p className="cw-error" role="alert">{error}</p>}
+                </div>
+              </form>
             </div>
-          </form>
+          </div>
+          <div className="cw-picker-art" aria-hidden="true">
+            <div className="liner-print"><RecapMotion variant="orbit" paused={pickerMotionPaused} reducedMotion={reducedMotion} /></div>
+            <Jacket year={2026} track={{ artist: 'Lana Del Rey', title: 'Salvatore' }} />
+          </div>
         </div>
       </>}
     </section>
-    <div className="cw-story-actions">
-      {data && step > 0 && <button className="cw-share-button" onClick={() => void share()}><span><IosShareRounded /></span>{step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}</button>}
-      {data && step === total - 1 && <button className="cw-text-button" onClick={() => { setStep(0); setProgress(0); setNotice(''); }}><ReplayRounded />Play it again</button>}
-      {notice && <p className="cw-notice" role="status">{notice}</p>}
-    </div>
   </main>;
 }
