@@ -95,7 +95,7 @@ export default function WrappedPage() {
   useEffect(() => { setNotice(''); }, [step]);
   useEffect(() => { if (progress >= 100) { setStep(s => Math.min(s + 1, total - 1)); setProgress(0); } }, [progress, total]);
   function move(direction: number) { setStep(s => Math.max(0, Math.min(total - 1, s + direction))); setProgress(0); }
-  function close() { selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setProgress(0); setNotice(''); if (data?.scope === 'group') { setScreen('home'); } else setTimeout(() => input.current?.focus(), 0); }
+  function close() { if (entering) { home(); return; } selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setProgress(0); setNotice(''); if (data?.scope === 'group') { setScreen('home'); } else setTimeout(() => input.current?.focus(), 0); }
   useEffect(() => {
     if (!data) return;
     function key(e: KeyboardEvent) {
@@ -128,12 +128,21 @@ export default function WrappedPage() {
     } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Please try again.'); }
     finally { if (!controller.signal.aborted) setLoading(false); }
   }
-  async function enterSearch() {
-    selection.current?.abort();
-    const controller = new AbortController(); selection.current = controller;
+  async function enterFromHome(wrapped?: Wrapped, activeSelection?: AbortController) {
+    if (!activeSelection) selection.current?.abort();
+    const controller = activeSelection ?? new AbortController(); selection.current = controller;
+    setError('');
+    const reveal = () => {
+      if (wrapped) { setData(wrapped); setStep(0); setProgress(0); setPaused(false); setNotice(''); }
+      else setScreen('search');
+    };
+    const focusDestination = () => {
+      if (wrapped) app.current?.querySelector<HTMLButtonElement>('[aria-label="Pause stories"]')?.focus({ preventScroll: true });
+      else input.current?.focus({ preventScroll: true });
+    };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setScreen('search');
-      setTimeout(() => input.current?.focus({ preventScroll: true }), 0);
+      reveal();
+      setTimeout(focusDestination, 0);
       return;
     }
     const ghosts: HTMLElement[] = [];
@@ -166,10 +175,10 @@ export default function WrappedPage() {
     const cancel = () => animations.forEach(animation => animation.cancel());
     controller.signal.addEventListener('abort', cancel, { once: true });
     try {
-      // Keep the same Rive instance mounted while the search layout is prepared behind it.
+      // Keep the same Rive instance mounted while the destination is prepared behind it.
       flushSync(() => {
         setTransitionFrame({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
-        setHomeDeparting(true); setEntering(true); setScreen('search');
+        setHomeDeparting(true); setEntering(true); reveal();
       });
       const timing = { duration: 1280, easing: 'cubic-bezier(.65, 0, .2, 1)', fill: 'forwards' as const };
       animations.push(artwork.current!.animate([
@@ -206,16 +215,16 @@ export default function WrappedPage() {
       ghosts.forEach(ghost => ghost.remove());
       if (!controller.signal.aborted) {
         flushSync(() => { setEntering(false); setTransitionFrame(null); setHomeDeparting(false); });
-        input.current?.focus({ preventScroll: true });
+        focusDestination();
       }
     }
   }
   useEffect(() => {
-    if (!entering) return;
+    if (!entering || data) return;
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') home(); };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [entering]);
+  }, [entering, data]);
   function home() {
     selection.current?.abort(); setEntering(false); setLoading(false); setData(null);
     setHomeDeparting(false);
@@ -232,7 +241,9 @@ export default function WrappedPage() {
       if (!response.ok) throw new Error('Couldn’t load the group’s year. Try again.');
       const result: WrappedResponse = await response.json();
       if (!controller.signal.aborted && result.status === 'ok') {
-        setData(result.wrapped); setStep(0); setProgress(0); setPaused(false); setNotice('');
+        await enterFromHome(result.wrapped, controller);
+      } else if (!controller.signal.aborted) {
+        throw new Error('Couldn’t load the group’s year. Try again.');
       }
     } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Please try again.'); }
     finally { if (!controller.signal.aborted) setLoading(false); }
@@ -252,8 +263,8 @@ export default function WrappedPage() {
     } catch (e) { if ((e as Error).name !== 'AbortError') setNotice('Sharing isn’t available here. Try again in your browser.'); }
   }
   const cutoff = data ? new Date(`${data.cutoff}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
-  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : ''}${entering && !data ? ' cw-cinema' : ''}`} ref={app}>
-    {!data && (screen === 'home' || entering) && <div ref={artwork} className="cw-home-art" aria-hidden="true" style={transitionFrame ? { position: 'fixed', ...transitionFrame, right: 'auto', transform: 'none', zIndex: 40, pointerEvents: 'none' } : undefined}>
+  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : ''}${entering ? ' cw-cinema' : ''}`} ref={app}>
+    {((!data && screen === 'home') || entering) && <div ref={artwork} className="cw-home-art" aria-hidden="true" style={transitionFrame ? { position: 'fixed', ...transitionFrame, right: 'auto', transform: 'none', zIndex: 40, pointerEvents: 'none' } : undefined}>
       <Image src="/rive/wrapped-covers-still.png" alt="" width={950} height={950} priority className="cw-home-poster" />
       {!reducedMotion && <HomeMotion key={artworkVersion} departing={homeDeparting} />}
     </div>}
@@ -274,7 +285,7 @@ export default function WrappedPage() {
           <h1 className="cw-brand-title"><span>2026</span><br />Wrapped</h1>
           <p className="cw-home-description">The tracks. The people.<br />The year we made together.</p>
           <div className="cw-home-actions">
-            <button className="cw-primary-button" disabled={loading || entering || homeDeparting} onClick={() => void enterSearch()}>Get your wrapped<ArrowForwardRounded /></button>
+            <button className="cw-primary-button" disabled={loading || entering || homeDeparting} onClick={() => void enterFromHome()}>Get your wrapped<ArrowForwardRounded /></button>
             <button className="cw-secondary-button" disabled={loading || entering || homeDeparting} onClick={() => void groupWrapped()}>{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</button>
             {error && <p className="cw-error" role="alert">{error}</p>}
           </div>

@@ -70,6 +70,23 @@ with sync_playwright() as p:
         page.get_by_role('button', name='Back to home').click()
         expect(page.get_by_role('button', name='Get your wrapped')).to_be_visible()
 
+        # The group destination uses the same mounted canvas and cinematic handoff.
+        page.evaluate('window.originalCanvas = document.querySelector(".cw-home-art canvas")')
+        page.get_by_role('button', name='Compusic’s Wrapped').click()
+        page.wait_for_function(f'window.flights.length > {flight_count}')
+        expect(page.locator('.cw-home-animation')).to_have_attribute('data-motion', 'gathering')
+        assert page.evaluate('document.querySelector(".cw-home-art canvas") === window.originalCanvas')
+        page.evaluate(f'window.flights.slice({flight_count}).forEach(a => a.currentTime = Math.min(640, a.effect.getTiming().duration))')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        expect(page.locator('.cw-story-content')).not_to_be_visible()
+        page.evaluate(f'window.flights.slice({flight_count}).forEach(a => a.finish())')
+        expect(page.get_by_role('button', name='Pause stories')).to_be_focused()
+        expect(page.locator('.cw-story-content')).to_contain_text('Our year,')
+        expect(page.locator('.cw-home-art')).to_have_count(0)
+        expect(page.locator('.cw-app > [inert]')).to_have_count(0)
+        page.get_by_role('button', name='Close stories').click()
+        expect(page.get_by_role('button', name='Compusic’s Wrapped')).to_be_enabled()
+
     page.goto(url)
     page.emulate_media(reduced_motion='reduce')
     page.get_by_role('button', name='Get your wrapped').click()
