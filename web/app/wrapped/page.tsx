@@ -4,12 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
-import PauseRounded from "@mui/icons-material/PauseRounded";
-import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
-import ReplayRounded from "@mui/icons-material/ReplayRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import IosShareRounded from "@mui/icons-material/IosShareRounded";
 import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
@@ -57,11 +53,10 @@ export default function WrappedPage() {
   const total = stories.length;
   const [step, setStep] = useState(0);
   const story = stories[step];
-  const lead = story?.leadsTo;
-  const [paused, setPaused] = useState(false);
-  const [progress, setProgress] = useState(0);
   const [notice, setNotice] = useState("");
-  const touch = useRef({ x: 0, y: 0 });
+  const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
+  const deck = useRef<HTMLElement>(null);
+  const storyContent = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const app = useRef<HTMLElement>(null);
   const artwork = useRef<HTMLDivElement>(null);
@@ -156,23 +151,20 @@ export default function WrappedPage() {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [name, data, screen]);
   useEffect(() => {
-    if (!data || entering || paused || step === total - 1 || reducedMotion) return;
-    const timer = setInterval(() => {
-      if (!document.hidden) setProgress(p => Math.min(p + 1, 100));
-    }, lead ? 55 : 100);
-    return () => clearInterval(timer);
-  }, [data, entering, paused, step, reducedMotion, total, lead]);
-  useEffect(() => { setNotice(''); }, [step]);
-  useEffect(() => { if (progress >= 100) { setStep(s => Math.min(s + 1, total - 1)); setProgress(0); } }, [progress, total]);
-  function move(direction: number) { setStep(s => Math.max(0, Math.min(total - 1, s + direction))); setProgress(0); }
-  function close() { if (entering) { home(); return; } selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setProgress(0); setNotice(''); if (screen === 'search') setTimeout(focusSearchAfterEntrance, 0); }
+    if (data && !entering) deck.current?.focus({ preventScroll: true });
+  }, [data, entering]);
+  useEffect(() => {
+    setNotice('');
+    if (storyContent.current) storyContent.current.scrollTop = 0;
+  }, [step, data]);
+  function move(direction: number) { setStep(s => Math.max(0, Math.min(total - 1, s + direction))); }
+  function close() { if (entering) { home(); return; } selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setNotice(''); if (screen === 'search') setTimeout(focusSearchAfterEntrance, 0); }
   useEffect(() => {
     if (!data) return;
     function key(e: KeyboardEvent) {
       if (entering) { if (e.key === 'Escape') close(); return; }
       if (e.key === "ArrowRight") { e.preventDefault(); move(1); }
       if (e.key === "ArrowLeft") { e.preventDefault(); move(-1); }
-      if (e.code === "Space" && !(e.target as HTMLElement).closest('button, a, input')) { e.preventDefault(); setPaused(p => !p); }
       if (e.key === 'Escape') close();
     }
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
@@ -190,7 +182,7 @@ export default function WrappedPage() {
         input.current?.blur();
         const reveal = () => {
           if (controller.signal.aborted) return;
-          setData(result.wrapped); setStep(0); setProgress(0); setPaused(false); setNotice('');
+          setData(result.wrapped); setStep(0);
         };
         reveal();
       }
@@ -203,12 +195,11 @@ export default function WrappedPage() {
     const controller = activeSelection ?? new AbortController(); selection.current = controller;
     setError('');
     const reveal = () => {
-      if (wrapped) { setData(wrapped); setStep(0); setProgress(0); setPaused(false); setNotice(''); }
+      if (wrapped) { setData(wrapped); setStep(0); }
       else setScreen('search');
     };
     const focusDestination = () => {
-      if (wrapped) app.current?.querySelector<HTMLButtonElement>('[aria-label="Pause stories"]')?.focus({ preventScroll: true });
-      else if (matchMedia('(prefers-reduced-motion: reduce)').matches) focusSearchAfterEntrance();
+      if (!wrapped && matchMedia('(prefers-reduced-motion: reduce)').matches) focusSearchAfterEntrance();
     };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       reveal();
@@ -301,7 +292,7 @@ export default function WrappedPage() {
     setHomeDeparting(false);
     setTransitionFrame(null);
     setArtworkVersion(version => version + 1);
-    setScreen('home'); setError(''); setProgress(0); setNotice('');
+    setScreen('home'); setError(''); setNotice('');
   }
   async function groupWrapped() {
     selection.current?.abort();
@@ -315,7 +306,7 @@ export default function WrappedPage() {
         if (screen === 'home') {
           await enterFromHome(result.wrapped, controller);
         } else {
-          setData(result.wrapped); setStep(0); setProgress(0); setPaused(false); setNotice('');
+          setData(result.wrapped); setStep(0);
         }
       } else if (!controller.signal.aborted) {
         throw new Error('Couldn’t load the group’s year. Try again.');
@@ -332,15 +323,13 @@ export default function WrappedPage() {
     if (!data) return;
     const text = story?.share;
     if (!text) return;
-    setPaused(true);
     try {
       if (navigator.share) await navigator.share({ title: `Compusic Wrapped ${data.year}`, text });
       else { await navigator.clipboard.writeText(text); setNotice(step === total - 1 ? 'Recap copied.' : 'Story copied.'); }
     } catch (e) { if ((e as Error).name !== 'AbortError') setNotice('Sharing isn’t available here. Try again in your browser.'); }
   }
-  const cutoff = data ? new Date(`${data.cutoff}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
-  const design = story ? storyDesign(lead ?? story.id) : null;
-  const feature = design && (design.layout !== 'notes' || (story.id === 'received' && data?.scope === 'group'));
+  const design = story ? storyDesign(story.id) : null;
+  const feature = design && (design.layout !== 'notes' || (story?.id === 'received' && data?.scope === 'group'));
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
@@ -353,34 +342,55 @@ export default function WrappedPage() {
       <div className="cw-opening-bottom" aria-hidden="true" />
       <span className="cw-opening-status" role="status">Preparing your Wrapped</span>
     </div>
-    <section inert={!openingComplete} className={`cw-story ${data ? `story-${stories[step].id}${entering ? ' cw-entering' : ''}` : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`} onTouchStart={e => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }} onTouchEnd={e => { if (!data || entering || (e.target as HTMLElement).closest('button, a')) return; const dx = touch.current.x - e.changedTouches[0].clientX; const dy = touch.current.y - e.changedTouches[0].clientY; if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1); }} aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}>
-      {data ? <>
-        <div className="cw-story-progress" aria-label={`Story ${step + 1} of ${total}`}>{Array.from({ length: total }, (_, i) => <button key={i} aria-label={`Go to story ${i + 1}`} aria-current={step === i ? 'step' : undefined} onClick={() => { setStep(i); setProgress(0); }}><span style={{ width: `${i < step ? 100 : i === step ? progress : 0}%` }} /></button>)}</div>
-        <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a><span><bdi>{data.person.name}</bdi> · {data.year}</span><div><button className="cw-icon-button" autoFocus onClick={() => setPaused(p => !p)} aria-label={paused ? 'Resume stories' : 'Pause stories'}>{paused ? <PlayArrowRounded /> : <PauseRounded />}</button><button className="cw-icon-button" onClick={close} aria-label="Close stories"><CloseRounded /></button></div></header>
-        <div className={`cw-story-content liner-layout ${lead ? 'liner-cue' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={paused || entering} aria-live="polite">
+    <section
+      ref={deck}
+      tabIndex={data ? -1 : undefined}
+      inert={!openingComplete}
+      className={`cw-story ${story ? `story-${story.id}${entering ? ' cw-entering' : ''}` : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`}
+      onPointerDown={event => {
+        if (!event.isPrimary) return;
+        pointer.current = null;
+        if (!data || entering || event.button !== 0 || (event.target as Element).closest('button, a')) return;
+        pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      }}
+      onPointerCancel={() => { pointer.current = null; }}
+      onPointerUp={event => {
+        const start = pointer.current;
+        if (!start || start.id !== event.pointerId) return;
+        pointer.current = null;
+        if (entering || (event.target as Element).closest('button, a')) return;
+        const dx = event.clientX - start.x;
+        const dy = event.clientY - start.y;
+        if (event.pointerType === 'touch' && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+          move(dx < 0 ? 1 : -1);
+        } else if (Math.hypot(dx, dy) < 12) {
+          const bounds = event.currentTarget.getBoundingClientRect();
+          move(event.clientX < bounds.left + bounds.width / 2 ? -1 : 1);
+        }
+      }}
+      aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}
+    >
+      {data && story && design ? <>
+        <nav className="cw-story-progress" aria-label="Stories">
+          {stories.map(({ id }, i) => <button key={id} aria-label={`Go to story ${i + 1} of ${total}`} aria-current={step === i ? 'step' : undefined} onClick={() => setStep(i)}><span data-complete={i < step} /></button>)}
+        </nav>
+        <header className="cw-story-toolbar">
+          <a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a>
+          {step > 0 && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
+        </header>
+        <div ref={storyContent} className={`cw-story-content liner-layout ${feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={entering} aria-live="polite">
           <div className="liner-heading" key={'heading-' + story.id}>
-            {story.kicker && <span className="liner-kicker">{story.kicker}</span>}
             <h1>{story.title}</h1>
           </div>
           <div className="liner-art" aria-hidden="true">
-            <div className="liner-print" data-motif={design!.variant}>
-              <RecapMotion scene={story.id} variant={design!.variant} cue={Boolean(lead)} paused={paused || entering} reducedMotion={reducedMotion} />
+            <div className="liner-print" data-motif={design.variant}>
+              <RecapMotion scene={story.id} variant={design.variant} paused={entering} reducedMotion={reducedMotion} />
             </div>
             {story.id === 'welcome' && <Jacket year={data.year} />}
             {(story.id === 'artists' || story.id === 'songs' || story.id === 'hit') && <LeadArtwork data={data} kind={story.id} />}
           </div>
-          <div className="liner-body" key={'body-' + story.id}>{story.body}</div>
+          {story.body && <div className="liner-body" key={'body-' + story.id}>{story.body}</div>}
         </div>
-        <footer className="cw-story-bottom">
-          <div className="liner-position"><b>{String(step + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</b><span>Through {cutoff}, {data.year}</span></div>
-          <div className="liner-controls">
-            {step > 0 && story.share && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
-            <button className="cw-icon-button" onClick={() => move(-1)} disabled={step === 0} aria-label="Previous story"><ArrowBackRounded /></button>
-            {step === total - 1
-              ? <button className="cw-icon-button liner-next" onClick={() => { setStep(0); setProgress(0); setNotice(''); }} aria-label="Play it again"><ReplayRounded /></button>
-              : <button className="cw-icon-button liner-next" onClick={() => move(1)} aria-label="Next story"><ArrowForwardRounded /></button>}
-          </div>
-        </footer>
         {notice && <p className="liner-notice" role="status">{notice}</p>}
       </> : screen === 'home' ? <div className="cw-entry-content">
         <header className="cw-home-header">

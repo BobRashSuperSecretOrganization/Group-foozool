@@ -18,7 +18,6 @@ type Props = {
   reducedMotion: boolean;
   variant?: Variant;
   scene?: string;
-  cue?: boolean;
 };
 
 const stageStyle: CSSProperties = {
@@ -32,8 +31,8 @@ function posterStyle(variant: Variant): CSSProperties {
   return { ...stageStyle, backgroundImage: `url("/rive/recap-${variant}.png")` };
 }
 
-function AnimatedStage({ variant, paused, scene, cue }: { variant: Variant; paused: boolean; scene: string; cue: boolean }) {
-  const timeline = timelines[variant] + (cue ? " Cue" : "");
+function AnimatedStage({ variant, paused, scene }: { variant: Variant; paused: boolean; scene: string }) {
+  const timeline = timelines[variant];
   const { rive, setCanvasRef, setContainerRef } = useRive({
     src: "/rive/recap-stage.riv?v=2",
     artboard: "Recap stage",
@@ -42,7 +41,7 @@ function AnimatedStage({ variant, paused, scene, cue }: { variant: Variant; paus
     layout,
   });
 
-  // Reset on navigation so revisiting a cue replays its opening.
+  // Restart the animation when revisiting a story.
   useEffect(() => {
     if (!rive) return;
     rive.stop();
@@ -84,10 +83,10 @@ function AnimatedStage({ variant, paused, scene, cue }: { variant: Variant; paus
   );
 }
 
-export default function WrappedRecapMotion({ paused, reducedMotion, variant = "orbit", scene = variant, cue = false }: Props) {
+export default function WrappedRecapMotion({ paused, reducedMotion, variant = "orbit", scene = variant }: Props) {
   if (reducedMotion) {
     return <div className="cw-recap-motion" aria-hidden="true" data-variant={variant}
       data-motion="still" style={posterStyle(variant)} />;
   }
-  return <AnimatedStage variant={variant} paused={paused} scene={scene} cue={cue} />;
+  return <AnimatedStage variant={variant} paused={paused} scene={scene} />;
 }
