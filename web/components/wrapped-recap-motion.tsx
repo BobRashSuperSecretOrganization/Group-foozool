@@ -18,6 +18,7 @@ type Props = {
   reducedMotion: boolean;
   variant?: Variant;
   scene?: string;
+  cue?: boolean;
 };
 
 const stageStyle: CSSProperties = {
@@ -31,8 +32,8 @@ function posterStyle(variant: Variant): CSSProperties {
   return { ...stageStyle, backgroundImage: `url("/rive/recap-${variant}.png")` };
 }
 
-function AnimatedStage({ variant, paused, scene }: { variant: Variant; paused: boolean; scene: string }) {
-  const timeline = timelines[variant];
+function AnimatedStage({ variant, paused, scene, cue }: { variant: Variant; paused: boolean; scene: string; cue: boolean }) {
+  const timeline = timelines[variant] + (cue ? " Cue" : "");
   const { rive, setCanvasRef, setContainerRef } = useRive({
     src: "/rive/recap-stage.riv?v=2",
     artboard: "Recap stage",
@@ -83,10 +84,10 @@ function AnimatedStage({ variant, paused, scene }: { variant: Variant; paused: b
   );
 }
 
-export default function WrappedRecapMotion({ paused, reducedMotion, variant = "orbit", scene = variant }: Props) {
+export default function WrappedRecapMotion({ paused, reducedMotion, variant = "orbit", scene = variant, cue = false }: Props) {
   if (reducedMotion) {
     return <div className="cw-recap-motion" aria-hidden="true" data-variant={variant}
       data-motion="still" style={posterStyle(variant)} />;
   }
-  return <AnimatedStage variant={variant} paused={paused} scene={scene} />;
+  return <AnimatedStage variant={variant} paused={paused} scene={scene} cue={cue} />;
 }

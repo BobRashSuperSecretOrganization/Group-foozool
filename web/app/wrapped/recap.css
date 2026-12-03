@@ -34,6 +34,20 @@
 .cw-deck .cw-story-progress button > span[data-complete="true"] { opacity: .58; }
 .cw-deck .cw-story-progress button[aria-current="step"] > span { opacity: 1; }
 
+.cw-deck :is(.cw-story-toolbar, .cw-story-progress) { position: relative; z-index: 3; }
+.cw-story-wipe {
+  display: none;
+  position: absolute;
+  inset: 0 -45%;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, #eac1d212 0 1px, transparent 1px 5px) left / 14% 100% no-repeat,
+    repeating-linear-gradient(90deg, #eac1d212 0 1px, transparent 1px 5px) right / 14% 100% no-repeat,
+    linear-gradient(90deg, #f8c6df 0 2px, #8e597a 2px 6px, #261a2a 6px, #171019 18% 82%, #301f31 calc(100% - 6px), #8e597a calc(100% - 6px) calc(100% - 2px), #f8c6df calc(100% - 2px));
+}
+.cw-story-wipe[data-active] { display: block; }
+
 .cw-deck:not(.cw-picker-deck) .cw-story {
   touch-action: pan-y pinch-zoom;
 }
@@ -309,6 +323,46 @@
   mask-image: none;
   opacity: 1;
 }
+.cw-deck .liner-lead {
+  grid-template-areas: 'heading art';
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+  grid-template-rows: auto;
+  align-items: center;
+}
+.liner-lead .liner-heading { align-self: center; }
+.cw-deck .liner-lead h1 {
+  font-size: clamp(44px, 5.5vw, 108px);
+  line-height: .99;
+  color: var(--pink);
+}
+.liner-lead .liner-art {
+  width: min(112%, 75svh);
+  justify-self: center;
+}
+.liner-beat { display: block; text-wrap: balance; }
+.liner-beat + .liner-beat { margin-top: .13em; }
+.liner-beat:last-child { color: var(--ink); }
+
+@media (max-width: 740px) {
+  .cw-deck .liner-lead {
+    grid-template-areas: 'art' 'heading';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    row-gap: 16px;
+  }
+  .liner-lead .liner-art { width: min(92%, 35svh, 310px); }
+  .cw-deck .liner-lead h1 { font-size: clamp(36px, 10.2vw, 72px); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .liner-lead[data-paused="false"] .liner-beat {
+    animation: liner-speak .44s cubic-bezier(.18,.72,.24,1) .13s both;
+  }
+  .liner-lead[data-paused="false"] .liner-beat:nth-child(2) { animation-delay: .45s; }
+  .liner-lead[data-paused="false"] .liner-beat:nth-child(3) { animation-delay: .83s; }
+  @keyframes liner-speak {
+    from { opacity: 0; transform: translateY(.22em); clip-path: inset(0 0 100%); }
+    to { opacity: 1; transform: none; clip-path: inset(-.2em -.06em); }
+  }
   .cw-deck [data-paused="true"] :is(.cw-months i, .cw-genre-bar i, .cw-month-count) { animation: none; }
 }

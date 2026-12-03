@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Image from "next/image";
 import dynamic from "next/dynamic";
@@ -12,6 +12,7 @@ import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
 import { createStories } from "./stories";
 import { Jacket, LeadArtwork } from "./recap-art";
+import { animateStoryParts, playStoryCut, storyMotionEnabled } from "./story-transition";
 import "./wrapped.css";
 import "./recap.css";
 import "./picker.css";
@@ -57,6 +58,8 @@ export default function WrappedPage() {
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const deck = useRef<HTMLElement>(null);
   const storyContent = useRef<HTMLDivElement>(null);
+  const storyWipe = useRef<HTMLDivElement>(null);
+  const storyNavigation = useRef<{ controller: AbortController; target: number } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const app = useRef<HTMLElement>(null);
   const artwork = useRef<HTMLDivElement>(null);
@@ -129,7 +132,11 @@ export default function WrappedPage() {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
     const update = () => setReducedMotion(media.matches);
     update(); media.addEventListener('change', update);
-    return () => { media.removeEventListener('change', update); selection.current?.abort(); };
+    return () => {
+      media.removeEventListener('change', update);
+      selection.current?.abort();
+      storyNavigation.current?.controller.abort();
+    };
   }, []);
   useEffect(() => {
     const controller = new AbortController();
@@ -153,12 +160,55 @@ export default function WrappedPage() {
   useEffect(() => {
     if (data && !entering) deck.current?.focus({ preventScroll: true });
   }, [data, entering]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setNotice('');
     if (storyContent.current) storyContent.current.scrollTop = 0;
   }, [step, data]);
-  function move(direction: number) { setStep(s => Math.max(0, Math.min(total - 1, s + direction))); }
-  function close() { if (entering) { home(); return; } selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setNotice(''); if (screen === 'search') setTimeout(focusSearchAfterEntrance, 0); }
+  function storyParts() {
+    return Array.from(storyContent.current?.children ?? []);
+  }
+  useLayoutEffect(() => {
+    if (!data || entering || storyWipe.current?.hasAttribute('data-active') || !storyMotionEnabled()) return;
+    const animations = animateStoryParts(storyParts(), 1, true);
+    return () => animations.forEach(animation => animation.cancel());
+  }, [data, entering]);
+  function goToStory(index: number) {
+    if (entering || !total) return;
+    const target = Math.max(0, Math.min(total - 1, index));
+    if (storyNavigation.current) {
+      storyNavigation.current.target = target;
+      return;
+    }
+    if (storyWipe.current?.hasAttribute('data-active')) return;
+    if (target === step) return;
+    if (!storyMotionEnabled()) {
+      setStep(target);
+      return;
+    }
+    const navigation = { controller: new AbortController(), target };
+    storyNavigation.current = navigation;
+    const signal = navigation.controller.signal;
+    void (async () => {
+      let shown = step;
+      try {
+        while (!signal.aborted && shown !== navigation.target) {
+          const next = navigation.target;
+          await playStoryCut(storyWipe.current, next > shown ? 1 : -1, storyParts(), () => setStep(next), storyParts, signal);
+          shown = next;
+        }
+      } finally {
+        if (storyNavigation.current === navigation) storyNavigation.current = null;
+      }
+    })();
+  }
+  function move(direction: number) { goToStory((storyNavigation.current?.target ?? step) + direction); }
+  function close() {
+    if (entering) { home(); return; }
+    storyNavigation.current?.controller.abort();
+    storyNavigation.current = null;
+    selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setNotice('');
+    if (screen === 'search') setTimeout(focusSearchAfterEntrance, 0);
+  }
   useEffect(() => {
     if (!data) return;
     function key(e: KeyboardEvent) {
@@ -168,7 +218,15 @@ export default function WrappedPage() {
       if (e.key === 'Escape') close();
     }
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-  }, [data, total, entering]);
+  }, [data, total, entering, step]);
+  async function enterFromPicker(wrapped: Wrapped, signal: AbortSignal) {
+    const parts = Array.from(deck.current?.querySelectorAll('.cw-picker-copy h1, .cw-search-content, .cw-picker-art') ?? []);
+    await playStoryCut(storyWipe.current, 1, parts, () => {
+      input.current?.blur();
+      setData(wrapped);
+      setStep(0);
+    }, storyParts, signal);
+  }
   async function lookup(person: Person) {
     selection.current?.abort();
     const controller = new AbortController(); selection.current = controller;
@@ -178,14 +236,7 @@ export default function WrappedPage() {
       if (!response.ok) throw new Error('Couldn’t load your year. Select your name to try again.');
       const result: WrappedResponse = await response.json();
       if (controller.signal.aborted) return;
-      if (result.status === 'ok') {
-        input.current?.blur();
-        const reveal = () => {
-          if (controller.signal.aborted) return;
-          setData(result.wrapped); setStep(0);
-        };
-        reveal();
-      }
+      if (result.status === 'ok') await enterFromPicker(result.wrapped, controller.signal);
       else if ('message' in result) setError(result.message);
     } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Please try again.'); }
     finally { if (!controller.signal.aborted) setLoading(false); }
@@ -288,6 +339,8 @@ export default function WrappedPage() {
     return () => window.removeEventListener('keydown', key);
   }, [entering, data]);
   function home() {
+    storyNavigation.current?.controller.abort();
+    storyNavigation.current = null;
     selection.current?.abort(); setEntering(false); setLoading(false); setData(null);
     setHomeDeparting(false);
     setTransitionFrame(null);
@@ -306,7 +359,7 @@ export default function WrappedPage() {
         if (screen === 'home') {
           await enterFromHome(result.wrapped, controller);
         } else {
-          setData(result.wrapped); setStep(0);
+          await enterFromPicker(result.wrapped, controller.signal);
         }
       } else if (!controller.signal.aborted) {
         throw new Error('Couldn’t load the group’s year. Try again.');
@@ -321,15 +374,19 @@ export default function WrappedPage() {
   }
   async function share() {
     if (!data) return;
-    const text = story?.share;
+    const text = story && "share" in story ? story.share : undefined;
     if (!text) return;
     try {
       if (navigator.share) await navigator.share({ title: `Compusic Wrapped ${data.year}`, text });
       else { await navigator.clipboard.writeText(text); setNotice(step === total - 1 ? 'Recap copied.' : 'Story copied.'); }
     } catch (e) { if ((e as Error).name !== 'AbortError') setNotice('Sharing isn’t available here. Try again in your browser.'); }
   }
-  const design = story ? storyDesign(story.id) : null;
-  const feature = design && (design.layout !== 'notes' || (story?.id === 'received' && data?.scope === 'group'));
+  const lead = story && "leadsTo" in story ? story : null;
+  const result = story && "share" in story ? story : null;
+  const chapterId = lead?.leadsTo ?? result?.id;
+  const design = chapterId ? storyDesign(chapterId) : null;
+  const motif = lead && design?.variant === 'archive' ? 'orbit' : design?.variant;
+  const feature = design && (design.layout !== 'notes' || (chapterId === 'received' && data?.scope === 'group'));
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
@@ -346,7 +403,7 @@ export default function WrappedPage() {
       ref={deck}
       tabIndex={data ? -1 : undefined}
       inert={!openingComplete}
-      className={`cw-story ${story ? `story-${story.id}${entering ? ' cw-entering' : ''}` : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`}
+      className={`cw-story ${story ? `story-${chapterId}${lead ? ' story-lead' : ''}${entering ? ' cw-entering' : ''}` : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`}
       onPointerDown={event => {
         if (!event.isPrimary) return;
         pointer.current = null;
@@ -372,24 +429,26 @@ export default function WrappedPage() {
     >
       {data && story && design ? <>
         <nav className="cw-story-progress" aria-label="Stories">
-          {stories.map(({ id }, i) => <button key={id} aria-label={`Go to story ${i + 1} of ${total}`} aria-current={step === i ? 'step' : undefined} onClick={() => setStep(i)}><span data-complete={i < step} /></button>)}
+          {stories.map(({ id }, i) => <button key={id} aria-label={`Go to story ${i + 1} of ${total}`} aria-current={step === i ? 'step' : undefined} onClick={() => goToStory(i)}><span data-complete={i < step} /></button>)}
         </nav>
         <header className="cw-story-toolbar">
           <a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a>
-          {step > 0 && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
+          {result && result.id !== 'welcome' && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
         </header>
-        <div ref={storyContent} className={`cw-story-content liner-layout ${feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={entering} aria-live="polite">
+        <div ref={storyContent} className={`cw-story-content liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={entering} aria-live="polite">
           <div className="liner-heading" key={'heading-' + story.id}>
-            <h1>{story.title}</h1>
+            {lead ? <h1 aria-label={lead.beats.join(' ')}>
+              {lead.beats.map((beat, i) => <span className="liner-beat" key={beat} aria-hidden="true">{i > 0 ? ' ' : ''}{beat}</span>)}
+            </h1> : <h1>{result?.title}</h1>}
           </div>
           <div className="liner-art" aria-hidden="true">
-            <div className="liner-print" data-motif={design.variant}>
-              <RecapMotion scene={story.id} variant={design.variant} paused={entering} reducedMotion={reducedMotion} />
+            <div className="liner-print" data-motif={motif}>
+              <RecapMotion scene={story.id} variant={motif} cue={Boolean(lead)} paused={entering} reducedMotion={reducedMotion} />
             </div>
             {story.id === 'welcome' && <Jacket year={data.year} />}
             {(story.id === 'artists' || story.id === 'songs' || story.id === 'hit') && <LeadArtwork data={data} kind={story.id} />}
           </div>
-          {story.body && <div className="liner-body" key={'body-' + story.id}>{story.body}</div>}
+          {result?.body && <div className="liner-body" key={'body-' + story.id}>{result.body}</div>}
         </div>
         {notice && <p className="liner-notice" role="status">{notice}</p>}
       </> : screen === 'home' ? <div className="cw-entry-content">
@@ -432,6 +491,7 @@ export default function WrappedPage() {
           </div>
         </div>
       </>}
+      <div ref={storyWipe} className="cw-story-wipe" aria-hidden="true" />
     </section>
   </main>;
 }
