@@ -300,3 +300,31 @@ The first-frame color assertion is specific to this sculpture, and the capture h
 Check mobile, landscape, and desktop screenshots; buttons within the viewport; canvas resizing; reduced motion; asset failure; and personal/group navigation. All startup dependencies should come from the local server.
 
 The finishing loop is: **edit source → verify and inspect → render → export → inspect any new manifest → test the first frame → test playback and navigation**. An export overwrites the modified binary, so always repeat the first-frame check after exporting again.
+
+## Story backgrounds
+
+The personal and group story decks use two generated photographic plates in
+`web/public/rive/`, `recap-vinyl.webp` and `recap-tape.webp`. They depict
+vinyl grooves under plum studio light and magnetic tape under copper and
+petrol light. The plates also provide the still background for reduced
+motion and Rive load failures.
+
+`design/rive/recap-cinema/scene.rml` embeds both photos as Rive image assets
+from their public WebP files. The `Dolly and exposure` timeline tilts and pans
+the vinyl, tracks the tape diagonally, and animates two independently
+blended reflections. The `Ambient` state machine reads the `tape` view-model
+boolean and crossfades the scenes in 160 ms on the same canvas. CSS supplies
+the contrast scrim and the still images used while loading or with reduced motion.
+
+Preview with `rive design/rive/recap-cinema`. Use `--data=tape=true` to preview
+the tape scene. Export locally with `rive design/rive/recap-cinema --publish --output-dir=build`.
+The 125,599-byte export (SHA-256
+`31f400cdc5d8b95b0a000178f3ce6c869f001f7f0ca49ac0ea701cec8c543535`)
+used its splash flag at byte 122. Follow the manifest verification above
+before copying a new export to `web/public/rive/recap-cinema.riv`.
+
+The story copy stays in the page markup. CSS clips each lead line into view
+and rolls the visible digits through a fixed window in 580 ms. Assistive
+technology reads the finished formatted value once. Run
+`.venv/bin/python web/tests/wrapped-stories.py` against the local app to check
+both decks, movement and scene changes on the same Rive canvas, and reduced motion.

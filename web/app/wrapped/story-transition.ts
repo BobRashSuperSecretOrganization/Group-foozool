@@ -6,29 +6,11 @@ export function storyMotionEnabled() {
   return !matchMedia("(prefers-reduced-motion: reduce)").matches && typeof Element.prototype.animate === "function";
 }
 
-export function animateStoryParts(parts: Element[], direction: Direction, entering: boolean) {
-  return parts.map(part => {
-    const art = part.matches(".liner-art, .cw-picker-art");
-    const resting = { opacity: 1, transform: "none" };
-    const travel = {
-      opacity: 0,
-      transform: `translateX(${direction * (entering ? 1 : -1) * (art ? 34 : 18)}px) scale(${art ? .92 : 1})`,
-    };
-    return part.animate(entering ? [travel, resting] : [resting, travel], {
-      duration: entering ? (art ? 460 : 380) : 180,
-      delay: entering && !art ? (part.matches(".liner-body") ? 100 : 55) : 0,
-      easing: entering ? "cubic-bezier(.16,.76,.25,1)" : "cubic-bezier(.55,.05,.85,.55)",
-      fill: entering ? "backwards" : "forwards",
-    });
-  });
-}
-
 export async function playStoryCut(
   panel: HTMLElement | null,
   direction: Direction,
   outgoing: Element[],
   swap: () => void,
-  incoming: () => Element[],
   signal: AbortSignal,
 ) {
   if (signal.aborted) return;
@@ -47,9 +29,12 @@ export async function playStoryCut(
   try {
     const cover = panel.animate(
       { transform: [position(110 * direction), position(0)] },
-      { duration: 230, easing: "cubic-bezier(.45,0,.7,.42)", fill: "both" },
+      { duration: 180, easing: "cubic-bezier(.45,0,.7,.42)", fill: "both" },
     );
-    const departure = animateStoryParts(outgoing, direction, false);
+    const departure = outgoing.map(part => part.animate(
+      { transform: ["none", `translateX(${-direction * 14}px)`], opacity: [1, 0] },
+      { duration: 160, easing: "ease-in", fill: "forwards" },
+    ));
     animations.push(cover, ...departure);
     await settled(cover);
     if (signal.aborted) return;
@@ -61,12 +46,11 @@ export async function playStoryCut(
 
     const reveal = panel.animate(
       { transform: [position(0), position(-110 * direction)] },
-      { duration: 320, easing: "cubic-bezier(.18,.58,.21,1)", fill: "both" },
+      { duration: 240, easing: "cubic-bezier(.18,.58,.21,1)", fill: "both" },
     );
     cover.cancel();
-    const arrival = [reveal, ...animateStoryParts(incoming(), direction, true)];
-    animations.push(...arrival);
-    await Promise.all(arrival.map(settled));
+    animations.push(reveal);
+    await settled(reveal);
   } finally {
     signal.removeEventListener("abort", cancel);
     delete panel.dataset.active;

@@ -1,0 +1,117 @@
+<Rive version="1" kind="fragment">
+  <Artboard width="1200" height="800" name="Record light" id="0:2" defaultStateMachineId="0:7" styleId="0:5" viewModelId="0:40" viewModelInstanceId="0:42">
+    <LayoutComponentStyle id="0:5"/>
+    <!-- Soft, moving exposure on the edges of the photographic plate. -->
+    <Shape name="Warm reflection" id="0:20" x="1020" y="188" rotation="-0.6" scaleY="0.62" opacity="0.8" blendModeValue="screen">
+      <Ellipse width="1200" height="1200"/>
+      <Fill><RadialGradient startX="0" startY="0" endX="600" endY="0">
+        <GradientStop colorValue="79E04979" position="0"/>
+        <GradientStop colorValue="389F3159" position="0.4"/>
+        <GradientStop colorValue="0081204F" position="1"/>
+      </RadialGradient></Fill>
+    </Shape>
+    <Shape name="Cool reflection" id="0:21" x="365" y="840" rotation="-0.28" scaleY="0.55" opacity="0.5" blendModeValue="screen">
+      <Ellipse width="1520" height="1520"/>
+      <Fill><RadialGradient startX="0" startY="0" endX="760" endY="0">
+        <GradientStop colorValue="695A4FBD" position="0"/>
+        <GradientStop colorValue="33443890" position="0.44"/>
+        <GradientStop colorValue="00342971" position="1"/>
+      </RadialGradient></Fill>
+    </Shape>
+    <Node name="Tape scene" id="0:24" opacity="0">
+      <Image name="Magnetic tape" id="0:25" assetId="0:51" x="555" y="388" scaleX="0.96" scaleY="0.96"/>
+    </Node>
+    <Node name="Record dolly" id="0:26" x="600" y="400" rotation="-0.02">
+      <Image name="Vinyl grooves" id="0:27" assetId="0:50" scaleX="0.96" scaleY="0.96"/>
+    </Node>
+
+    <StateMachine name="Ambient" id="0:7">
+      <StateMachineLayer name="Dolly and exposure">
+        <AnyState x="200" y="-120"/><ExitState x="400" y="-120"/>
+        <EntryState x="0" y="0"><StateTransition stateToId="0:12"/></EntryState>
+        <AnimationState x="200" y="0" animationId="0:6" id="0:12"/>
+      </StateMachineLayer>
+      <StateMachineLayer name="Background scene">
+        <AnyState x="200" y="-120"/><ExitState x="400" y="-120"/>
+        <EntryState x="0" y="0"><StateTransition stateToId="0:13"/></EntryState>
+        <AnimationState x="200" y="0" animationId="0:8" id="0:13">
+          <StateTransition stateToId="0:14" duration="160">
+            <TransitionViewModelCondition opValue="equal">
+              <TransitionPropertyViewModelComparator><BindablePropertyBoolean>
+                <DataBindContext sourcePathIds="0:40-0:41" propertyKey="634"/>
+              </BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+              <TransitionValueBooleanComparator value="true"/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+        </AnimationState>
+        <AnimationState x="420" y="0" animationId="0:9" id="0:14">
+          <StateTransition stateToId="0:13" duration="160">
+            <TransitionViewModelCondition opValue="equal">
+              <TransitionPropertyViewModelComparator><BindablePropertyBoolean>
+                <DataBindContext sourcePathIds="0:40-0:41" propertyKey="634"/>
+              </BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+              <TransitionValueBooleanComparator value="false"/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+        </AnimationState>
+      </StateMachineLayer>
+    </StateMachine>
+    <LinearAnimation name="Dolly and exposure" id="0:6" fps="60" duration="540" loopValue="pingPong">
+      <KeyedObject objectId="0:26">
+        <KeyedProperty propertyKey="13">
+          <KeyFrameDouble frame="0" value="600" interpolationType="cubic"><CubicEaseInterpolator x1="0.33" y1="0" x2="0.67" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="540" value="654"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="15">
+          <KeyFrameDouble frame="0" value="-0.02" interpolationType="cubic"><CubicEaseInterpolator x1="0.33" y1="0" x2="0.67" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="540" value="0.095"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:25">
+        <KeyedProperty propertyKey="13">
+          <KeyFrameDouble frame="0" value="555" interpolationType="cubic"><CubicEaseInterpolator x1="0.33" y1="0" x2="0.67" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="540" value="644"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="14">
+          <KeyFrameDouble frame="0" value="388" interpolationType="cubic"><CubicEaseInterpolator x1="0.33" y1="0" x2="0.67" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="540" value="440"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:20">
+        <KeyedProperty propertyKey="13">
+          <KeyFrameDouble frame="0" value="1020" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0.2" x2="0.6" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="540" value="655"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="14">
+          <KeyFrameDouble frame="0" value="188"/><KeyFrameDouble frame="540" value="36"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="18">
+          <KeyFrameDouble frame="0" value="0.8"/><KeyFrameDouble frame="300" value="1"/><KeyFrameDouble frame="540" value="0.56"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:21">
+        <KeyedProperty propertyKey="13">
+          <KeyFrameDouble frame="0" value="365" interpolationType="cubic"><CubicEaseInterpolator x1="0.42" y1="0" x2="0.58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="540" value="635"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="18">
+          <KeyFrameDouble frame="0" value="0.5"/><KeyFrameDouble frame="540" value="0.95"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+    <LinearAnimation name="Vinyl" id="0:8" duration="1">
+      <KeyedObject objectId="0:24"><KeyedProperty propertyKey="18"><KeyFrameDouble frame="0" value="0"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+    <LinearAnimation name="Tape" id="0:9" duration="1">
+      <KeyedObject objectId="0:24"><KeyedProperty propertyKey="18"><KeyFrameDouble frame="0" value="1"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+  <ViewModel name="Story background" id="0:40" defaultInstanceId="0:42">
+    <ViewModelPropertyBoolean name="tape" id="0:41"/>
+    <ViewModelInstance name="Default" id="0:42" exports="true">
+      <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:41"/>
+    </ViewModelInstance>
+  </ViewModel>
+  <ImageAsset file="../../../web/public/rive/recap-vinyl.webp" name="Vinyl photograph" id="0:50"/>
+  <ImageAsset file="../../../web/public/rive/recap-tape.webp" name="Tape photograph" id="0:51"/>
+</Rive>

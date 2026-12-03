@@ -11,8 +11,7 @@ import IosShareRounded from "@mui/icons-material/IosShareRounded";
 import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
 import { createStories } from "./stories";
-import { Jacket, LeadArtwork } from "./recap-art";
-import { animateStoryParts, playStoryCut, storyMotionEnabled } from "./story-transition";
+import { playStoryCut, storyMotionEnabled } from "./story-transition";
 import "./wrapped.css";
 import "./recap.css";
 import "./picker.css";
@@ -25,18 +24,6 @@ const HomeMotion = dynamic(() => import("../../components/wrapped-covers-motion"
 const PeopleMotion = dynamic(() => import("../../components/wrapped-people-motion"), { ssr: false });
 
 const RecapMotion = dynamic(() => import("../../components/wrapped-recap-motion"), { ssr: false });
-
-function storyDesign(id: string) {
-  if (id === 'welcome') return { layout: 'cover', variant: 'orbit' } as const;
-  if (id === 'artists') return { layout: 'notes', variant: 'portrait' } as const;
-  if (id === 'songs' || id === 'hit') return { layout: 'notes', variant: 'pressing' } as const;
-  if (id === 'twin') return { layout: 'notes', variant: 'signal' } as const;
-  if (id === 'recap') return { layout: 'notes', variant: 'archive' } as const;
-  if (['shares', 'standout'].includes(id)) return { layout: 'single', variant: 'pulse' } as const;
-  if (['month', 'chapters', 'genres', 'given'].includes(id)) return { layout: 'notes', variant: 'sweep' } as const;
-  if (['received', 'persona'].includes(id)) return { layout: 'notes', variant: 'pulse' } as const;
-  return { layout: 'notes', variant: 'orbit' } as const;
-}
 
 export default function WrappedPage() {
   const [screen, setScreen] = useState<'home' | 'search'>('home');
@@ -167,11 +154,6 @@ export default function WrappedPage() {
   function storyParts() {
     return Array.from(storyContent.current?.children ?? []);
   }
-  useLayoutEffect(() => {
-    if (!data || entering || storyWipe.current?.hasAttribute('data-active') || !storyMotionEnabled()) return;
-    const animations = animateStoryParts(storyParts(), 1, true);
-    return () => animations.forEach(animation => animation.cancel());
-  }, [data, entering]);
   function goToStory(index: number) {
     if (entering || !total) return;
     const target = Math.max(0, Math.min(total - 1, index));
@@ -193,7 +175,7 @@ export default function WrappedPage() {
       try {
         while (!signal.aborted && shown !== navigation.target) {
           const next = navigation.target;
-          await playStoryCut(storyWipe.current, next > shown ? 1 : -1, storyParts(), () => setStep(next), storyParts, signal);
+          await playStoryCut(storyWipe.current, next > shown ? 1 : -1, storyParts(), () => setStep(next), signal);
           shown = next;
         }
       } finally {
@@ -225,7 +207,7 @@ export default function WrappedPage() {
       input.current?.blur();
       setData(wrapped);
       setStep(0);
-    }, storyParts, signal);
+    }, signal);
   }
   async function lookup(person: Person) {
     selection.current?.abort();
@@ -384,9 +366,9 @@ export default function WrappedPage() {
   const lead = story && "leadsTo" in story ? story : null;
   const result = story && "share" in story ? story : null;
   const chapterId = lead?.leadsTo ?? result?.id;
-  const design = chapterId ? storyDesign(chapterId) : null;
-  const motif = lead && design?.variant === 'archive' ? 'orbit' : design?.variant;
-  const feature = design && (design.layout !== 'notes' || (chapterId === 'received' && data?.scope === 'group'));
+  const tapeBackground = !!chapterId && ['month', 'chapters', 'standout', 'genres', 'given', 'recap'].includes(chapterId);
+  const feature = chapterId === 'welcome' || chapterId === 'shares' || chapterId === 'standout'
+    || (chapterId === 'received' && data?.scope === 'group');
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
@@ -427,7 +409,10 @@ export default function WrappedPage() {
       }}
       aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}
     >
-      {data && story && design ? <>
+      {data && story ? <>
+        <div className="liner-background" data-background={tapeBackground ? 'tape' : 'vinyl'} aria-hidden="true">
+          {!reducedMotion && <RecapMotion paused={entering} tape={tapeBackground} />}
+        </div>
         <nav className="cw-story-progress" aria-label="Stories">
           {stories.map(({ id }, i) => <button key={id} aria-label={`Go to story ${i + 1} of ${total}`} aria-current={step === i ? 'step' : undefined} onClick={() => goToStory(i)}><span data-complete={i < step} /></button>)}
         </nav>
@@ -440,13 +425,6 @@ export default function WrappedPage() {
             {lead ? <h1 aria-label={lead.beats.join(' ')}>
               {lead.beats.map((beat, i) => <span className="liner-beat" key={beat} aria-hidden="true">{i > 0 ? ' ' : ''}{beat}</span>)}
             </h1> : <h1>{result?.title}</h1>}
-          </div>
-          <div className="liner-art" aria-hidden="true">
-            <div className="liner-print" data-motif={motif}>
-              <RecapMotion scene={story.id} variant={motif} cue={Boolean(lead)} paused={entering} reducedMotion={reducedMotion} />
-            </div>
-            {story.id === 'welcome' && <Jacket year={data.year} />}
-            {(story.id === 'artists' || story.id === 'songs' || story.id === 'hit') && <LeadArtwork data={data} kind={story.id} />}
           </div>
           {result?.body && <div className="liner-body" key={'body-' + story.id}>{result.body}</div>}
         </div>

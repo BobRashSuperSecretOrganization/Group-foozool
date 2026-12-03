@@ -1,0 +1,38 @@
+import type { CSSProperties } from "react";
+
+const formatter = new Intl.NumberFormat();
+const digits = Array.from({ length: 10 }, (_, digit) => formatter.format(digit));
+
+export function RollingStat({ value }: { value: number }) {
+  const parts = formatter.formatToParts(value);
+  const number = parts.filter(part => part.type === "integer" || part.type === "fraction")
+    .flatMap(part => Array.from(part.value, digit => digits.indexOf(digit)));
+  let place = 0;
+
+  return <span className="cw-reel">
+    <span className="cw-reel-value">{formatter.format(value)}</span>
+    <span className="cw-reel-display" aria-hidden="true">
+      {parts.flatMap(({ type, value: text }, index) => {
+        if (type !== "integer" && type !== "fraction") return <span key={index}>{text}</span>;
+        return Array.from(text, (digit) => {
+          const position = place++;
+          const distance = Number(number.slice(0, position + 1).join(""));
+          // Keep the carry on small counts and collapse extra revolutions on large ones.
+          const turns = distance < 10 ? distance : 10 + digits.indexOf(digit);
+          const down = value < 0;
+          const style = {
+            "--reel-start": down ? `${-turns * 1.12}em` : "0em",
+            "--reel-end": down ? "0em" : `${-turns * 1.12}em`,
+          } as CSSProperties;
+          return <span className="cw-reel-digit" key={`${index}-${position}`}>
+            <span className="cw-reel-strip" style={style}>
+              {Array.from({ length: turns + 1 }, (_, step) =>
+                <span key={step}>{digits[(down ? turns - step : step) % 10]}</span>
+              )}
+            </span>
+          </span>;
+        });
+      })}
+    </span>
+  </span>;
+}
