@@ -9,12 +9,12 @@ export type WrappedData = {
   person: WrappedPerson;
   sharedCount: number;
   uniqueTracks: number;
-  artists: { name: string; count: number; uniqueTracks: number; rank: number }[];
+  artists: { name: string; count: number; uniqueTracks: number; rank: number; imageUrl?: string | null }[];
   genres: { name: string; count: number; percent: number }[];
   genreCoverage: number;
   classifiedShares: number;
-  tracks: { title: string; artist: string; count: number; reactions: number; rank: number }[];
-  biggestHit: { title: string; artist: string; reactions: number; month: string; tied: boolean } | null;
+  tracks: { title: string; artist: string; count: number; reactions: number; rank: number; coverUrl?: string | null }[];
+  biggestHit: { title: string; artist: string; reactions: number; month: string; tied: boolean; coverUrl?: string | null } | null;
   hitMerged: boolean;
   chapters: { start: string; end: string; artist: string; count: number }[];
   reactionPeople: {

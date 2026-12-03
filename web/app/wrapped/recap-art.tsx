@@ -1,4 +1,5 @@
 import Image, { type StaticImageData } from "next/image";
+import { useState } from "react";
 import type { WrappedData } from "../../lib/wrapped";
 import radiohead from "../../../design/rive/wrapped-covers/assets/radiohead.jpg";
 import mehrad from "../../../design/rive/wrapped-covers/assets/mehrad.jpg";
@@ -21,7 +22,9 @@ const covers: Record<string, StaticImageData> = {
   "lana del rey/salvatore": lana,
   "the neighbourhood/sweater weather": neighbourhood
 };
-function matchArtwork(artist: string, title?: string) {
+function matchArtwork(artist: string, title?: string, imageUrl?: string | null) {
+  const url = imageUrl?.trim();
+  if (url && (/^https?:\/\/[^/]/i.test(url) || /^\/[^/\\]/.test(url))) return url;
   const name = artist.trim().toLowerCase();
   const library = title === undefined ? artistPhotos : covers;
   const key = title === undefined ? name : `${name}/${title.trim().toLowerCase()}`;
@@ -39,35 +42,44 @@ function artistInitials(name: string) {
   return name.trim().split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('');
 }
 
-export function RankArt({ artist, title }: { artist: string; title?: string }) {
-  const img = matchArtwork(artist, title);
-  return <span aria-hidden="true" className={'rank-art ' + (title ? 'rank-cover' : 'rank-portrait') + ' ' + printColor(artist)}>
-    {img ? <Image src={img} width={48} height={48} unoptimized alt="" /> : <><i /><b className="rank-monogram">{artistInitials(artist)}</b></>}
+function Artwork({ artist, title, imageUrl, size }: { artist: string; title?: string; imageUrl?: string | null; size: number }) {
+  const image = matchArtwork(artist, title, imageUrl);
+  const src = typeof image === 'string' ? image : image?.src;
+  const [failedSrc, setFailedSrc] = useState<string>();
+  return <>
+    <i /><b className="rank-monogram" dir="auto">{artistInitials(title || artist)}</b>
+    {image && src !== failedSrc && <Image key={src} src={image} alt=""
+      width={size} height={size} unoptimized
+      onLoad={event => { event.currentTarget.dataset.loaded = ''; }}
+      onError={() => setFailedSrc(src)} />}
+  </>;
+}
+
+export function RankArt({ artist, title, imageUrl }: { artist: string; title?: string; imageUrl?: string | null }) {
+  return <span aria-hidden="true" className={'rank-art ' + (title === undefined ? 'rank-portrait' : 'rank-cover') + ' ' + printColor(artist)}>
+    <Artwork artist={artist} title={title} imageUrl={imageUrl} size={66} />
   </span>;
 }
 
-export function LeadArtwork({ data, kind }: { data: WrappedData; kind: 'artists' | 'songs' }) {
-  const artist = data.artists[0];
-  const track = data.tracks[0];
-  const image = kind === 'artists'
-    ? artist && matchArtwork(artist.name)
-    : track && matchArtwork(track.artist, track.title);
-  if (!image) return null;
-  return <div className={`liner-lead-art liner-lead-${kind === 'artists' ? 'portrait' : 'cover'}`}>
-    <Image src={image} alt="" unoptimized />
+export function LeadArtwork({ data, kind }: { data: WrappedData; kind: 'artists' | 'songs' | 'hit' }) {
+  const artist = kind === 'artists' ? data.artists[0] : undefined;
+  const track = kind === 'hit' ? data.biggestHit : kind === 'songs' ? data.tracks[0] : undefined;
+  if (artist) return <div className={`liner-lead-art liner-lead-portrait ${printColor(artist.name)}`}>
+    <Artwork artist={artist.name} imageUrl={artist.imageUrl} size={240} />
+  </div>;
+  if (!track) return null;
+  return <div className={`liner-lead-art liner-lead-cover ${printColor(track.artist)}`}>
+    <Artwork artist={track.artist} title={track.title} imageUrl={track.coverUrl} size={240} />
   </div>;
 }
 
-type JacketProps = { year: number; track?: { artist: string; title: string } };
-
-export function Jacket({ year, track }: JacketProps) {
-  const featured = track && matchArtwork(track.artist, track.title);
+export function Jacket({ year }: { year: number }) {
   return <figure className="liner-jacket">
     <div className="liner-vinyl" aria-hidden="true"><i /></div>
-    <div className={'liner-cover' + (featured ? '' : ` liner-custom-cover ${printColor(track?.artist ?? 'Compusic')}`)}>
-      {featured ? <Image src={featured} alt="" unoptimized priority /> :
-        <><Image src="/compusic-logo-no-bg.png" width={80} height={80} alt="" /><b dir="auto">{track ? artistInitials(track.artist) : year}</b><small>{track ? `Compusic · ${year}` : 'Wrapped'}</small></>}
+    <div className="liner-cover liner-custom-cover print-rose">
+      <Image src="/compusic-logo-no-bg.png" width={80} height={80} alt="" />
+      <b>{year}</b>
+      <small>Wrapped</small>
     </div>
-    {track && <figcaption><strong dir="auto">{track.title}</strong><span dir="auto">{track.artist}</span></figcaption>}
   </figure>;
 }

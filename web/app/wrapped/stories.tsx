@@ -4,7 +4,16 @@ import type { WrappedData } from "../../lib/wrapped";
 
 const count = (n: number) => n.toLocaleString();
 export const monthName = (value: string) => new Date(`${value}-01T12:00:00Z`).toLocaleDateString("en", { month: "long", timeZone: "UTC" });
-type Story = { id: string; kicker: string; title: ReactNode; body: ReactNode; share: string };
+type Story = { id: string; kicker?: string; title: ReactNode; body: ReactNode; share?: string; leadsTo?: string };
+
+const leadCopy: Record<string, readonly [string, string]> = {
+  shares: ['Every share starts with a play.', 'Let’s see how many made it into the chat.'],
+  artists: ['Some names kept coming back.', 'Here are the artists that stayed in rotation.'],
+  songs: ['Some tracks got the chat talking.', 'These were the songs that drew the most reactions.'],
+  received: ['The chat had a reaction.', 'Here’s how often it happened.'],
+  twin: ['Someone was on your frequency.', 'Meet the listener whose artist mix was closest to yours.'],
+  persona: ['Your picks left a signature.', 'Here’s the part you played in the group’s soundtrack.'],
+};
 
 function MonthChart({ months }: { months: WrappedData["months"] }) {
   if (!months.length) return <p>No monthly share counts are available.</p>;
@@ -32,7 +41,20 @@ function MonthChart({ months }: { months: WrappedData["months"] }) {
 }
 
 export function createStories(data: WrappedData): Story[] {
-  if (data.scope === 'group') return createGroupStories(data);
+  const stories = data.scope === 'group' ? createGroupStories(data) : createPersonalStories(data);
+  return stories.flatMap(story => {
+    const cue = leadCopy[story.id];
+    if (!cue || (story.id === 'received' && data.scope !== 'group')) return [story];
+    return [{
+      id: `lead-${story.id}`,
+      leadsTo: story.id,
+      title: cue[0],
+      body: <p>{cue[1]}</p>,
+    }, story];
+  });
+}
+
+function createPersonalStories(data: WrappedData): Story[] {
   const { person, artists, tracks, reactionPeople: reactions, biggestHit: hit, twin, standout, persona } = data;
   const name = person.name;
   const recap = `${name}’s Compusic Wrapped ${data.year}: ${count(data.sharedCount)} music shares, ${count(data.uniqueTracks)} different tracks, ${count(data.reactions)} reactions received.${artists[0] ? ` Top artist: ${artists[0].name}.` : ''}${tracks[0] ? ` Most reacted-to song: ${tracks[0].title}.` : ''}${persona ? ` ${persona.title}.` : ''}${standout ? ` ${standout.value} ${standout.label}.` : ''} Through ${data.cutoff}.`;
@@ -42,8 +64,8 @@ export function createStories(data: WrappedData): Story[] {
   }
   add('welcome', `Hey, ${name}.`, <>You brought<br />the music.</>, <p>Let’s rewind the soundtrack you brought to the group.</p>, recap);
   add('shares', 'You kept the group playing.', <span className="cw-number">{count(data.sharedCount)}</span>, <><h2>music shares.</h2><p>{count(data.uniqueTracks)} different tracks.</p></>, `${count(data.sharedCount)} music shares. ${count(data.uniqueTracks)} different tracks.`);
-  if (artists.length) add('artists', 'Ranked by how often you shared them.', <>Your heavy<br />rotation.</>, <ol className="cw-ranking">{artists.map(a => <li key={a.name} data-rank={a.rank}><RankArt artist={a.name} /><span dir="auto">{a.name}<small>{count(a.uniqueTracks)} different {a.uniqueTracks === 1 ? 'track' : 'tracks'}</small></span><small>{count(a.count)} {a.count === 1 ? 'share' : 'shares'}</small></li>)}</ol>, `Most shared artists: ${artists.map(a => `${a.name} (${a.count} shares)`).join(', ')}.`);
-  if (tracks.length) add('songs', 'Ranked by total reactions on your shares.', <>Your crowd<br />favorites.</>, <><ol className="cw-ranking cw-tracks">{tracks.map((t, i) => <li key={i} data-rank={t.rank}><RankArt artist={t.artist} title={t.title} /><span dir="auto">{t.title}<small dir="auto">{t.artist}</small></span><small>{count(t.reactions)} reacts</small></li>)}</ol><p className="cw-footnote">{data.hitMerged ? `${hit?.tied ? 'A tied' : 'Your'} biggest single-share hit leads the list, too. ` : ''}Reactions combined across repeat shares. Equal counts are tied.</p></>, `Most reacted-to songs: ${tracks.map(t => `${t.title} by ${t.artist} (${t.reactions} reactions)`).join(', ')}.`);
+  if (artists.length) add('artists', 'Ranked by how often you shared them.', <>Your heavy<br />rotation.</>, <ol className="cw-ranking">{artists.map(a => <li key={a.name} data-rank={a.rank}><RankArt artist={a.name} imageUrl={a.imageUrl} /><span dir="auto">{a.name}<small>{count(a.uniqueTracks)} different {a.uniqueTracks === 1 ? 'track' : 'tracks'}</small></span><small>{count(a.count)} {a.count === 1 ? 'share' : 'shares'}</small></li>)}</ol>, `Most shared artists: ${artists.map(a => `${a.name} (${a.count} shares)`).join(', ')}.`);
+  if (tracks.length) add('songs', 'Ranked by total reactions on your shares.', <>Your crowd<br />favorites.</>, <><ol className="cw-ranking cw-tracks">{tracks.map((t, i) => <li key={i} data-rank={t.rank}><RankArt artist={t.artist} title={t.title} imageUrl={t.coverUrl} /><span dir="auto">{t.title}<small dir="auto">{t.artist}</small></span><small>{count(t.reactions)} reacts</small></li>)}</ol><p className="cw-footnote">{data.hitMerged ? `${hit?.tied ? 'A tied' : 'Your'} biggest single-share hit leads the list, too. ` : ''}Reactions combined across repeat shares. Equal counts are tied.</p></>, `Most reacted-to songs: ${tracks.map(t => `${t.title} by ${t.artist} (${t.reactions} reactions)`).join(', ')}.`);
   if (data.classifiedShares >= 10 && data.genreCoverage >= .6) add('genres', 'A little of this. A lot of you.', <>Your genre<br />recipe.</>, <><ul className="cw-genres">{data.genres.slice(0, 3).map(g => <li key={g.name}><div><strong dir="auto">{g.name}</strong><span>{g.percent}%</span></div><div className="cw-genre-bar"><i style={{ width: `${g.percent}%` }} /></div></li>)}</ul><p className="cw-footnote">Among {count(data.classifiedShares)} genre-classified shares · {Math.round(data.genreCoverage * 100)}% of your shares.</p></>, `Genre recipe: ${data.genres.slice(0, 3).map(g => `${g.name} ${g.percent}%`).join(', ')} of genre-classified shares.`);
   if (data.chapters.length) add('chapters', 'Your favorites moved with the year.', <>Your year,<br />in chapters.</>, <ol className="cw-chapters">{data.chapters.map(c => <li key={c.start}><span>{monthName(c.start)}{c.start !== c.end ? ` – ${monthName(c.end)}` : ''}</span><strong dir="auto">{c.artist}</strong><small>{c.count} music shares in this chapter</small></li>)}</ol>, data.chapters.map(c => `${monthName(c.start)}–${monthName(c.end)}: ${c.artist}`).join('; '));
   else if (data.months.some(m => m.count)) {
@@ -68,8 +90,8 @@ function createGroupStories(data: WrappedData): Story[] {
   const add = (id: string, kicker: string, title: ReactNode, body: ReactNode) => stories.push({ id, kicker, title, body, share: summary });
   add('welcome', `Compusic · ${data.year}`, <>Our year,<br />in music.</>, <p>The soundtrack we built together.<br />Through {cutoff}.</p>);
   add('shares', 'One group. So much music.', <span className="cw-number">{count(data.sharedCount)}</span>, <><h2>music shares.</h2><p>{count(data.memberCount ?? 0)} contributors.<br />{count(data.uniqueTracks)} different tracks.</p></>);
-  if (data.artists.length) add('artists', 'The artists we kept coming back to.', <>Our heavy<br />rotation.</>, <ol className="cw-ranking">{data.artists.map(a => <li key={a.name} data-rank={a.rank}><RankArt artist={a.name} /><span dir="auto">{a.name}<small>{count(a.uniqueTracks)} different tracks</small></span><small>{count(a.count)} shares</small></li>)}</ol>);
-  if (data.tracks.length) add('songs', 'Ranked by reactions across all shares.', <>The group’s<br />favorites.</>, <ol className="cw-ranking cw-tracks">{data.tracks.map((t, i) => <li key={i} data-rank={t.rank}><RankArt artist={t.artist} title={t.title} /><span dir="auto">{t.title}<small dir="auto">{t.artist}</small></span><small>{count(t.reactions)} reacts</small></li>)}</ol>);
+  if (data.artists.length) add('artists', 'The artists we kept coming back to.', <>Our heavy<br />rotation.</>, <ol className="cw-ranking">{data.artists.map(a => <li key={a.name} data-rank={a.rank}><RankArt artist={a.name} imageUrl={a.imageUrl} /><span dir="auto">{a.name}<small>{count(a.uniqueTracks)} different tracks</small></span><small>{count(a.count)} shares</small></li>)}</ol>);
+  if (data.tracks.length) add('songs', 'Ranked by reactions across all shares.', <>The group’s<br />favorites.</>, <ol className="cw-ranking cw-tracks">{data.tracks.map((t, i) => <li key={i} data-rank={t.rank}><RankArt artist={t.artist} title={t.title} imageUrl={t.coverUrl} /><span dir="auto">{t.title}<small dir="auto">{t.artist}</small></span><small>{count(t.reactions)} reacts</small></li>)}</ol>);
   if (data.classifiedShares >= 10 && data.genreCoverage >= .6) add('genres', 'Our genre mix.', <>A little<br />of everything.</>, <><ul className="cw-genres">{data.genres.slice(0, 5).map(g => <li key={g.name}><div><span>{g.name}</span><strong>{g.percent}%</strong></div><div className="cw-genre-bar"><i style={{ width: `${g.percent}%` }} /></div></li>)}</ul><p className="cw-footnote">Among {count(data.classifiedShares)} genre-classified shares · {Math.round(data.genreCoverage * 100)}% coverage.</p></>);
   add('month', 'Our year, month by month.', <>We kept<br />it playing.</>, <MonthChart months={data.months} />);
   add('received', 'Music worth reacting to.', <span className="cw-number">{count(data.reactions)}</span>, <><h2>reactions.</h2><p>On music shared in {data.year}.</p><p className="cw-footnote">Recorded reactions; reaction dates may differ from share dates.</p></>);

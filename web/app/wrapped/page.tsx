@@ -31,9 +31,13 @@ const RecapMotion = dynamic(() => import("../../components/wrapped-recap-motion"
 
 function storyDesign(id: string) {
   if (id === 'welcome') return { layout: 'cover', variant: 'orbit' } as const;
+  if (id === 'artists') return { layout: 'notes', variant: 'portrait' } as const;
+  if (id === 'songs' || id === 'hit') return { layout: 'notes', variant: 'pressing' } as const;
+  if (id === 'twin') return { layout: 'notes', variant: 'signal' } as const;
+  if (id === 'recap') return { layout: 'notes', variant: 'archive' } as const;
   if (['shares', 'standout'].includes(id)) return { layout: 'single', variant: 'pulse' } as const;
   if (['month', 'chapters', 'genres', 'given'].includes(id)) return { layout: 'notes', variant: 'sweep' } as const;
-  if (['received', 'hit', 'persona'].includes(id)) return { layout: 'notes', variant: 'pulse' } as const;
+  if (['received', 'persona'].includes(id)) return { layout: 'notes', variant: 'pulse' } as const;
   return { layout: 'notes', variant: 'orbit' } as const;
 }
 
@@ -52,6 +56,8 @@ export default function WrappedPage() {
   const stories = useMemo(() => data ? createStories(data) : [], [data]);
   const total = stories.length;
   const [step, setStep] = useState(0);
+  const story = stories[step];
+  const lead = story?.leadsTo;
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const [notice, setNotice] = useState("");
@@ -151,9 +157,11 @@ export default function WrappedPage() {
   }, [name, data, screen]);
   useEffect(() => {
     if (!data || entering || paused || step === total - 1 || reducedMotion) return;
-    const timer = setInterval(() => setProgress(p => Math.min(p + 1, 100)), 100);
+    const timer = setInterval(() => {
+      if (!document.hidden) setProgress(p => Math.min(p + 1, 100));
+    }, lead ? 55 : 100);
     return () => clearInterval(timer);
-  }, [data, entering, paused, step, reducedMotion, total]);
+  }, [data, entering, paused, step, reducedMotion, total, lead]);
   useEffect(() => { setNotice(''); }, [step]);
   useEffect(() => { if (progress >= 100) { setStep(s => Math.min(s + 1, total - 1)); setProgress(0); } }, [progress, total]);
   function move(direction: number) { setStep(s => Math.max(0, Math.min(total - 1, s + direction))); setProgress(0); }
@@ -322,7 +330,8 @@ export default function WrappedPage() {
   }
   async function share() {
     if (!data) return;
-    const text = stories[step].share;
+    const text = story?.share;
+    if (!text) return;
     setPaused(true);
     try {
       if (navigator.share) await navigator.share({ title: `Compusic Wrapped ${data.year}`, text });
@@ -330,8 +339,7 @@ export default function WrappedPage() {
     } catch (e) { if ((e as Error).name !== 'AbortError') setNotice('Sharing isn’t available here. Try again in your browser.'); }
   }
   const cutoff = data ? new Date(`${data.cutoff}T12:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
-  const story = stories[step];
-  const design = story ? storyDesign(story.id) : null;
+  const design = story ? storyDesign(lead ?? story.id) : null;
   const feature = design && (design.layout !== 'notes' || (story.id === 'received' && data?.scope === 'group'));
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
@@ -349,24 +357,24 @@ export default function WrappedPage() {
       {data ? <>
         <div className="cw-story-progress" aria-label={`Story ${step + 1} of ${total}`}>{Array.from({ length: total }, (_, i) => <button key={i} aria-label={`Go to story ${i + 1}`} aria-current={step === i ? 'step' : undefined} onClick={() => { setStep(i); setProgress(0); }}><span style={{ width: `${i < step ? 100 : i === step ? progress : 0}%` }} /></button>)}</div>
         <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a><span><bdi>{data.person.name}</bdi> · {data.year}</span><div><button className="cw-icon-button" autoFocus onClick={() => setPaused(p => !p)} aria-label={paused ? 'Resume stories' : 'Pause stories'}>{paused ? <PlayArrowRounded /> : <PauseRounded />}</button><button className="cw-icon-button" onClick={close} aria-label="Close stories"><CloseRounded /></button></div></header>
-        <div className={`cw-story-content liner-layout ${feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} aria-live="polite">
+        <div className={`cw-story-content liner-layout ${lead ? 'liner-cue' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={paused || entering} aria-live="polite">
           <div className="liner-heading" key={'heading-' + story.id}>
-            <span className="liner-kicker">{story.kicker}</span>
+            {story.kicker && <span className="liner-kicker">{story.kicker}</span>}
             <h1>{story.title}</h1>
           </div>
           <div className="liner-art" aria-hidden="true">
-            <div className="liner-print">
-              <RecapMotion scene={story.id} variant={design!.variant} paused={paused} reducedMotion={reducedMotion} />
+            <div className="liner-print" data-motif={design!.variant}>
+              <RecapMotion scene={story.id} variant={design!.variant} cue={Boolean(lead)} paused={paused || entering} reducedMotion={reducedMotion} />
             </div>
-            {story.id === 'welcome' && <Jacket year={data.year} track={data.tracks[0]} />}
-            {(story.id === 'artists' || story.id === 'songs') && <LeadArtwork data={data} kind={story.id} />}
+            {story.id === 'welcome' && <Jacket year={data.year} />}
+            {(story.id === 'artists' || story.id === 'songs' || story.id === 'hit') && <LeadArtwork data={data} kind={story.id} />}
           </div>
           <div className="liner-body" key={'body-' + story.id}>{story.body}</div>
         </div>
         <footer className="cw-story-bottom">
           <div className="liner-position"><b>{String(step + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</b><span>Through {cutoff}, {data.year}</span></div>
           <div className="liner-controls">
-            {step > 0 && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
+            {step > 0 && story.share && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
             <button className="cw-icon-button" onClick={() => move(-1)} disabled={step === 0} aria-label="Previous story"><ArrowBackRounded /></button>
             {step === total - 1
               ? <button className="cw-icon-button liner-next" onClick={() => { setStep(0); setProgress(0); setNotice(''); }} aria-label="Play it again"><ReplayRounded /></button>

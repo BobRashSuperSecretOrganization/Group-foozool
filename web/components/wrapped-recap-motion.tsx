@@ -5,8 +5,12 @@ import { Alignment, Fit, Layout, RuntimeLoader, useRive } from "@rive-app/react-
 
 // The home artwork uses the same WASM build.
 RuntimeLoader.setWasmUrl("/rive/rive.wasm");
+RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm");
 
-const timelines = { orbit: "Orbit", pulse: "Pulse", sweep: "Sweep" } as const;
+const timelines = {
+  orbit: "Orbit", pulse: "Pulse", sweep: "Sweep",
+  portrait: "Portrait", pressing: "Pressing", signal: "Signal", archive: "Archive",
+} as const;
 type Variant = keyof typeof timelines;
 
 type Props = {
@@ -14,6 +18,7 @@ type Props = {
   reducedMotion: boolean;
   variant?: Variant;
   scene?: string;
+  cue?: boolean;
 };
 
 const stageStyle: CSSProperties = {
@@ -27,24 +32,23 @@ function posterStyle(variant: Variant): CSSProperties {
   return { ...stageStyle, backgroundImage: `url("/rive/recap-${variant}.png")` };
 }
 
-function AnimatedStage({ variant, paused, scene }: { variant: Variant; paused: boolean; scene: string }) {
-  const timeline = timelines[variant];
+function AnimatedStage({ variant, paused, scene, cue }: { variant: Variant; paused: boolean; scene: string; cue: boolean }) {
+  const timeline = timelines[variant] + (cue ? " Cue" : "");
   const { rive, setCanvasRef, setContainerRef } = useRive({
-    src: "/rive/recap-stage.riv",
+    src: "/rive/recap-stage.riv?v=2",
     artboard: "Recap stage",
     autoplay: false,
     shouldDisableRiveListeners: true,
     layout,
   });
 
-  // One shared scene contains all three motifs. Only changing motifs restarts
-  // a timeline; pausing and resuming keep the current frame.
+  // Reset on navigation so revisiting a cue replays its opening.
   useEffect(() => {
     if (!rive) return;
     rive.stop();
     rive.play(timeline);
     rive.scrub(timeline, 0);
-  }, [rive, timeline]);
+  }, [rive, timeline, scene]);
 
   useEffect(() => {
     if (!rive) return;
@@ -55,7 +59,7 @@ function AnimatedStage({ variant, paused, scene }: { variant: Variant; paused: b
     update();
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
-  }, [rive, timeline, paused]);
+  }, [rive, timeline, scene, paused]);
 
   // A slide first visited while paused opens on its own first frame. Keep the
   // live canvas frozen for the slide on which the listener pressed pause.
@@ -80,10 +84,10 @@ function AnimatedStage({ variant, paused, scene }: { variant: Variant; paused: b
   );
 }
 
-export default function WrappedRecapMotion({ paused, reducedMotion, variant = "orbit", scene = variant }: Props) {
+export default function WrappedRecapMotion({ paused, reducedMotion, variant = "orbit", scene = variant, cue = false }: Props) {
   if (reducedMotion) {
     return <div className="cw-recap-motion" aria-hidden="true" data-variant={variant}
       data-motion="still" style={posterStyle(variant)} />;
   }
-  return <AnimatedStage variant={variant} paused={paused} scene={scene} />;
+  return <AnimatedStage variant={variant} paused={paused} scene={scene} cue={cue} />;
 }
