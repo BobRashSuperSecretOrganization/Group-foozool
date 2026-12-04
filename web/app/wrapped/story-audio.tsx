@@ -5,6 +5,7 @@ import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
 export type StoryTrack = { deezerId: number; title: string };
 type PreviewStatus = 'loading' | 'playing';
 type ActivePreview = { id: number; status: PreviewStatus };
+const previewSource = (id: number) => `/api/wrapped/preview?id=${id}`;
 
 const Playback = createContext<{
   track: StoryTrack | null;
@@ -13,8 +14,9 @@ const Playback = createContext<{
   toggle: (track: StoryTrack) => void;
 } | null>(null);
 
-export function StoryAudio({ track, storyId, suspended, children }: {
+export function StoryAudio({ track, preloadId, storyId, suspended, children }: {
   track: StoryTrack | null;
+  preloadId?: number;
   storyId?: string;
   suspended: boolean;
   children: ReactNode;
@@ -33,11 +35,15 @@ export function StoryAudio({ track, storyId, suspended, children }: {
     if (!audio) return;
     audio.volume = .55;
     return () => {
-      request.current++;
-      audio.pause();
-      audio.removeAttribute('src');
-      audio.load();
       player.current = null;
+      // Strict Mode can reconnect the same node before the commit finishes.
+      queueMicrotask(() => {
+        if (player.current === audio) return;
+        request.current++;
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      });
     };
   }, []);
 
@@ -55,7 +61,7 @@ export function StoryAudio({ track, storyId, suspended, children }: {
   const start = useCallback(async (id: number) => {
     const audio = player.current;
     if (!audio) return;
-    const url = `/api/wrapped/preview?id=${id}`;
+    const url = previewSource(id);
     const sameTrack = audio.getAttribute('src') === url;
     if (sameTrack && !audio.paused && !audio.error) return;
 
@@ -81,11 +87,14 @@ export function StoryAudio({ track, storyId, suspended, children }: {
     }
   }, [stop]);
 
-  // React keeps the audio element across chapters. Reusing the ID preserves the playhead.
+  // Keep the buffered opening clip on the player as the loading screen becomes the first story.
   useEffect(() => {
-    if (suspended || !selectedId) stop(true);
+    if (preloadId && player.current) {
+      const url = previewSource(preloadId);
+      if (player.current.getAttribute('src') !== url) player.current.src = url;
+    } else if (suspended || !selectedId) stop(true);
     else if (!paused) void start(selectedId);
-  }, [selectedId, paused, suspended, start, stop]);
+  }, [preloadId, selectedId, paused, suspended, start, stop]);
 
   function toggle(chosen: StoryTrack) {
     if (suspended) return;
@@ -101,14 +110,14 @@ export function StoryAudio({ track, storyId, suspended, children }: {
 
   return <Playback.Provider value={{ track: selected, preview, failedId, toggle }}>
     {children}
-    <audio hidden loop preload="none" ref={bindPlayer}
+    {(selectedId || preloadId) && <audio hidden loop preload="auto" ref={bindPlayer}
       onPause={event => { if (event.currentTarget.paused) setPreview(null); }}
       onError={event => {
         if (event.currentTarget.error && preview) {
           setFailedId(preview.id);
           setPreview(null);
         }
-      }} />
+      }} />}
   </Playback.Provider>;
 }
 

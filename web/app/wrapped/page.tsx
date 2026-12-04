@@ -55,14 +55,9 @@ const PeopleMotion = dynamic(() => import("../../components/wrapped-people-motio
 const RecapMotion = dynamic(() => import("../../components/wrapped-recap-motion"), { ssr: false });
 const personalLoadingMinimum = 4000;
 
-async function preparePersonalRecap(wrapped: Wrapped, signal: AbortSignal) {
+async function preparePersonalRecap(signal: AbortSignal) {
   const assetSignal = AbortSignal.any([signal, AbortSignal.timeout(4000)]);
   const motion = storyMotionEnabled();
-  const track = storyTrack(wrapped, 'welcome');
-  if (track) {
-    // Warm the catalog lookup only. The soundtrack player streams the audio when the story opens.
-    void fetch(`/api/wrapped/preview?id=${track.deezerId}`, { signal: assetSignal, redirect: 'manual' }).catch(() => {});
-  }
   if (motion) void import('../../components/wrapped-recap-motion').catch(() => {});
   async function loadAsset(url: string) {
     try {
@@ -88,11 +83,29 @@ function waitForPersonalLoading(startedAt: number, signal: AbortSignal) {
   });
 }
 
+function waitForOpeningPreview(audio: HTMLAudioElement | null | undefined, signal: AbortSignal) {
+  if (!audio || audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA || audio.error || signal.aborted) return Promise.resolve();
+  return new Promise<void>(resolve => {
+    const timer = window.setTimeout(finish, 1000);
+    function finish() {
+      window.clearTimeout(timer);
+      audio?.removeEventListener('canplay', finish);
+      audio?.removeEventListener('error', finish);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    }
+    audio.addEventListener('canplay', finish, { once: true });
+    audio.addEventListener('error', finish, { once: true });
+    signal.addEventListener('abort', finish, { once: true });
+  });
+}
+
 export default function WrappedPage() {
   const [screen, setScreen] = useState<'home' | 'search'>('home');
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [pendingPerson, setPendingPerson] = useState<Person | null>(null);
+  const [openingPreviewId, setOpeningPreviewId] = useState<number>();
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const [searchError, setSearchError] = useState("");
@@ -336,6 +349,7 @@ export default function WrappedPage() {
     const controller = new AbortController(); selection.current = controller;
     const startedAt = performance.now();
     input.current?.blur();
+    setOpeningPreviewId(undefined);
     setPendingPerson(person);
     setLoading(true); setError('');
     let opened = false;
@@ -345,8 +359,10 @@ export default function WrappedPage() {
       const result: WrappedResponse = await response.json();
       if (controller.signal.aborted) return;
       if (result.status === 'ok') {
-        const artwork = await preparePersonalRecap(result.wrapped, controller.signal);
+        setOpeningPreviewId(storyTrack(result.wrapped, 'welcome')?.deezerId);
+        const artwork = await preparePersonalRecap(controller.signal);
         await waitForPersonalLoading(startedAt, controller.signal);
+        await waitForOpeningPreview(deck.current?.querySelector('audio'), controller.signal);
         if (controller.signal.aborted) return;
         await enterFromPicker(result.wrapped, controller.signal, artwork);
         opened = true;
@@ -555,7 +571,9 @@ export default function WrappedPage() {
       }}
       aria-label={data ? `${data.person.name}’s Wrapped` : pendingPerson ? 'Preparing your Wrapped' : 'Find your Compusic Wrapped'}
     >
-      {data && story ? <StoryAudio key={data.person.id} track={storyTrack(data, chapterId)} storyId={story.id} suspended={entering || leaving}>
+      <StoryAudio key={data?.person.id ?? pendingPerson?.id} track={data ? storyTrack(data, chapterId) : null}
+        preloadId={pendingPerson ? openingPreviewId : undefined} storyId={story?.id} suspended={entering || leaving}>
+      {data && story ? <>
         <div className="liner-background" data-background={story.id} data-leaving={leaving} aria-hidden="true">
           <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(story.id)}")` }} />
           {!reducedMotion && !backgroundFailed && <RecapMotion buffer={recapBuffer} paused={entering} leaving={leaving} storyId={story.id}
@@ -579,7 +597,7 @@ export default function WrappedPage() {
           {result?.body && <div className="liner-body" key={'body-' + story.id}>{result.body}</div>}
         </div>
         {notice && <p className="liner-notice" role="status">{notice}</p>}
-      </StoryAudio> : pendingPerson ? <PersonalLoading name={pendingPerson.name} onCancel={cancelLookup} /> : screen === 'home' ? <div className="cw-entry-content">
+      </> : pendingPerson ? <PersonalLoading name={pendingPerson.name} onCancel={cancelLookup} /> : screen === 'home' ? <div className="cw-entry-content">
         <header className="cw-home-header">
           <div className="cw-home-brand"><Logo large /><span>Compusic</span></div>
         </header>
@@ -623,6 +641,7 @@ export default function WrappedPage() {
           </div>
         </div>
       </>}
+      </StoryAudio>
       <div ref={storyWipe} className="cw-story-wipe" aria-hidden="true" />
     </section>
   </main>;

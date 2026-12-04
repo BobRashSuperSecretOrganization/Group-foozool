@@ -30,6 +30,9 @@ def add_audio(route):
 def add_hit_audio(route):
     response = route.fetch()
     payload = response.json()
+    for track in payload['wrapped']['tracks']:
+        track.pop('deezerId', None)
+    payload['wrapped']['tracks'][0]['deezerId'] = 103
     payload['wrapped']['biggestHit']['deezerId'] = 100
     route.fulfill(response=response, json=payload)
 
@@ -131,9 +134,16 @@ with sync_playwright() as playwright:
     page.route(f'**/api/wrapped?id={person["id"]}', add_hit_audio)
     page.get_by_role('button', name='Get your wrapped', exact=True).click()
     page.get_by_role('combobox', name='Name on Telegram').fill(person['name'])
-    page.get_by_role('option').get_by_role('button').click()
-    expect(stories.first).to_be_visible()
+    pending = hold_preview(page, 103, page.get_by_role('option').get_by_role('button').click)
+    expect(page.get_by_role('region', name='Preparing your Wrapped')).to_be_visible()
+    expect(stories).to_have_count(0)
+    pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
+    page.wait_for_function("document.querySelector('audio')?.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA")
+    assert player.evaluate('audio => audio.paused && audio.currentTime === 0')
+    opening_player = player.element_handle()
+    expect(stories.first).to_be_visible(timeout=7000)
     expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    assert opening_player.evaluate('audio => audio === document.querySelector("audio")')
     pill.click()
     hit = page.locator('.cw-hit')
     for step in range(1, stories.count(), 2):
