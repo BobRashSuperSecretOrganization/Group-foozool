@@ -13,8 +13,8 @@ export type WrappedData = {
   genres: { name: string; count: number; percent: number }[];
   genreCoverage: number;
   classifiedShares: number;
-  tracks: { title: string; artist: string; count: number; reactions: number; rank: number; coverUrl?: string | null }[];
-  biggestHit: { title: string; artist: string; reactions: number; month: string; tied: boolean; coverUrl?: string | null } | null;
+  tracks: { title: string; artist: string; count: number; reactions: number; rank: number; coverUrl?: string | null; deezerId?: number }[];
+  biggestHit: { title: string; artist: string; reactions: number; month: string; tied: boolean; coverUrl?: string | null; deezerId?: number } | null;
   hitMerged: boolean;
   chapters: { start: string; end: string; artist: string; count: number }[];
   reactionPeople: {

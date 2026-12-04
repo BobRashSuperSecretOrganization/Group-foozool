@@ -28,7 +28,8 @@ def build_wrapped(database: Path | None = None) -> dict:
         connection.row_factory = sqlite3.Row
         accounts = connection.execute('SELECT id, display_name FROM account ORDER BY id').fetchall()
         rows = connection.execute('''SELECT p.message_id, p.account_id, p.sent_unix, p.track_id,
-            p.n_reactions, t.title, t.display_artist, t.genre
+            p.n_reactions, t.title, t.display_artist, t.genre,
+            CASE WHEN t.match_status = 'matched' THEN t.deezer_id END AS deezer_id
             FROM post p LEFT JOIN track t ON t.id=p.track_id
             WHERE p.sent_unix >= ? AND p.sent_unix < ? ORDER BY p.sent_unix, p.message_id''', (start, end)).fetchall()
         credits = connection.execute('''SELECT ta.track_id, a.id, a.name FROM track_artist ta
@@ -95,8 +96,13 @@ def build_wrapped(database: Path | None = None) -> dict:
                 if uid != group_id:
                     artist_owners[key].add(uid)
             if row['track_id'] is not None:
-                track = tracks.setdefault(row['track_id'], {'title': row['title'] or 'Untitled track',
-                    'artist': row['display_artist'] or 'Unknown artist', 'count': 0, 'reactions': 0})
+                tid = row['track_id']
+                if tid not in tracks:
+                    tracks[tid] = {'title': row['title'] or 'Untitled track',
+                                   'artist': row['display_artist'] or 'Unknown artist', 'count': 0, 'reactions': 0}
+                    if row['deezer_id']:
+                        tracks[tid]['deezerId'] = row['deezer_id']
+                track = tracks[tid]
                 track['count'] += 1
                 track['reactions'] += row['n_reactions'] or 0
         # A repeat share affects favorites, but does not add evidence to taste matching.

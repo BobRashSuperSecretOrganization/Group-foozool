@@ -158,7 +158,16 @@
 .cw-deck .cw-ranking li::before { width: 1.35em; font-size: 14px; color: var(--pink); font-variant-numeric: tabular-nums; }
 .cw-deck .cw-ranking li > span { font-size: clamp(18px, 1.85vw, 32px); line-height: 1.12; letter-spacing: -.035em; }
 .cw-deck .cw-ranking small { color: var(--subtle); font-size: 12px; letter-spacing: normal; }
-.cw-deck .cw-ranking li > .rank-art { position: relative; display: block; flex: 0 0 auto; width: clamp(40px, 4vw, 66px); aspect-ratio: 1; overflow: hidden; background: #412e37; }
+.cw-deck .cw-ranking li > :is(.rank-art, .cw-play-cover) { position: relative; display: block; flex: 0 0 auto; width: clamp(44px, 4vw, 66px); aspect-ratio: 1; }
+.cw-deck .cw-ranking .rank-art { display: block; overflow: hidden; background: #412e37; }
+.cw-deck .cw-ranking .cw-play-cover .rank-art { position: absolute; inset: 0; }
+.cw-deck .cw-play-track { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 12px; color: var(--ink); background: transparent; border: 1px solid var(--rule); font: inherit; cursor: pointer; }
+.cw-deck .cw-play-cover { padding: 0; border: 0; }
+.cw-deck .cw-hit .cw-play-track { margin-top: 16px; }
+.cw-deck .cw-play-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #271722; background: var(--pink); }
+.cw-deck .cw-play-cover .cw-play-icon { position: absolute; inset: 0; margin: auto; }
+.cw-deck .cw-play-track:hover .cw-play-icon { background: #fff1f7; }
+.cw-deck .cw-footnote a { text-decoration: underline; text-underline-offset: .15em; }
 .cw-deck .rank-art img {
   position: absolute;
   inset: 0;
