@@ -12,7 +12,7 @@ import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import BlurText from "../../components/BlurText";
 import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
 import { createStories, storyTrack } from "./stories";
-import { NowPlaying, StoryAudio } from "./story-audio";
+import { fadeOutDuration, NowPlaying, StoryAudio } from "./story-audio";
 import { recapArtwork, storyPoster } from "./story-assets";
 import { PersonalLoading } from "./personal-loading";
 import { playStoryCut, playStoryOutro, storyMotionEnabled, waitForStorySplice } from "./story-transition";
@@ -69,11 +69,10 @@ async function preparePersonalRecap(signal: AbortSignal) {
   return { buffer, fallback: motion && !buffer };
 }
 
-function waitForPersonalLoading(startedAt: number, signal: AbortSignal) {
-  const remaining = personalLoadingMinimum - (performance.now() - startedAt);
-  if (remaining <= 0 || signal.aborted) return Promise.resolve();
+function waitForTimeout(duration: number, signal: AbortSignal) {
+  if (duration <= 0 || signal.aborted) return Promise.resolve();
   return new Promise<void>(resolve => {
-    const timer = window.setTimeout(finish, remaining);
+    const timer = window.setTimeout(finish, duration);
     function finish() {
       window.clearTimeout(timer);
       signal.removeEventListener('abort', finish);
@@ -283,9 +282,13 @@ export default function WrappedPage() {
     storyNavigation.current?.controller.abort();
     const navigation = { controller: new AbortController(), target: step };
     storyNavigation.current = navigation;
-    if (storyMotionEnabled() && !document.hidden) {
+    const animateStory = !document.hidden && storyMotionEnabled();
+    const audio = deck.current?.querySelector('audio');
+    const fadeOnly = !document.hidden && audio && !audio.paused && audio.volume > 0 && audio.volume < 1;
+    if (animateStory || fadeOnly) {
       flushSync(() => setLeaving(true));
-      await playStoryOutro(storyParts(), navigation.controller.signal);
+      if (animateStory) await playStoryOutro(storyParts(), navigation.controller.signal);
+      else await waitForTimeout(fadeOutDuration + 40, navigation.controller.signal);
     }
     if (navigation.controller.signal.aborted) return;
     storyNavigation.current = null;
@@ -361,7 +364,7 @@ export default function WrappedPage() {
       if (result.status === 'ok') {
         setOpeningPreviewId(storyTrack(result.wrapped, 'welcome')?.deezerId);
         const artwork = await preparePersonalRecap(controller.signal);
-        await waitForPersonalLoading(startedAt, controller.signal);
+        await waitForTimeout(personalLoadingMinimum - (performance.now() - startedAt), controller.signal);
         await waitForOpeningPreview(deck.current?.querySelector('audio'), controller.signal);
         if (controller.signal.aborted) return;
         await enterFromPicker(result.wrapped, controller.signal, artwork);

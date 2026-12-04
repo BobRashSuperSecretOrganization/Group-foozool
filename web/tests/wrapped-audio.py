@@ -49,6 +49,11 @@ def hold_preview(page, track_id, start):
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(channel='chrome')
     page = browser.new_page(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+    page.add_init_script("""window.previewVolumes = [];
+      document.addEventListener('volumechange', event => {
+        const audio = event.target;
+        if (audio instanceof HTMLAudioElement) window.previewVolumes.push([audio.getAttribute('src'), audio.volume, audio.paused]);
+      }, true);""")
     page.route('**/api/wrapped?group=1', add_audio)
     page.route('**/api/wrapped/preview?id=*', lambda route: route.fulfill(
         status=404 if route.request.url.endswith('id=102') else 200,
@@ -75,7 +80,7 @@ with sync_playwright() as playwright:
     expect(page.get_by_role('heading', name='Our top songs.')).to_be_visible()
     expect(pill).to_have_text('Exit Music (For A Film)')
     expect(pill).to_have_accessible_name(re.compile(r'^Play preview'))
-    assert player.evaluate('audio => audio.paused')
+    page.wait_for_function("document.querySelector('audio').paused")
     page.set_viewport_size({'width': 320, 'height': 844})
     pill_bounds = pill.bounding_box()
     assert abs(pill_bounds['x'] + pill_bounds['width'] / 2 - 160) < 1
@@ -94,8 +99,13 @@ with sync_playwright() as playwright:
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
     expect(first).to_have_accessible_name(re.compile(r'^Pause '))
     expect(first.locator('.cw-play-spinner')).to_have_count(0)
+    page.wait_for_function("document.querySelector('audio').volume === .55")
+    assert page.evaluate("window.previewVolumes.some(([src, volume, paused]) => src?.endsWith('id=100') && volume > 0 && volume < .55 && !paused)")
+    page.evaluate('window.previewVolumes.length = 0')
     first.press('Space')
-    assert player.evaluate('audio => audio.paused')
+    page.wait_for_function("document.querySelector('audio').paused")
+    assert player.evaluate('audio => audio.volume') == 0
+    assert page.evaluate('window.previewVolumes.some(([, volume, paused]) => volume > 0 && volume < .55 && !paused)')
     expect(first).to_have_accessible_name(re.compile(r'^Play '))
 
     pending = hold_preview(page, 101, second.click)
@@ -106,9 +116,12 @@ with sync_playwright() as playwright:
     pending[0].abort()
 
     first.click()
+    page.wait_for_function("!document.querySelector('audio').paused && document.querySelector('audio').volume === .55")
+    page.evaluate('window.previewVolumes.length = 0')
     pending = hold_preview(page, 101, second.click)
     expect(second).to_have_attribute('aria-busy', 'true')
     expect(first).to_have_accessible_name(re.compile(r'^Play '))
+    assert page.evaluate("window.previewVolumes.some(([src, volume, paused]) => src?.endsWith('id=100') && volume > 0 && volume < .55 && !paused)")
     pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
     expect(second).to_have_accessible_name(re.compile(r'^Pause '))
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
@@ -163,4 +176,4 @@ with sync_playwright() as playwright:
     assert active_player.evaluate("audio => audio.paused && !audio.hasAttribute('src')")
     browser.close()
 
-print('Passed soundtrack autoplay, continuous chapters, pill controls, loading, switching, errors, and cleanup.')
+print('Passed soundtrack fades, autoplay, continuous chapters, pill controls, loading, switching, errors, and cleanup.')
