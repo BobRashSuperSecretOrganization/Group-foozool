@@ -16,15 +16,21 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Compusic’s Wrapped").click()
     background = page.locator(".liner-background")
     motion = background.locator(".cw-recap-motion")
+    words = ".liner-beat span[aria-hidden='true']"
+    page.wait_for_function(
+        """selector => {
+          const words = document.querySelectorAll(selector);
+          if (!words.length) return false;
+          const first = getComputedStyle(words[0]);
+          const last = getComputedStyle(words[words.length - 1]);
+          return Number(first.opacity) > 0 && parseFloat(first.filter.slice(5)) > 0 && last.opacity === '0';
+        }""",
+        arg=words,
+    )
+    expect(page.locator(words).last).to_have_css("opacity", "1")
+    expect(page.locator(words).last).to_have_css("filter", "blur(0px)")
+    expect(page.get_by_role("heading", name="One chat. A year of music. Everyone who pressed send.")).to_be_visible()
     expect(motion).to_have_attribute("data-motion", "playing", timeout=25000)
-    beats = page.locator(".liner-beat")
-    reveal = beats.last.evaluate("""el => {
-      const animation = el.getAnimations().find(a => a.animationName === 'liner-reveal');
-      return animation?.effect.getKeyframes().map(frame => frame.clipPath);
-    }""")
-    assert reveal and reveal[0].startswith("inset(100%"), reveal
-    delays = beats.evaluate_all("els => els.map(el => parseFloat(getComputedStyle(el).animationDelay))")
-    assert delays == sorted(set(delays)), delays
 
     canvas = motion.locator("canvas")
     # Read a quiet patch of the canvas where both colorways have solid pigment.
@@ -46,6 +52,7 @@ with sync_playwright() as p:
     original_canvas = canvas.element_handle()
     progress.last.click()
     expect(page.get_by_role("heading", name="Group recap.")).to_be_visible()
+    expect(page.locator(".liner-title-line span[aria-hidden='true']")).to_have_count(2)
     page.wait_for_function(f"() => {{ const [r, g] = ({scene_pixel})(); return g > r; }}")
     assert canvas.evaluate("(el, original) => el === original", original_canvas)
     frame = canvas.evaluate("el => el.toDataURL()")
@@ -81,8 +88,12 @@ with sync_playwright() as p:
     expect(page.locator(".cw-story-wipe")).to_be_hidden()
     page.keyboard.press("ArrowLeft")
     expect(page.locator(".liner-lead-shares")).to_be_visible()
+    page.set_viewport_size({"width": 320, "height": 640})
+    assert page.locator(".liner-layout").evaluate("el => el.scrollWidth <= el.clientWidth")
     page.emulate_media(reduced_motion="reduce")
     expect(canvas).to_have_count(0)
+    expect(page.locator(words)).to_have_count(0)
+    expect(page.locator(".liner-beat").first).to_be_visible()
     progress.nth(3).click()
     expect(reel.locator(".cw-reel-value")).to_have_text(result)
     expect(reel.locator(".cw-reel-display")).to_be_hidden()
@@ -103,4 +114,4 @@ with sync_playwright() as p:
     expect(reel.locator(".cw-reel-display")).to_be_hidden()
     assert not errors, errors
     browser.close()
-    print("Passed group and personal story entry, masked reveals, Rive playback, digit rolls, and reduced motion.")
+    print("Passed group and personal story entry, BlurText reveals, Rive playback, digit rolls, and reduced motion.")

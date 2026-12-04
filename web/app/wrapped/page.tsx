@@ -9,6 +9,7 @@ import CloseRounded from "@mui/icons-material/CloseRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import IosShareRounded from "@mui/icons-material/IosShareRounded";
 import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
+import BlurText from "../../components/BlurText";
 import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
 import { createStories } from "./stories";
 import { playStoryCut, storyMotionEnabled } from "./story-transition";
@@ -20,6 +21,17 @@ const count = (n: number) => n.toLocaleString();
 function Logo({ large = false }: { large?: boolean }) {
   return <Image className={`cw-logo${large ? " cw-logo-large" : ""}`} src="/compusic-logo-no-bg.png" alt="Compusic" width={large ? 160 : 56} height={large ? 160 : 56} priority />;
 }
+function StoryText({ text, className, animate, startDelay }: {
+  text: string;
+  className: string;
+  animate: boolean;
+  startDelay: number;
+}) {
+  if (!animate) return <span className={className}>{text}</span>;
+  return <BlurText as="span" text={text} className={className} trigger="load" delay={55}
+    startDelay={startDelay} stepDuration={0.23} blur={9} distance={18} />;
+}
+
 const HomeMotion = dynamic(() => import("../../components/wrapped-covers-motion"), { ssr: false });
 const PeopleMotion = dynamic(() => import("../../components/wrapped-people-motion"), { ssr: false });
 
@@ -367,6 +379,8 @@ export default function WrappedPage() {
   const result = story && "share" in story ? story : null;
   const chapterId = lead?.leadsTo ?? result?.id;
   const coolBackground = !!chapterId && ['month', 'chapters', 'standout', 'genres', 'given', 'recap'].includes(chapterId);
+  const titleLines = typeof result?.title === 'string' ? result.title.split('\n') : null;
+  const revealDelay = screen === 'search' || step > 0 ? 240 : 100;
   const feature = chapterId === 'welcome' || chapterId === 'shares' || chapterId === 'standout'
     || (chapterId === 'received' && data?.scope === 'group');
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
@@ -423,8 +437,13 @@ export default function WrappedPage() {
         <div ref={storyContent} className={`cw-story-content liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={entering} aria-live="polite">
           <div className="liner-heading" key={'heading-' + story.id}>
             {lead ? <h1 aria-label={lead.beats.join(' ')}>
-              {lead.beats.map((beat, i) => <span className="liner-beat" key={beat} aria-hidden="true">{i > 0 ? ' ' : ''}{beat}</span>)}
-            </h1> : <h1>{result?.title}</h1>}
+              {lead.beats.map((beat, i) => <StoryText key={beat} text={beat} className="liner-beat"
+                animate={!entering && !reducedMotion} startDelay={revealDelay + i * 220} />)}
+            </h1> : titleLines ? <h1 aria-label={titleLines.join(' ')}>
+              {titleLines.map((line, i) => <StoryText key={i} text={line}
+                className={result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
+                animate={!entering && !reducedMotion} startDelay={revealDelay + i * 150} />)}
+            </h1> : <h1 className="liner-stat-heading">{result?.title}</h1>}
           </div>
           {result?.body && <div className="liner-body" key={'body-' + story.id}>{result.body}</div>}
         </div>
