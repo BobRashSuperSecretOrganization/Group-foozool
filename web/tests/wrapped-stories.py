@@ -27,13 +27,13 @@ with sync_playwright() as p:
     assert delays == sorted(set(delays)), delays
 
     canvas = motion.locator("canvas")
-    # Read a quiet patch of the actual canvas. Vinyl is plum here and tape is green.
-    photo_pixel = """() => {
+    # Read a quiet patch of the canvas where both colorways have solid pigment.
+    scene_pixel = """() => {
       const canvas = document.querySelector('.cw-recap-motion canvas');
       return [...canvas.getContext('2d').getImageData(canvas.width * .18, canvas.height * .24, 1, 1).data];
     }"""
-    page.wait_for_function(f"() => ({photo_pixel})()[3] === 255")
-    red, green, blue, _ = page.evaluate(photo_pixel)
+    page.wait_for_function(f"() => ({scene_pixel})()[3] === 255")
+    red, green, blue, _ = page.evaluate(scene_pixel)
     assert red > green and blue > green and max(red, green, blue) < 120, (red, green, blue)
     frame = canvas.evaluate("el => el.toDataURL()")
     page.wait_for_function(
@@ -46,7 +46,7 @@ with sync_playwright() as p:
     original_canvas = canvas.element_handle()
     progress.last.click()
     expect(page.get_by_role("heading", name="Group recap.")).to_be_visible()
-    page.wait_for_function(f"() => {{ const [r, g] = ({photo_pixel})(); return g > r; }}")
+    page.wait_for_function(f"() => {{ const [r, g] = ({scene_pixel})(); return g > r; }}")
     assert canvas.evaluate("(el, original) => el === original", original_canvas)
     frame = canvas.evaluate("el => el.toDataURL()")
     page.wait_for_function(
@@ -58,7 +58,7 @@ with sync_playwright() as p:
     result = f'{group["sharedCount"]:,}'
     reel = page.locator("h1 .cw-reel")
     expect(page.get_by_role("heading", name=result, exact=True)).to_be_visible()
-    page.wait_for_function(f"() => {{ const [r, g, b] = ({photo_pixel})(); return r > g && b > g; }}")
+    page.wait_for_function(f"() => {{ const [r, g, b] = ({scene_pixel})(); return r > g && b > g; }}")
     wheels = reel.evaluate("""el => Array.from(el.querySelectorAll('.cw-reel-strip'), strip => {
       const animation = strip.getAnimations()[0];
       const frames = animation?.effect.getKeyframes();
@@ -86,12 +86,12 @@ with sync_playwright() as p:
     progress.nth(3).click()
     expect(reel.locator(".cw-reel-value")).to_have_text(result)
     expect(reel.locator(".cw-reel-display")).to_be_hidden()
-    assert "recap-vinyl.webp" in background.evaluate("el => getComputedStyle(el).backgroundImage")
+    assert "recap-spectrum-coral.webp" in background.evaluate("el => getComputedStyle(el).backgroundImage")
 
     progress.last.click()
     expect(page.get_by_role("heading", name="Group recap.")).to_be_visible()
-    assert "recap-tape.webp" in background.evaluate("el => getComputedStyle(el).backgroundImage")
-    assert page.request.get(f"{url}/rive/recap-tape.webp").ok
+    assert "recap-spectrum-mint.webp" in background.evaluate("el => getComputedStyle(el).backgroundImage")
+    assert page.request.get(f"{url}/rive/recap-spectrum-mint.webp").ok
 
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Get your wrapped").click()

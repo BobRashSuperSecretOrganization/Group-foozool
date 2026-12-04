@@ -303,7 +303,29 @@ The finishing loop is: **edit source → verify and inspect → render → expor
 
 ## Story backgrounds
 
-The personal and group story decks use two generated photographic plates in
+The personal and group story decks use the Spectrum artboard in
+`design/rive/recap-spectrum/scene.rml`. It adapts the softened, gradient-mapped
+bands and grain in the [Dreadlabs Wrapped tutorial](https://www.youtube.com/watch?v=IwJ6zukOkLo)
+with layered radial gradients and an embedded print-grain texture. The `Ambient`
+state machine stretches and drifts the bands over a 12-second cycle, crossfades
+between coral and mint through the `cool` view-model property, and sweeps a
+light leak over the lower bands through the `cut` trigger.
+
+Preview with `rive design/rive/recap-spectrum` or add `--data=cool=true` to
+see mint. Export with `rive design/rive/recap-spectrum --publish --output-dir=build`.
+The 130,107-byte export used its splash flag at byte 126. Follow the
+manifest verification above before copying a new export to
+`web/public/rive/recap-spectrum.riv`. Capture each colorway as a 1200 × 900
+WebP for loading, runtime failure, and reduced motion. For the mint capture,
+set `--data=cool=true --advance=25` to complete the crossfade.
+
+Run `.venv/bin/python web/tests/wrapped-stories.py` against the local app to
+check both decks, movement and color changes on one Rive canvas, and reduced
+motion.
+
+### Photographic background study
+
+The earlier story decks used two generated photographic plates in
 `web/public/rive/`, `recap-vinyl.webp` and `recap-tape.webp`. They depict
 vinyl grooves under plum studio light and magnetic tape under copper and
 petrol light. The plates also provide the still background for reduced

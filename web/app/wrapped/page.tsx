@@ -366,7 +366,7 @@ export default function WrappedPage() {
   const lead = story && "leadsTo" in story ? story : null;
   const result = story && "share" in story ? story : null;
   const chapterId = lead?.leadsTo ?? result?.id;
-  const tapeBackground = !!chapterId && ['month', 'chapters', 'standout', 'genres', 'given', 'recap'].includes(chapterId);
+  const coolBackground = !!chapterId && ['month', 'chapters', 'standout', 'genres', 'given', 'recap'].includes(chapterId);
   const feature = chapterId === 'welcome' || chapterId === 'shares' || chapterId === 'standout'
     || (chapterId === 'received' && data?.scope === 'group');
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
@@ -410,8 +410,8 @@ export default function WrappedPage() {
       aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}
     >
       {data && story ? <>
-        <div className="liner-background" data-background={tapeBackground ? 'tape' : 'vinyl'} aria-hidden="true">
-          {!reducedMotion && <RecapMotion paused={entering} tape={tapeBackground} />}
+        <div className="liner-background" data-background={coolBackground ? 'mint' : 'coral'} aria-hidden="true">
+          {!reducedMotion && <RecapMotion paused={entering} cool={coolBackground} storyId={story.id} />}
         </div>
         <nav className="cw-story-progress" aria-label="Stories">
           {stories.map(({ id }, i) => <button key={id} aria-label={`Go to story ${i + 1} of ${total}`} aria-current={step === i ? 'step' : undefined} onClick={() => goToStory(i)}><span data-complete={i < step} /></button>)}

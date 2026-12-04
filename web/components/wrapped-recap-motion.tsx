@@ -8,10 +8,10 @@ RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm");
 
 const layout = new Layout({ fit: Fit.Cover, alignment: Alignment.Center });
 
-export default function WrappedRecapMotion({ paused, tape }: { paused: boolean; tape: boolean }) {
+export default function WrappedRecapMotion({ paused, cool, storyId }: { paused: boolean; cool: boolean; storyId: string }) {
   const { rive, setCanvasRef, setContainerRef } = useRive({
-    src: "/rive/recap-cinema.riv?v=2",
-    artboard: "Record light",
+    src: "/rive/recap-spectrum.riv",
+    artboard: "Spectrum",
     stateMachine: "Ambient",
     autoBind: true,
     autoplay: false,
@@ -20,9 +20,13 @@ export default function WrappedRecapMotion({ paused, tape }: { paused: boolean; 
   });
 
   useEffect(() => {
-    const showTape = rive?.viewModelInstance?.boolean("tape");
-    if (showTape) showTape.value = tape;
-  }, [rive, tape]);
+    const colorway = rive?.viewModelInstance?.boolean("cool");
+    if (colorway) colorway.value = cool;
+  }, [rive, cool]);
+
+  useEffect(() => {
+    if (!paused) rive?.viewModelInstance?.trigger("cut")?.trigger();
+  }, [rive, paused, storyId]);
 
   useEffect(() => {
     if (!rive) return;

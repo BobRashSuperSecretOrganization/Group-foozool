@@ -75,20 +75,19 @@
 
 .liner-background {
   z-index: -1;
-  background: #19111d var(--record-image, url("/rive/recap-vinyl.webp")) var(--record-position, 60% center) / cover;
+  background: #181222 var(--spectrum-image, url("/rive/recap-spectrum-coral.webp")) center / cover;
 }
-.liner-background[data-background="tape"] {
-  --record-image: url("/rive/recap-tape.webp");
-  --record-position: 70% center;
+.liner-background[data-background="mint"] {
+  --spectrum-image: url("/rive/recap-spectrum-mint.webp");
 }
 .liner-background::after {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, #0d0911c2, transparent 26%, transparent 76%, #100a17a3),
-    radial-gradient(ellipse at center, #110b19a3 12%, #130b1b42 100%),
-    var(--record-tint, linear-gradient(#230d2a35, #230d2a35));
+    linear-gradient(180deg, #0d09119c, transparent 23%, transparent 79%, #100a174d),
+    radial-gradient(ellipse at center, #110b1966 12%, transparent 100%),
+    var(--spectrum-tint, linear-gradient(#230d2a18, #230d2a18));
 }
 .cw-recap-motion canvas { display: block; width: 100% !important; height: 100% !important; }
 
@@ -234,21 +233,19 @@
 }
 .cw-deck .story-artists, .cw-deck .story-twin {
   --pink: #f0c4fb;
-  --record-tint: linear-gradient(#2c144e2c, #20174760);
-  --record-position: 76% center;
+  --spectrum-tint: linear-gradient(#2c144e2c, #20174740);
 }
 .cw-deck .story-songs, .cw-deck .story-hit {
   --pink: #ffc0ce;
-  --record-tint: linear-gradient(#420f1937, #40111c50);
+  --spectrum-tint: linear-gradient(#420f1927, #40111c40);
 }
 .cw-deck .story-month, .cw-deck .story-chapters, .cw-deck .story-standout {
   --pink: #ffd2ad;
-  --record-tint: linear-gradient(#511a0928, #451b144f);
+  --spectrum-tint: linear-gradient(#511a0928, #451b1438);
 }
 .cw-deck .story-genres, .cw-deck .story-given {
   --pink: #c3eccf;
-  --record-tint: linear-gradient(#063f4035, #103f4266);
-  --record-position: 48% center;
+  --spectrum-tint: linear-gradient(#063f4035, #103f4240);
 }
 .cw-deck .cw-recap { border-radius: 20px; box-shadow: 0 16px 70px #0005; }
 .cw-deck .cw-story-progress button:focus-visible { outline: 2px solid var(--pink); }

@@ -1,0 +1,216 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="Spectrum" width="1200" height="900" id="0:2" styleId="0:5" defaultStateMachineId="0:7" viewModelId="0:40" viewModelInstanceId="0:42">
+    <LayoutComponentStyle name="Artboard style" id="0:5"/>
+    <Image name="Print grain" assetId="0:60" x="600" y="450" originX="0.5" originY="0.5" scaleX="2" scaleY="2" opacity="0.72"/>
+
+    <Shape name="Light leak on story change" id="0:32" x="1060" y="810" rotation="-0.7" scaleY="0.55" opacity="0">
+      <Ellipse width="1280" height="1280"/>
+      <Fill><RadialGradient endX="640">
+        <GradientStop colorValue="64FAC8AA" position="0"/>
+        <GradientStop colorValue="32D179AC" position="0.5"/>
+        <GradientStop colorValue="00D179AC" position="1"/>
+      </RadialGradient></Fill>
+    </Shape>
+
+    <Shape name="Upper diffraction" id="0:21" x="290" y="-220" rotation="-0.31" scaleY="0.55" opacity="0.82">
+      <Ellipse width="1510" height="1510"/>
+      <Fill><RadialGradient endX="755">
+        <GradientStop colorValue="00171032" position="0"/>
+        <GradientStop colorValue="00582C78" position="0.48"/>
+        <GradientStop colorValue="FF522D87" position="0.62"/>
+        <GradientStop colorValue="FF9672BD" position="0.69"/>
+        <GradientStop colorValue="FF90B6BD" position="0.735"/>
+        <GradientStop colorValue="FFC7BB8D" position="0.77"/>
+        <GradientStop colorValue="FFB66B67" position="0.815"/>
+        <GradientStop colorValue="FF70314E" position="0.875"/>
+        <GradientStop colorValue="0070314E" position="1"/>
+      </RadialGradient></Fill>
+    </Shape>
+
+    <Node name="Lower diffraction" id="0:20" x="1045" y="1110" rotation="-0.41" scaleY="0.57">
+      <Node name="Cool colorway" id="0:24" opacity="0">
+        <Shape name="Mint, violet and blue ribbons">
+          <Ellipse width="1840" height="1840"/>
+          <Fill><RadialGradient endX="920">
+            <GradientStop colorValue="FF102229" position="0"/>
+            <GradientStop colorValue="FF17434B" position="0.35"/>
+            <GradientStop colorValue="FF5B9589" position="0.455"/>
+            <GradientStop colorValue="FFB3C38E" position="0.50"/>
+            <GradientStop colorValue="FF3C8E91" position="0.55"/>
+            <GradientStop colorValue="FF1A4D66" position="0.61"/>
+            <GradientStop colorValue="FF2E436C" position="0.67"/>
+            <GradientStop colorValue="FF697AB4" position="0.731"/>
+            <GradientStop colorValue="FF9BBEBC" position="0.775"/>
+            <GradientStop colorValue="FF3F968D" position="0.821"/>
+            <GradientStop colorValue="FF2C6069" position="0.874"/>
+            <GradientStop colorValue="00416382" position="1"/>
+          </RadialGradient></Fill>
+        </Shape>
+        <Shape name="Deep petrol ground">
+          <Ellipse width="1840" height="1840"/>
+          <Fill><RadialGradient endX="920">
+            <GradientStop colorValue="FF101D27" position="0"/>
+            <GradientStop colorValue="FF101D27" position="0.9"/>
+            <GradientStop colorValue="00101D27" position="1"/>
+          </RadialGradient></Fill>
+        </Shape>
+      </Node>
+      <Shape name="Coral, lilac and amber ribbons">
+        <Ellipse width="1840" height="1840"/>
+        <Fill><RadialGradient endX="920">
+          <GradientStop colorValue="FF1C142C" position="0"/>
+          <GradientStop colorValue="FF382752" position="0.34"/>
+          <GradientStop colorValue="FFB08AC2" position="0.443"/>
+          <GradientStop colorValue="FFDBAA9E" position="0.489"/>
+          <GradientStop colorValue="FFD46879" position="0.538"/>
+          <GradientStop colorValue="FF753659" position="0.593"/>
+          <GradientStop colorValue="FF60386F" position="0.661"/>
+          <GradientStop colorValue="FF956ABE" position="0.717"/>
+          <GradientStop colorValue="FFACA9DA" position="0.763"/>
+          <GradientStop colorValue="FFE4B28F" position="0.804"/>
+          <GradientStop colorValue="FFAC595B" position="0.853"/>
+          <GradientStop colorValue="0093554F" position="1"/>
+        </RadialGradient></Fill>
+      </Shape>
+    </Node>
+
+    <Node name="Ground" x="600" y="450">
+      <Shape name="Petrol paper" id="0:26" opacity="0">
+        <Rectangle width="1200" height="900"/>
+        <Fill><LinearGradient startX="-600" startY="-450" endX="530" endY="440">
+          <GradientStop colorValue="FF143331" position="0"/>
+          <GradientStop colorValue="FF101F25" position="0.64"/>
+          <GradientStop colorValue="FF142630" position="1"/>
+        </LinearGradient></Fill>
+      </Shape>
+      <Shape name="Aubergine paper">
+        <Rectangle width="1200" height="900"/>
+        <Fill><LinearGradient startX="-600" startY="-450" endX="530" endY="440">
+          <GradientStop colorValue="FF271832" position="0"/>
+          <GradientStop colorValue="FF181222" position="0.58"/>
+          <GradientStop colorValue="FF21182C" position="1"/>
+        </LinearGradient></Fill>
+      </Shape>
+    </Node>
+
+    <StateMachine name="Ambient" id="0:7">
+      <StateMachineLayer name="Drift" id="0:8">
+        <AnyState x="200" y="-120"/><ExitState x="400" y="-120"/>
+        <EntryState><StateTransition stateToId="0:12"/></EntryState>
+        <AnimationState x="200" animationId="0:6" id="0:12"/>
+      </StateMachineLayer>
+      <StateMachineLayer name="Story cue">
+        <AnyState x="180" y="-120">
+          <StateTransition stateToId="0:17">
+            <TransitionViewModelCondition opValue="equal">
+              <TransitionPropertyViewModelComparator><BindablePropertyTrigger>
+                <DataBindContext sourcePathIds="0:40-0:43" propertyKey="686"/>
+              </BindablePropertyTrigger></TransitionPropertyViewModelComparator>
+              <TransitionValueTriggerComparator/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+        </AnyState>
+        <ExitState x="420" y="-120"/>
+        <EntryState><StateTransition stateToId="0:19"/></EntryState>
+        <AnimationState x="180" animationId="0:23" id="0:19"/>
+        <AnimationState x="390" animationId="0:22" id="0:17" reset="true">
+          <StateTransition stateToId="0:19" enableExitTime="true" exitTimeIsPercetange="true" exitTime="100"/>
+        </AnimationState>
+      </StateMachineLayer>
+      <StateMachineLayer name="Colorways">
+        <AnyState x="200" y="-120"/><ExitState x="420" y="-120"/>
+        <EntryState><StateTransition stateToId="0:13"/></EntryState>
+        <AnimationState x="200" animationId="0:9" id="0:13">
+          <StateTransition stateToId="0:14" duration="380">
+            <TransitionViewModelCondition opValue="equal">
+              <TransitionPropertyViewModelComparator><BindablePropertyBoolean>
+                <DataBindContext sourcePathIds="0:40-0:41" propertyKey="634"/>
+              </BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+              <TransitionValueBooleanComparator value="true"/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+        </AnimationState>
+        <AnimationState x="420" animationId="0:10" id="0:14">
+          <StateTransition stateToId="0:13" duration="380">
+            <TransitionViewModelCondition opValue="equal">
+              <TransitionPropertyViewModelComparator><BindablePropertyBoolean>
+                <DataBindContext sourcePathIds="0:40-0:41" propertyKey="634"/>
+              </BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+              <TransitionValueBooleanComparator value="false"/>
+            </TransitionViewModelCondition>
+          </StateTransition>
+        </AnimationState>
+      </StateMachineLayer>
+    </StateMachine>
+
+    <LinearAnimation name="Diffraction drift" id="0:6" fps="60" duration="360" loopValue="pingPong">
+      <KeyedObject objectId="0:20">
+        <KeyedProperty propertyKey="13">
+          <KeyFrameDouble frame="0" value="1045" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="360" value="911"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="14">
+          <KeyFrameDouble frame="0" value="1110" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="360" value="1155"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="15">
+          <KeyFrameDouble frame="0" value="-.41" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="360" value="-.55"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="17">
+          <KeyFrameDouble frame="0" value=".57" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="360" value=".71"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:21">
+        <KeyedProperty propertyKey="13">
+          <KeyFrameDouble frame="0" value="290" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="360" value="390"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="14">
+          <KeyFrameDouble frame="0" value="-220" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="360" value="-186"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="15">
+          <KeyFrameDouble frame="0" value="-.31" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="360" value="-.19"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+
+    <LinearAnimation name="Idle exposure" id="0:23" duration="1">
+      <KeyedObject objectId="0:32"><KeyedProperty propertyKey="18"><KeyFrameDouble frame="0" value="0"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+    <LinearAnimation name="Sweep light leak" id="0:22" fps="60" duration="58">
+      <KeyedObject objectId="0:32">
+        <KeyedProperty propertyKey="13">
+          <KeyFrameDouble frame="0" value="1320" interpolationType="cubic"><CubicEaseInterpolator x1=".23" y1=".61" x2=".36" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="58" value="625"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="18">
+          <KeyFrameDouble frame="0" value="0" interpolationType="linear"/>
+          <KeyFrameDouble frame="13" value="0.9" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="58" value="0"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+    <LinearAnimation name="Coral" id="0:9" duration="1">
+      <KeyedObject objectId="0:24"><KeyedProperty propertyKey="18"><KeyFrameDouble frame="0" value="0"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="0:26"><KeyedProperty propertyKey="18"><KeyFrameDouble frame="0" value="0"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+    <LinearAnimation name="Mint" id="0:10" duration="1">
+      <KeyedObject objectId="0:24"><KeyedProperty propertyKey="18"><KeyFrameDouble frame="0" value="1"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="0:26"><KeyedProperty propertyKey="18"><KeyFrameDouble frame="0" value="1"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <ImageAsset file="grain.png" name="Print grain" id="0:60"/>
+  <ViewModel name="Story background" id="0:40" defaultInstanceId="0:42">
+    <ViewModelPropertyBoolean name="cool" id="0:41"/>
+    <ViewModelPropertyTrigger name="cut" id="0:43"/>
+    <ViewModelInstance name="Default" id="0:42" exports="true">
+      <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:41"/>
+      <ViewModelInstanceTrigger viewModelPropertyId="0:43"/>
+    </ViewModelInstance>
+  </ViewModel>
+</Rive>
