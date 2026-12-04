@@ -21,30 +21,60 @@ import "./recap.css";
 import "./picker.css";
 
 const count = (n: number) => n.toLocaleString();
-const blurWordDelay = 360;
-const blurStepDuration = 0.4;
+type HeadingBlur = {
+  effect: 'blur' | 'zoom' | 'tilt' | 'focus' | 'drift';
+  direction: 'top' | 'bottom' | 'left' | 'right';
+  blur: number;
+  distance: number;
+  delay: number;
+  stepDuration: number;
+  staggerFrom: 'start' | 'end' | 'center' | 'random';
+};
+
+const defaultHeadingBlur: HeadingBlur = {
+  effect: 'blur',
+  direction: 'top',
+  blur: 9,
+  distance: 18,
+  delay: 360,
+  stepDuration: 0.4,
+  staggerFrom: 'start',
+};
+
+// Use the full screen ID, e.g. 'lead-welcome' for the lead-in and 'welcome' for the result.
+const storyHeadingBlur: Record<'personal' | 'group', Record<string, Partial<HeadingBlur>>> = {
+  personal: {},
+  group: {},
+};
+
 function Logo({ large = false }: { large?: boolean }) {
   return <Image className={`cw-logo${large ? " cw-logo-large" : ""}`} src="/compusic-logo-no-bg.png" alt="Compusic" width={large ? 160 : 56} height={large ? 160 : 56} priority />;
 }
-function RevealText({ text, className, animate, startDelay }: {
+function RevealText({ text, className, animate, startDelay, settings = defaultHeadingBlur }: {
   text: string;
   className?: string;
   animate: boolean;
   startDelay: number;
+  settings?: HeadingBlur;
 }) {
   if (!animate) return <span className={className}>{text}</span>;
-  return <BlurText as="span" text={text} className={className} trigger="load" delay={blurWordDelay}
-    startDelay={startDelay} stepDuration={blurStepDuration} blur={9} distance={18} />;
+  return <BlurText as="span" text={text} className={className} trigger="load" startDelay={startDelay} {...settings} />;
 }
 
-function StoryHeading({ lines, className, animate }: { lines: string[]; className: string; animate: boolean }) {
+function StoryHeading({ lines, className, animate, settings }: {
+  lines: string[];
+  className: string;
+  animate: boolean;
+  settings: HeadingBlur;
+}) {
   let startDelay = 0;
   return <h1 aria-label={lines.join(' ')}>
     {lines.map((line, i) => {
       const lineDelay = startDelay;
-      // The final word starts after the stagger and fades through two blur steps.
-      startDelay += (line.split(' ').length - 1) * blurWordDelay + 2 * blurStepDuration * 1000;
-      return <RevealText key={i} text={line} className={className} animate={animate} startDelay={lineDelay} />;
+      const words = line.split(' ').length;
+      const lastRank = settings.staggerFrom === 'center' ? Math.floor((words - 1) / 2) : words - 1;
+      startDelay += lastRank * Math.max(0, settings.delay) + 2 * settings.stepDuration * 1000;
+      return <RevealText key={i} text={line} className={className} animate={animate} startDelay={lineDelay} settings={settings} />;
     })}
   </h1>;
 }
@@ -582,6 +612,7 @@ export default function WrappedPage() {
           <div className="liner-heading" key={'heading-' + story.id}>
             {storyLines ? <StoryHeading lines={storyLines}
               className={lead ? 'liner-beat' : result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
+              settings={{ ...defaultHeadingBlur, ...storyHeadingBlur[data.scope ?? 'personal'][story.id] }}
               animate={!waitingForBackground && !reducedMotion} />
               : <h1 className="liner-stat-heading">{result?.title}</h1>}
           </div>
@@ -608,7 +639,7 @@ export default function WrappedPage() {
             <h1 data-waiting={!reducedMotion && !pickerEntranceStarted ? "" : undefined}>
               <RevealText text="Get Your" className="cw-picker-title-prefix" animate={revealPickerTitle} startDelay={0} />
               <br />
-              <RevealText text="Wrapped." animate={revealPickerTitle} startDelay={2 * blurWordDelay} />
+              <RevealText text="Wrapped." animate={revealPickerTitle} startDelay={2 * defaultHeadingBlur.delay} />
             </h1>
             <div className="cw-search-content">
               <form className="cw-search" onSubmit={e => { e.preventDefault(); if (active >= 0 && candidates[active]) void lookup(candidates[active]); }}>

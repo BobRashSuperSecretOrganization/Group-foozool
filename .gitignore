@@ -7,6 +7,7 @@ exports/
 # Generated reports, analysis output, and local databases
 reports/
 artifacts/
+graphify-out/
 *.db
 *.sqlite
 *.sqlite3
