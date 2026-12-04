@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Alignment, Fit, Layout, RuntimeLoader, useRive } from "@rive-app/react-webgl2";
+import { recapArtwork } from "../app/wrapped/story-assets";
 
 RuntimeLoader.setWasmUrl("/rive/rive.wasm");
 RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm");
@@ -26,7 +27,8 @@ const papers: Record<string, number> = {
 };
 const blackPaper = 0xff14101b;
 
-export default function WrappedRecapMotion({ paused, leaving, storyId, onIntroComplete, onError }: {
+export default function WrappedRecapMotion({ buffer, paused, leaving, storyId, onIntroComplete, onError }: {
+  buffer?: ArrayBuffer;
   paused: boolean;
   leaving: boolean;
   storyId: string;
@@ -34,7 +36,7 @@ export default function WrappedRecapMotion({ paused, leaving, storyId, onIntroCo
   onError: () => void;
 }) {
   const { rive, setCanvasRef, setContainerRef } = useRive({
-    src: "/rive/recap-stories.riv",
+    ...(buffer ? { buffer } : { src: recapArtwork }),
     artboard: "Story stage",
     stateMachine: "Story motion",
     autoBind: true,

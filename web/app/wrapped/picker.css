@@ -71,6 +71,59 @@
 .cw-picker-deck .cw-input .cw-icon-button { border: 0; }
 .cw-picker-deck .cw-search-results { flex: 0 1 auto; max-height: none; margin-top: 8px; }
 .cw-picker-deck .cw-search-status { color: var(--subtle); }
+.cw-app.cw-preparing, .cw-preparing .cw-story.cw-person-loading-page { background: #171019; }
+.cw-preparing .cw-story.cw-person-loading-page {
+  height: var(--cw-viewport-height, 100dvh);
+  grid-template-rows: minmax(0, 1fr);
+}
+.cw-person-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 14px;
+  min-height: 0;
+  padding: 24px 0;
+  overflow: auto;
+  text-align: center;
+}
+.cw-picker-deck .cw-person-loading .cw-play-spinner { width: 28px; height: 28px; flex: none; color: var(--pink); }
+.cw-person-loading h1 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 36rem);
+  margin: 4px 0 0;
+  overflow: clip;
+  font-size: clamp(14px, 3.8vw, 18px);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -.015em;
+}
+.cw-loading-phrase { grid-area: 1 / 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cw-loading-phrase-out { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .cw-preparing .cw-story.cw-person-loading-page { animation: cw-loading-backdrop 360ms ease-out both; }
+  .cw-person-loading { animation: cw-loading-enter 360ms ease-out both; }
+  .cw-loading-phrase-in { animation: cw-loading-phrase-in 280ms cubic-bezier(.2,.7,.2,1) both; }
+  .cw-loading-phrase-out { display: block; animation: cw-loading-phrase-out 180ms ease-in both; }
+  @keyframes cw-loading-backdrop { from { background-color: #080808; } }
+  @keyframes cw-loading-enter { from { opacity: 0; transform: translateY(10px); } }
+  @keyframes cw-loading-phrase-in { from { opacity: 0; transform: translateY(65%); } }
+  @keyframes cw-loading-phrase-out { to { opacity: 0; transform: translateY(-65%); } }
+}
+.cw-picker-deck .cw-person-loading p { max-width: 32ch; margin: 0; overflow-wrap: anywhere; color: var(--subtle); }
+.cw-picker-deck .cw-person-loading button {
+  min-height: 44px;
+  flex: none;
+  margin-top: 6px;
+  padding: 0 18px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+.cw-picker-deck .cw-person-loading button:hover { background: #fff1f812; }
 .cw-picker-art {
   position: relative;
   justify-self: center;
