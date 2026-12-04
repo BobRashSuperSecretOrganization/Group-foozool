@@ -59,6 +59,27 @@
   color: var(--ink);
 }
 .cw-deck .cw-story-toolbar > button { margin-inline-start: auto; }
+.cw-deck .cw-story-toolbar > .cw-now-playing {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(42%, 340px);
+  min-height: 44px;
+  padding: 4px 14px 4px 7px;
+  margin: 0;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: #261b26ed;
+  color: var(--ink);
+  font: 650 14px/1.2 var(--font-allo), Arial, sans-serif;
+}
+.cw-deck .cw-now-playing:hover { background: #39283a; }
+.cw-deck .cw-now-playing .cw-play-icon { width: 26px; height: 26px; flex: none; }
+.cw-deck .cw-now-playing bdi { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cw-deck .cw-brand { gap: 6px; }
 .cw-deck .cw-brand-title { font-size: 24px; font-weight: 800; letter-spacing: -.055em; }
 .cw-deck .cw-icon-button { border: 1px solid var(--rule); background: transparent; color: var(--ink); }
@@ -221,6 +242,11 @@
   .cw-deck .cw-ranking li > span { font-size: 18px; }
   .cw-deck .cw-ranking small { font-size: 11px; }
   .cw-deck .cw-recap-stats b { font-size: 44px; }
+}
+
+@media (max-width: 520px) {
+  .cw-deck .cw-story-toolbar:has(.cw-now-playing) .cw-brand-title { display: none; }
+  .cw-deck .cw-story-toolbar > .cw-now-playing { max-width: calc(100% - 108px); font-size: 13px; }
 }
 
 /* Small-run record labels for selections without a matching photo or sleeve. */

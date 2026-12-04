@@ -1,6 +1,6 @@
 import { RankArt } from "./recap-art";
 import { RollingStat } from "./rolling-stat";
-import { PlayTrack, StoryAudio } from "./story-audio";
+import { PlayTrack, PreviewCredit, type StoryTrack } from "./story-audio";
 import type { ReactElement, ReactNode } from "react";
 import type { WrappedData } from "../../lib/wrapped";
 
@@ -9,6 +9,15 @@ export const monthName = (value: string) => new Date(`${value}-01T12:00:00Z`).to
 type ResultStory = { id: string; title: string | ReactElement; body: ReactNode; share: string };
 type LeadStory = { id: string; leadsTo: string; beats: string[] };
 type Chapter = ResultStory & { beats: string[] };
+
+export function storyTrack(data: WrappedData, chapter: string | undefined): StoryTrack | null {
+  const [top, opener, closer] = data.tracks.filter((track): track is WrappedData['tracks'][number] & StoryTrack => Boolean(track.deezerId));
+  const hit = data.biggestHit?.deezerId ? { title: data.biggestHit.title, deezerId: data.biggestHit.deezerId } : null;
+  if (chapter === 'welcome' || chapter === 'shares' || chapter === 'artists') return opener ?? top ?? hit;
+  if (chapter === 'hit' || chapter === 'received' || chapter === 'given') return hit ?? top ?? null;
+  if (chapter === 'twin' || chapter === 'standout' || chapter === 'persona' || chapter === 'recap') return closer ?? opener ?? top ?? hit;
+  return top ?? hit;
+}
 
 function TrackRanking({ tracks }: { tracks: WrappedData['tracks'] }) {
   const ranking = <ol className="cw-ranking cw-tracks">{tracks.map((track, i) => {
@@ -19,7 +28,7 @@ function TrackRanking({ tracks }: { tracks: WrappedData['tracks'] }) {
       <small><RollingStat value={track.reactions} /> reactions</small>
     </li>;
   })}</ol>;
-  return tracks.some(track => track.deezerId) ? <StoryAudio>{ranking}</StoryAudio> : ranking;
+  return <>{ranking}{tracks.some(track => track.deezerId) && <PreviewCredit />}</>;
 }
 
 function MonthChart({ months }: { months: WrappedData["months"] }) {
@@ -74,7 +83,7 @@ function createPersonalStories(data: WrappedData): Chapter[] {
     const tied = data.months.filter(m => m.count === busiest.count).length > 1;
     add('month', ["Month by month,", "your shares tell a different story."], tied ? 'Busiest months.' : 'Busiest month.', <MonthChart months={data.months} />, `${monthName(busiest.month)}: ${count(busiest.count)} music shares${tied ? ' (tied for busiest month)' : ', your busiest month'}.`);
   }
-  if (hit && !data.hitMerged) add('hit', ["A lot of songs got reactions.", "One share stood out."], hit.tied ? 'A tied top hit.' : 'Your biggest hit.', <><div className="cw-hit"><h2 dir="auto">{hit.title}</h2><p dir="auto">{hit.artist}</p><strong><RollingStat value={hit.reactions} /></strong><span>reactions on one share · {monthName(hit.month)}</span>{hit.deezerId && <StoryAudio><PlayTrack id={hit.deezerId} title={hit.title} /></StoryAudio>}</div></>, `${hit.title} by ${hit.artist}: ${hit.reactions} reactions on one share${hit.tied ? ' (tied biggest hit)' : ''}.`);
+  if (hit && !data.hitMerged) add('hit', ["A lot of songs got reactions.", "One share stood out."], hit.tied ? 'A tied top hit.' : 'Your biggest hit.', <><div className="cw-hit"><h2 dir="auto">{hit.title}</h2><p dir="auto">{hit.artist}</p><strong><RollingStat value={hit.reactions} /></strong><span>reactions on one share · {monthName(hit.month)}</span>{hit.deezerId && <><PlayTrack id={hit.deezerId} title={hit.title} /><PreviewCredit /></>}</div></>, `${hit.title} by ${hit.artist}: ${hit.reactions} reactions on one share${hit.tied ? ' (tied biggest hit)' : ''}.`);
   if (data.reactions) add('received', ["You brought the music.", "The chat had a response."], 'Reactions\nreceived.', <><div className="cw-stat"><RollingStat value={data.reactions} /><span className="cw-stat-label">on your shares</span></div>{reactions.received.length > 0 && <><p className="cw-list-label">Most recorded reactions from</p><ul className="cw-people">{reactions.received.map(p => <li key={p.id}><bdi>{p.name}</bdi><strong><RollingStat value={p.count} /></strong></li>)}</ul></>}{!reactions.complete && reactions.received.length > 0 && <p className="cw-footnote">Some reactor identities are missing.</p>}</>, `${data.reactions} total reactions received.${reactions.received.length ? ` Most recorded reactions from: ${reactions.received.map(p => `${p.name} (${p.count})`).join(', ')}. People rankings may be incomplete.` : ''}`);
   if (reactions.givenCount) add('given', ["And when someone else hit send,", "you were there to react, too."], 'Reactions\ngiven.', <><div className="cw-stat"><RollingStat value={reactions.givenCount} /><span className="cw-stat-label">recorded across <RollingStat value={reactions.givenPosts} /> posts from <RollingStat value={reactions.givenPeople} /> people</span></div><p className="cw-list-label">Most recorded reactions to</p><ul className="cw-people">{reactions.given.map(p => <li key={p.id}><bdi>{p.name}</bdi><strong><RollingStat value={p.count} /></strong></li>)}</ul></>, `${reactions.givenCount} recorded reactions given. Most recorded reactions to: ${reactions.given.map(p => `${p.name} (${p.count})`).join(', ')}. Records may be incomplete.`);
   if (twin) add('twin', ["Somewhere in the chat,", "someone was on your wavelength."], twin.mutual ? 'Your musical\ntwin.' : 'Closest musical\nmatch.', <><h2 className="cw-match-name" dir="auto">{twin.person.name}</h2><p><RollingStat value={twin.sharedArtistCount} /> artists in common{twin.sharedTracks ? <> · <RollingStat value={twin.sharedTracks} /> shared tracks</> : null}.</p><ul className="cw-tags">{twin.sharedArtists.map(a => <li key={a} dir="auto">{a}</li>)}</ul></>, `${twin.mutual ? 'Musical twin' : 'Closest musical match'}: ${twin.person.name}. Shared artists include ${twin.sharedArtists.join(', ')}.`);

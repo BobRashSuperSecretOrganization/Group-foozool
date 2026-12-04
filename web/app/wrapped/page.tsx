@@ -11,7 +11,8 @@ import IosShareRounded from "@mui/icons-material/IosShareRounded";
 import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import BlurText from "../../components/BlurText";
 import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
-import { createStories } from "./stories";
+import { createStories, storyTrack } from "./stories";
+import { NowPlaying, StoryAudio } from "./story-audio";
 import { playStoryCut, playStoryOutro, storyMotionEnabled, waitForStorySplice } from "./story-transition";
 import "./wrapped.css";
 import "./recap.css";
@@ -468,7 +469,7 @@ export default function WrappedPage() {
       }}
       aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}
     >
-      {data && story ? <>
+      {data && story ? <StoryAudio key={data.person.id} track={storyTrack(data, chapterId)} storyId={story.id} suspended={entering || leaving}>
         <div className="liner-background" data-background={story.id} data-leaving={leaving} aria-hidden="true">
           <div className="liner-poster" style={{ backgroundImage: `url("/rive/recap-stories/${story.id}.webp")` }} />
           {!reducedMotion && !backgroundFailed && <RecapMotion paused={entering} leaving={leaving} storyId={story.id}
@@ -479,6 +480,7 @@ export default function WrappedPage() {
         </nav>
         <header className="cw-story-toolbar">
           <a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a>
+          {!entering && <NowPlaying />}
           {result && result.id !== 'welcome' && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
         </header>
         <div ref={storyContent} className={`cw-story-content liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={waitingForBackground} aria-live="polite">
@@ -491,7 +493,7 @@ export default function WrappedPage() {
           {result?.body && <div className="liner-body" key={'body-' + story.id}>{result.body}</div>}
         </div>
         {notice && <p className="liner-notice" role="status">{notice}</p>}
-      </> : screen === 'home' ? <div className="cw-entry-content">
+      </StoryAudio> : screen === 'home' ? <div className="cw-entry-content">
         <header className="cw-home-header">
           <div className="cw-home-brand"><Logo large /><span>Compusic</span></div>
         </header>

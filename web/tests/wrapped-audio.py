@@ -54,13 +54,33 @@ with sync_playwright() as playwright:
     page.goto(f'{url}/wrapped', wait_until='networkidle')
     page.get_by_role('button', name='Compusic’s Wrapped').click()
     stories = page.get_by_role('navigation', name='Stories').get_by_role('button')
+    pill = page.locator('.cw-now-playing')
+    player = page.locator('audio')
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    page.wait_for_function("document.querySelector('audio').currentTime > .1")
+    assert player.evaluate('audio => audio.loop')
+    opening_player = player.element_handle()
+    opening_time = player.evaluate('audio => audio.currentTime')
+    stories.nth(1).click()
+    stories.nth(2).click()
+    assert opening_player.evaluate('audio => audio === document.querySelector("audio")')
+    assert player.evaluate('audio => audio.currentTime') >= opening_time
+    expect(player).to_have_attribute('src', '/api/wrapped/preview?id=101')
+
+    pill.click()
     stories.nth(7).click()
     expect(page.get_by_role('heading', name='Our top songs.')).to_be_visible()
+    expect(pill).to_have_text('Exit Music (For A Film)')
+    expect(pill).to_have_accessible_name(re.compile(r'^Play preview'))
+    assert player.evaluate('audio => audio.paused')
+    page.set_viewport_size({'width': 320, 'height': 844})
+    pill_bounds = pill.bounding_box()
+    assert abs(pill_bounds['x'] + pill_bounds['width'] / 2 - 160) < 1
+    share = page.get_by_role('button', name='Share this story').bounding_box()
+    assert pill_bounds['x'] + pill_bounds['width'] < share['x']
     tracks = page.locator('.cw-tracks li')
     first, second, unavailable = (tracks.nth(index).get_by_role('button') for index in range(3))
     expect(tracks.nth(3).get_by_role('button')).to_have_count(0)
-    player = page.locator('audio')
-    assert player.get_attribute('src') is None
 
     pending = hold_preview(page, 100, lambda: first.press('Space'))
     expect(first).to_have_attribute('aria-busy', 'true')
@@ -101,7 +121,7 @@ with sync_playwright() as playwright:
     first.click()
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
     active_player = player.element_handle()
-    page.keyboard.press('ArrowRight')
+    page.keyboard.press('Escape')
     expect(player).to_have_count(0)
     assert active_player.evaluate("audio => audio.paused && !audio.hasAttribute('src')")
 
@@ -109,11 +129,12 @@ with sync_playwright() as playwright:
         json={'status': 'choose', 'candidates': [person], 'total': 1},
     ))
     page.route(f'**/api/wrapped?id={person["id"]}', add_hit_audio)
-    page.keyboard.press('Escape')
     page.get_by_role('button', name='Get your wrapped', exact=True).click()
     page.get_by_role('combobox', name='Name on Telegram').fill(person['name'])
     page.get_by_role('option').get_by_role('button').click()
     expect(stories.first).to_be_visible()
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    pill.click()
     hit = page.locator('.cw-hit')
     for step in range(1, stories.count(), 2):
         stories.nth(step).click()
@@ -132,4 +153,4 @@ with sync_playwright() as playwright:
     assert active_player.evaluate("audio => audio.paused && !audio.hasAttribute('src')")
     browser.close()
 
-print('Passed loading, cancellation, keyboard playback, track switching, unavailable audio, and playback cleanup.')
+print('Passed soundtrack autoplay, continuous chapters, pill controls, loading, switching, errors, and cleanup.')
