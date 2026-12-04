@@ -30,10 +30,12 @@ with sync_playwright() as playwright:
 
     held = []
     page.route(recap_api, lambda route: held.append(route), times=1)
+    selected_at = monotonic()
     with page.expect_request(recap_api):
         member.click()
     expect(loader).to_contain_text(person['name'])
-    expect(loader.get_by_role('button', name='Cancel')).to_be_focused()
+    expect(loader.get_by_role('button')).to_have_count(0)
+    expect(loader.get_by_role('heading', name='Preparing your Wrapped')).to_be_focused()
     expect(page.locator('.cw-picker-layout')).to_have_count(0)
     expect(loader).to_have_css('background-color', 'rgb(23, 16, 25)')
     assert loader.bounding_box()['height'] == page.viewport_size['height']
@@ -42,8 +44,10 @@ with sync_playwright() as playwright:
     phrase = loader.locator('.cw-loading-phrase-in')
     expect(phrase).to_have_text('Getting your Wrapped ready.')
     expect(phrase).to_have_text('Queuing that one song. Again.')
+    assert monotonic() - selected_at >= 2
     expect(loader.locator('.cw-loading-phrase-out')).to_have_css('animation-name', 'cw-loading-phrase-out')
     expect(phrase).to_have_text('Counting reactions. Very scientific.')
+    assert monotonic() - selected_at >= 5
     expect(phrase).to_have_css('white-space', 'nowrap')
     expect(phrase).to_have_css('animation-name', 'cw-loading-phrase-in')
     assert phrase.evaluate('element => element.scrollWidth <= element.clientWidth')

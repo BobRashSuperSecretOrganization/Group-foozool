@@ -99,6 +99,7 @@
   line-height: 1.35;
   letter-spacing: -.015em;
 }
+.cw-person-loading h1:focus { outline: none; }
 .cw-loading-phrase { grid-area: 1 / 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cw-loading-phrase-out { display: none; }
 @media (prefers-reduced-motion: no-preference) {
@@ -112,18 +113,6 @@
   @keyframes cw-loading-phrase-out { to { opacity: 0; transform: translateY(-65%); } }
 }
 .cw-picker-deck .cw-person-loading p { max-width: 32ch; margin: 0; overflow-wrap: anywhere; color: var(--subtle); }
-.cw-picker-deck .cw-person-loading button {
-  min-height: 44px;
-  flex: none;
-  margin-top: 6px;
-  padding: 0 18px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-}
-.cw-picker-deck .cw-person-loading button:hover { background: #fff1f812; }
 .cw-picker-art {
   position: relative;
   justify-self: center;
