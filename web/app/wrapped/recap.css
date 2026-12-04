@@ -66,6 +66,7 @@
 .cw-deck .cw-icon-button svg { width: 19px; height: 19px; }
 
 .liner-background,
+.liner-poster,
 .cw-recap-motion {
   position: absolute;
   inset: 0;
@@ -75,19 +76,24 @@
 
 .liner-background {
   z-index: -1;
-  background: #181222 var(--spectrum-image, url("/rive/recap-spectrum-coral.webp")) center / cover;
+  background: #14101b;
 }
-.liner-background[data-background="mint"] {
-  --spectrum-image: url("/rive/recap-spectrum-mint.webp");
+.liner-poster {
+  background-position: center;
+  background-size: cover;
+}
+.cw-recap-motion[data-motion="paused"] { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .liner-poster { transition: opacity 300ms ease; }
+  .liner-background[data-leaving="true"] .liner-poster { opacity: 0; }
 }
 .liner-background::after {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, #0d09119c, transparent 23%, transparent 79%, #100a174d),
-    radial-gradient(ellipse at center, #110b1966 12%, transparent 100%),
-    var(--spectrum-tint, linear-gradient(#230d2a18, #230d2a18));
+    linear-gradient(180deg, #0d09119c, transparent 21%, transparent 82%, #100a1733),
+    radial-gradient(ellipse at center, #110b1985 8%, #130b1b19 73%, transparent 100%);
 }
 .cw-recap-motion canvas { display: block; width: 100% !important; height: 100% !important; }
 
@@ -130,6 +136,7 @@
 .cw-deck .liner-lead h1 { font-size: clamp(39px, 6.35vw, 112px); line-height: 1.02; color: var(--pink); }
 .liner-beat { display: block; text-wrap: balance; }
 .liner-title-line { display: block; }
+.liner-layout[data-paused="true"] { visibility: hidden; }
 :is(.liner-beat, .liner-title-line) span[aria-hidden] { max-inline-size: 100%; }
 .liner-beat + .liner-beat { margin-top: .16em; }
 .liner-beat:last-child { color: var(--ink); }
@@ -235,19 +242,15 @@
 }
 .cw-deck .story-artists, .cw-deck .story-twin {
   --pink: #f0c4fb;
-  --spectrum-tint: linear-gradient(#2c144e2c, #20174740);
 }
 .cw-deck .story-songs, .cw-deck .story-hit {
   --pink: #ffc0ce;
-  --spectrum-tint: linear-gradient(#420f1927, #40111c40);
 }
 .cw-deck .story-month, .cw-deck .story-chapters, .cw-deck .story-standout {
   --pink: #ffd2ad;
-  --spectrum-tint: linear-gradient(#511a0928, #451b1438);
 }
 .cw-deck .story-genres, .cw-deck .story-given {
   --pink: #c3eccf;
-  --spectrum-tint: linear-gradient(#063f4035, #103f4240);
 }
 .cw-deck .cw-recap { border-radius: 20px; box-shadow: 0 16px 70px #0005; }
 .cw-deck .cw-story-progress button:focus-visible { outline: 2px solid var(--pink); }

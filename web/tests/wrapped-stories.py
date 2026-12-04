@@ -11,12 +11,16 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(f"{url}/wrapped", wait_until="networkidle")
+    page.add_style_tag(content="nextjs-portal { display: none !important }")
     group = page.request.get(f"{url}/api/wrapped?group=1").json()["wrapped"]
 
     page.get_by_role("button", name="Compusic’s Wrapped").click()
     background = page.locator(".liner-background")
     motion = background.locator(".cw-recap-motion")
+    content = page.locator(".liner-layout")
     words = ".liner-beat span[aria-hidden='true']"
+    expect(motion).to_have_attribute("data-motion", "playing", timeout=25000)
+    expect(content).to_be_hidden()
     page.wait_for_function(
         """selector => {
           const words = document.querySelectorAll(selector);
@@ -27,45 +31,85 @@ with sync_playwright() as p:
         }""",
         arg=words,
     )
+
+    canvas = motion.locator("canvas")
+    expect(background).to_have_attribute("data-background", "lead-welcome")
+    # Measure the decoration against the quiet center of the underlying paper.
+    page.evaluate("""() => {
+      const sample = document.createElement('canvas');
+      sample.width = 32;
+      sample.height = 24;
+      const context = sample.getContext('2d', { willReadFrequently: true });
+      window.storyFrame = () => {
+        const canvas = document.querySelector('.cw-recap-motion canvas');
+        context.clearRect(0, 0, 32, 24);
+        context.drawImage(canvas, 0, 0, 32, 24);
+        const pixels = context.getImageData(0, 0, 32, 24).data;
+        const center = 4 * (12 * 32 + 16);
+        const paper = Array.from(pixels.slice(center, center + 3));
+        if (pixels[3] !== 255) return { paper, exposure: 0 };
+        let exposure = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          exposure += Math.abs(pixels[i] - paper[0]) + Math.abs(pixels[i + 1] - paper[1]) + Math.abs(pixels[i + 2] - paper[2]);
+        }
+        return { paper, exposure: exposure / (32 * 24) };
+      };
+    }""")
+    page.wait_for_function("() => window.storyFrame().exposure > 25")
+    page.wait_for_timeout(700)
+    thumb = "el => { const s = document.createElement('canvas'); s.width = 64; s.height = 48; s.getContext('2d').drawImage(el, 0, 0, 64, 48); return s.toDataURL(); }"
+    grain_patch = """el => [...el.getContext('2d').getImageData(el.width / 2, el.height / 2, 20, 20).data]"""
+    paper_pixels = canvas.evaluate(grain_patch)
+    frame = canvas.evaluate(thumb)
+    page.wait_for_function(
+        f"previous => ({thumb})(document.querySelector('.cw-recap-motion canvas')) !== previous",
+        arg=frame,
+    )
+    assert canvas.evaluate(grain_patch) == paper_pixels
+    assert canvas.evaluate("el => Math.abs(el.clientWidth - el.closest('section').clientWidth) < 2")
     expect(page.locator(words).last).to_have_css("opacity", "1")
     expect(page.locator(words).last).to_have_css("filter", "blur(0px)")
     expect(page.get_by_role("heading", name="One chat. A year of music. Everyone who pressed send.")).to_be_visible()
-    expect(motion).to_have_attribute("data-motion", "playing", timeout=25000)
-
-    canvas = motion.locator("canvas")
-    # Read a quiet patch of the canvas where both colorways have solid pigment.
-    scene_pixel = """() => {
-      const canvas = document.querySelector('.cw-recap-motion canvas');
-      return [...canvas.getContext('2d').getImageData(canvas.width * .18, canvas.height * .24, 1, 1).data];
-    }"""
-    page.wait_for_function(f"() => ({scene_pixel})()[3] === 255")
-    red, green, blue, _ = page.evaluate(scene_pixel)
-    assert red > green and blue > green and max(red, green, blue) < 120, (red, green, blue)
-    frame = canvas.evaluate("el => el.toDataURL()")
-    page.wait_for_function(
-        """previous => document.querySelector('.cw-recap-motion canvas').toDataURL() !== previous""",
-        arg=frame,
-    )
-    assert canvas.evaluate("el => Math.abs(el.clientWidth - el.closest('section').clientWidth) < 2")
 
     progress = page.get_by_role("navigation", name="Stories").get_by_role("button")
     original_canvas = canvas.element_handle()
-    progress.last.click()
+    transition = progress.last.evaluate("""button => new Promise(resolve => {
+      const frames = [];
+      const background = document.querySelector('.liner-background');
+      const content = document.querySelector('.liner-layout');
+      const record = () => frames.push({
+        story: background.dataset.background,
+        waiting: content.dataset.paused === 'true',
+        ...window.storyFrame(),
+      });
+      record();
+      const start = performance.now();
+      button.click();
+      const sample = () => {
+        record();
+        if (performance.now() - start < 1250) requestAnimationFrame(sample);
+        else resolve(frames);
+      };
+      requestAnimationFrame(sample);
+    })""")
+    incoming = [frame for frame in transition if frame["story"] == "recap"]
+    assert incoming, transition
+    quiet = min(range(len(incoming)), key=lambda index: incoming[index]["exposure"])
+    assert 0 < quiet < len(incoming) - 1, incoming
+    assert incoming[0]["waiting"] and incoming[quiet]["waiting"], incoming
+    assert incoming[quiet]["exposure"] < min(transition[0]["exposure"], incoming[-1]["exposure"]) * .45, incoming
+    assert sum(abs(a - b) for a, b in zip(transition[0]["paper"], incoming[-1]["paper"])) > 8, incoming
+    expect(content).to_have_attribute("data-paused", "false")
     expect(page.get_by_role("heading", name="Group recap.")).to_be_visible()
     expect(page.locator(".liner-title-line span[aria-hidden='true']")).to_have_count(2)
-    page.wait_for_function(f"() => {{ const [r, g] = ({scene_pixel})(); return g > r; }}")
     assert canvas.evaluate("(el, original) => el === original", original_canvas)
-    frame = canvas.evaluate("el => el.toDataURL()")
-    page.wait_for_function(
-        """previous => document.querySelector('.cw-recap-motion canvas').toDataURL() !== previous""",
-        arg=frame,
-    )
+    assert canvas.evaluate(thumb) != frame
     expect(page.locator(".cw-story-wipe")).to_be_hidden()
     progress.nth(3).click()
     result = f'{group["sharedCount"]:,}'
     reel = page.locator("h1 .cw-reel")
     expect(page.get_by_role("heading", name=result, exact=True)).to_be_visible()
-    page.wait_for_function(f"() => {{ const [r, g, b] = ({scene_pixel})(); return r > g && b > g; }}")
+    expect(background).to_have_attribute("data-background", "shares")
     wheels = reel.evaluate("""el => Array.from(el.querySelectorAll('.cw-reel-strip'), strip => {
       const animation = strip.getAnimations()[0];
       const frames = animation?.effect.getKeyframes();
@@ -97,12 +141,13 @@ with sync_playwright() as p:
     progress.nth(3).click()
     expect(reel.locator(".cw-reel-value")).to_have_text(result)
     expect(reel.locator(".cw-reel-display")).to_be_hidden()
-    assert "recap-spectrum-coral.webp" in background.evaluate("el => getComputedStyle(el).backgroundImage")
+    poster = background.locator(".liner-poster")
+    assert "/rive/recap-stories/shares.webp" in poster.evaluate("el => getComputedStyle(el).backgroundImage")
 
     progress.last.click()
     expect(page.get_by_role("heading", name="Group recap.")).to_be_visible()
-    assert "recap-spectrum-mint.webp" in background.evaluate("el => getComputedStyle(el).backgroundImage")
-    assert page.request.get(f"{url}/rive/recap-spectrum-mint.webp").ok
+    assert "/rive/recap-stories/recap.webp" in poster.evaluate("el => getComputedStyle(el).backgroundImage")
+    assert page.request.get(f"{url}/rive/recap-stories/recap.webp").ok
 
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Get your wrapped").click()
@@ -114,4 +159,4 @@ with sync_playwright() as p:
     expect(reel.locator(".cw-reel-display")).to_be_hidden()
     assert not errors, errors
     browser.close()
-    print("Passed group and personal story entry, BlurText reveals, Rive playback, digit rolls, and reduced motion.")
+    print("Passed group and personal stories, BlurText reveals, Rive transitions, rolling numbers, and reduced motion.")

@@ -1,0 +1,56 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="lead-welcome" id="1:1" isComponent="true" styleId="1:101" defaultStateMachineId="1:201" x="0" y="1020" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:101"/>
+
+    <Shape name="Warm outer spectrum" id="1:401" x="1120" y="1120" rotation="-.45" scaleY=".66">
+      <Ellipse width="2160" height="2160"/><Fill><RadialGradient endX="1080">
+        <GradientStop position="0" colorValue="FF261630"/><GradientStop position=".44" colorValue="FF503171"/>
+        <GradientStop position=".51" colorValue="FFC18AAA"/><GradientStop position=".56" colorValue="FFBF635B"/>
+        <GradientStop position=".63" colorValue="FF562D57"/><GradientStop position=".71" colorValue="FF675295"/>
+        <GradientStop position=".79" colorValue="FFAD9AD5"/><GradientStop position=".825" colorValue="FFE2AB88"/>
+        <GradientStop position=".87" colorValue="FFAE6261"/><GradientStop position="1" colorValue="0093554F"/>
+      </RadialGradient></Fill>
+    </Shape>
+    <Shape name="Upper echo" id="1:501" x="265" y="-245" rotation="-.30" scaleY=".61" opacity=".8">
+      <Ellipse width="1500" height="1500"/><Fill><RadialGradient endX="750">
+        <GradientStop position="0" colorValue="00582C78"/><GradientStop position=".47" colorValue="00582C78"/>
+        <GradientStop position=".62" colorValue="FF522D87"/><GradientStop position=".71" colorValue="FFA77CBC"/>
+        <GradientStop position=".75" colorValue="FFA4B5AF"/><GradientStop position=".805" colorValue="FFBB7862"/>
+        <GradientStop position="1" colorValue="0070314E"/>
+      </RadialGradient></Fill>
+    </Shape>
+    <StateMachine name="Ambient" id="1:201"><StateMachineLayer name="Light"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:301"/></EntryState><AnimationState x="220" id="1:301" animationId="1:601"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Bands breathe out of phase" id="1:601" duration="250" loopValue="pingPong">
+      <KeyedObject objectId="1:401"><KeyedProperty propertyKey="17">
+        <KeyFrameDouble frame="0" value=".66" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="250" value=".84"/>
+      </KeyedProperty></KeyedObject>
+      <KeyedObject objectId="1:501"><KeyedProperty propertyKey="17">
+        <KeyFrameDouble frame="0" value=".61" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="250" value=".49"/>
+      </KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="welcome" id="1:2" isComponent="true" styleId="1:102" defaultStateMachineId="1:202" x="1320" y="1020" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:102"/>
+
+    <Shape name="Iris edge" x="610" y="520" rotation="-.28" scaleY=".77">
+      <Ellipse width="1150" height="1150"/>
+      <Fill><RadialGradient endX="575" id="1:402">
+        <GradientStop position="0" colorValue="FF1B1126"/><GradientStop position=".57" colorValue="FF1B1126"/>
+        <GradientStop position=".74" colorValue="FF462653"/><GradientStop position=".83" colorValue="FFB6638F"/>
+        <GradientStop position=".88" colorValue="FFE7B484"/><GradientStop position=".9" colorValue="FFAD95C9"/>
+        <GradientStop position=".955" colorValue="FF564178"/><GradientStop position="1" colorValue="00564178"/>
+      </RadialGradient></Fill>
+    </Shape>
+    <Shape name="Outer rim" x="595" y="505" rotation="-.28" scaleY=".77">
+      <Ellipse width="1325" height="1325"/>
+      <Stroke thickness="10"><LinearGradient startX="-700" startY="485" endX="620" endY="-510"><GradientStop colorValue="806E548F"/><GradientStop position=".46" colorValue="003A2451"/><GradientStop position="1" colorValue="CCE8A690"/></LinearGradient></Stroke>
+    </Shape>
+    <StateMachine name="Ambient" id="1:202"><StateMachineLayer name="Iris"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:302"/></EntryState><AnimationState x="220" id="1:302" animationId="1:602"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Iris refocus" id="1:602" duration="212" loopValue="pingPong">
+      <KeyedObject objectId="1:402"><KeyedProperty propertyKey="34"><KeyFrameDouble frame="0" value="575" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="212" value="510"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+  <ComponentAsset artboardId="1:1" name="lead-welcome"/><ComponentAsset artboardId="1:2" name="welcome"/>
+
+</Rive>
