@@ -2,15 +2,17 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import PauseRounded from "@mui/icons-material/PauseRounded";
 import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
 
+type ActivePreview = { id: number; status: 'loading' | 'playing' };
+
 const Playback = createContext<{
-  activeId: number | null;
+  preview: ActivePreview | null;
   toggle: (id: number) => void;
 } | null>(null);
 
 export function StoryAudio({ children }: { children: ReactNode }) {
   const player = useRef<HTMLAudioElement>(null);
   const request = useRef(0);
-  const [activeId, setActiveId] = useState<number | null>(null);
+  const [preview, setPreview] = useState<ActivePreview | null>(null);
   const [failedId, setFailedId] = useState<number | null>(null);
   const bindPlayer = useCallback((audio: HTMLAudioElement | null) => {
     player.current = audio;
@@ -30,29 +32,37 @@ export function StoryAudio({ children }: { children: ReactNode }) {
     const attempt = ++request.current;
     const url = `/api/wrapped/preview?id=${id}`;
     const sameTrack = audio.getAttribute('src') === url;
-    if (sameTrack && !audio.paused) {
+    const loading = preview?.id === id && preview.status === 'loading';
+    if (sameTrack && (loading || !audio.paused)) {
       audio.pause();
-      setActiveId(null);
+      if (loading) {
+        audio.removeAttribute('src');
+        audio.load();
+      }
+      setPreview(null);
       return;
     }
     if (!sameTrack || audio.error) audio.src = url;
     setFailedId(null);
-    setActiveId(id);
+    setPreview({ id, status: 'loading' });
     try {
       await audio.play();
+      if (request.current === attempt && !audio.paused && !audio.ended) {
+        setPreview({ id, status: 'playing' });
+      }
     } catch {
       if (request.current !== attempt) return;
-      setActiveId(null);
+      setPreview(null);
       setFailedId(id);
     }
   }
 
-  return <Playback.Provider value={{ activeId, toggle }}>
+  return <Playback.Provider value={{ preview, toggle }}>
     {children}
     <audio preload="none" ref={bindPlayer}
-      onPause={event => { if (event.currentTarget.paused) setActiveId(null); }}
-      onEnded={() => setActiveId(null)}
-      onError={() => { if (activeId) setFailedId(activeId); setActiveId(null); }} />
+      onPause={event => { if (event.currentTarget.paused) setPreview(null); }}
+      onEnded={event => { if (event.currentTarget.ended) setPreview(null); }}
+      onError={() => { if (preview) setFailedId(preview.id); setPreview(null); }} />
     {failedId ? <p className="cw-footnote" role="status">Preview unavailable. <a href={`https://www.deezer.com/track/${failedId}`} target="_blank" rel="noreferrer">Open in Deezer</a></p>
       : <p className="cw-footnote">30-second previews from Deezer</p>}
   </Playback.Provider>;
@@ -60,11 +70,17 @@ export function StoryAudio({ children }: { children: ReactNode }) {
 
 export function PlayTrack({ id, title, children }: { id: number; title: string; children?: ReactNode }) {
   const playback = useContext(Playback);
-  const active = playback?.activeId === id;
+  const status = playback?.preview?.id === id ? playback.preview.status : 'idle';
+  const loading = status === 'loading';
+  const playing = status === 'playing';
   return <button type="button" className={`cw-play-track${children ? ' cw-play-cover' : ''}`}
-    aria-label={`${active ? 'Pause' : 'Play'} preview of ${title}`} onClick={() => playback?.toggle(id)}>
+    aria-busy={loading || undefined}
+    aria-label={loading ? `Loading preview of ${title}. Cancel playback` : `${playing ? 'Pause' : 'Play'} preview of ${title}`}
+    onClick={() => playback?.toggle(id)}>
     {children}
-    <span className="cw-play-icon" aria-hidden="true">{active ? <PauseRounded /> : <PlayArrowRounded />}</span>
-    {!children && (active ? 'Pause' : 'Play preview')}
+    <span className="cw-play-icon" aria-hidden="true">
+      {loading ? <span className="cw-play-spinner" /> : playing ? <PauseRounded /> : <PlayArrowRounded />}
+    </span>
+    {!children && (loading ? 'Loading preview…' : playing ? 'Pause' : 'Play preview')}
   </button>;
 }

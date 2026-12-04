@@ -166,6 +166,8 @@
 .cw-deck .cw-hit .cw-play-track { margin-top: 16px; }
 .cw-deck .cw-play-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #271722; background: var(--pink); }
 .cw-deck .cw-play-cover .cw-play-icon { position: absolute; inset: 0; margin: auto; }
+.cw-deck .cw-play-spinner { width: 15px; height: 15px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: cw-play-spin .7s linear infinite; }
+@keyframes cw-play-spin { to { transform: rotate(1turn); } }
 .cw-deck .cw-play-track:hover .cw-play-icon { background: #fff1f7; }
 .cw-deck .cw-footnote a { text-decoration: underline; text-underline-offset: .15em; }
 .cw-deck .rank-art img {

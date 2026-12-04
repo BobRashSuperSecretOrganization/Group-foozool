@@ -34,6 +34,15 @@ def add_hit_audio(route):
     route.fulfill(response=response, json=payload)
 
 
+def hold_preview(page, track_id, start):
+    pattern = f'**/api/wrapped/preview?id={track_id}'
+    pending = []
+    page.route(pattern, lambda route: pending.append(route), times=1)
+    with page.expect_request(pattern):
+        start()
+    return pending
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(channel='chrome')
     page = browser.new_page(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
@@ -53,21 +62,38 @@ with sync_playwright() as playwright:
     player = page.locator('audio')
     assert player.get_attribute('src') is None
 
-    first.press('Space')
+    pending = hold_preview(page, 100, lambda: first.press('Space'))
+    expect(first).to_have_attribute('aria-busy', 'true')
+    expect(first).to_have_accessible_name(re.compile(r'^Loading preview'))
+    expect(first.locator('.cw-play-spinner')).to_be_visible()
+    assert player.evaluate('audio => audio.currentTime') == 0
+    pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
     expect(first).to_have_accessible_name(re.compile(r'^Pause '))
+    expect(first.locator('.cw-play-spinner')).to_have_count(0)
     first.press('Space')
     assert player.evaluate('audio => audio.paused')
     expect(first).to_have_accessible_name(re.compile(r'^Play '))
 
-    first.click()
+    pending = hold_preview(page, 101, second.click)
+    expect(second).to_have_attribute('aria-busy', 'true')
     second.click()
+    expect(second).to_have_accessible_name(re.compile(r'^Play '))
+    assert player.get_attribute('src') is None
+    pending[0].abort()
+
+    first.click()
+    pending = hold_preview(page, 101, second.click)
+    expect(second).to_have_attribute('aria-busy', 'true')
     expect(first).to_have_accessible_name(re.compile(r'^Play '))
+    pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
     expect(second).to_have_accessible_name(re.compile(r'^Pause '))
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
     expect(player).to_have_count(1)
 
-    unavailable.click()
+    pending = hold_preview(page, 102, unavailable.click)
+    expect(unavailable).to_have_attribute('aria-busy', 'true')
+    pending[0].fulfill(status=404)
     expect(page.get_by_role('status').get_by_role('link', name='Open in Deezer')).to_have_attribute(
         'href', 'https://www.deezer.com/track/102',
     )
@@ -95,7 +121,10 @@ with sync_playwright() as playwright:
         if hit.is_visible():
             break
     expect(hit).to_be_visible()
-    hit.get_by_role('button', name=re.compile(r'^Play ')).click()
+    hit_play = hit.get_by_role('button')
+    pending = hold_preview(page, 100, hit_play.click)
+    expect(hit_play).to_have_text('Loading preview…')
+    pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
     active_player = player.element_handle()
     page.keyboard.press('Escape')
@@ -103,4 +132,4 @@ with sync_playwright() as playwright:
     assert active_player.evaluate("audio => audio.paused && !audio.hasAttribute('src')")
     browser.close()
 
-print('Passed keyboard playback, track switching, unavailable audio, and playback cleanup.')
+print('Passed loading, cancellation, keyboard playback, track switching, unavailable audio, and playback cleanup.')
