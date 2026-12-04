@@ -39,7 +39,7 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
-.cw-picker-copy h1 > span {
+.cw-picker-title-prefix {
   display: inline-block;
   font-size: .35em;
   font-weight: 500;
@@ -92,16 +92,10 @@
 .cw-picker-layout[data-camera-moving] { overflow: visible; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .cw-search-page:has(.cw-people-motion[data-entrance="waiting"]) :is(.cw-picker-copy h1, .cw-search-content) { opacity: 0; }
-  .cw-search-page:not(.cw-entering):has(.cw-people-motion[data-entrance="started"]) .cw-picker-copy h1 {
-    animation: cw-picker-title-enter 720ms 60ms cubic-bezier(.22,.6,.22,1) backwards;
-  }
+  .cw-picker-copy h1[data-waiting],
+  .cw-search-page:has(.cw-people-motion[data-entrance="waiting"]) .cw-search-content { opacity: 0; }
   .cw-search-page:not(.cw-entering):has(.cw-people-motion[data-entrance="started"]) .cw-search-content {
     animation: cw-picker-detail-enter 640ms 320ms ease-out both;
-  }
-  @keyframes cw-picker-title-enter {
-    from { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(18px); }
-    to { opacity: 1; clip-path: inset(-.15em); transform: translateY(0); }
   }
   @keyframes cw-picker-detail-enter {
     from { opacity: 0; transform: translateY(8px); }

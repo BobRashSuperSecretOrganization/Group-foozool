@@ -11,6 +11,19 @@ with sync_playwright() as p:
     page.goto(url, wait_until='networkidle')
     page.wait_for_function("document.querySelector('.cw-app')?.dataset.ready === 'true'", timeout=60000)
     page.wait_for_timeout(1200)
+    title_words = '.cw-picker-copy h1 span[aria-hidden="true"]'
+    page.evaluate("""selector => {
+      const sample = () => {
+        const words = [...document.querySelectorAll(selector)].map(e => getComputedStyle(e));
+        if (words.length === 3 && Number(words[0].opacity) > 0 && words[2].opacity === '0'
+          && words[0].filter !== 'blur(0px)') {
+          window.sawPickerTitleBlur = true;
+        } else {
+          requestAnimationFrame(sample);
+        }
+      };
+      requestAnimationFrame(sample);
+    }""", title_words)
     page.get_by_role('button', name='Get your wrapped', exact=True).click()
     page.wait_for_timeout(850)
     # The incoming scene is prepared but cannot play over the departing home.
@@ -26,15 +39,16 @@ with sync_playwright() as p:
     layout = page.locator('.cw-picker-layout')
     expect(layout).to_have_css('overflow-y', 'visible')
     expect(page.locator('.cw-search-page')).to_have_css('overflow-y', 'clip')
-    entrance = page.locator('.cw-picker-copy h1').evaluate("e => e.getAnimations().map(a => a.animationName)")
-    assert 'cw-picker-title-enter' in entrance, 'The headline must reveal with the portrait entrance.'
+    title = page.get_by_role('heading', name='Get Your Wrapped.', exact=True)
+    expect(title.locator('span[aria-hidden="true"]')).to_have_count(3)
     assert not page.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Search must not focus when the portrait entrance starts.'
     page.wait_for_timeout(500)
     assert not page.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Search must wait through the portrait entrance.'
     page.wait_for_timeout(1800)
     expect(page.get_by_role('combobox', name='Name on Telegram')).to_be_focused()
     expect(layout).to_have_css('overflow-y', 'auto')
-    expect(page.locator('.cw-picker-copy h1')).to_have_css('clip-path', 'none')
+    expect(page.locator(title_words).last).to_have_css('filter', 'blur(0px)')
+    assert page.evaluate('window.sawPickerTitleBlur'), 'The headline must blur in one word at a time.'
     assert page.locator('.cw-search-content').evaluate("e => Number(getComputedStyle(e).opacity)") == 1
     canvas = motion.locator('canvas')
     pixels = canvas.evaluate('''c => {
@@ -64,6 +78,8 @@ with sync_playwright() as p:
     expect(page.locator('.cw-people-motion')).to_have_count(0)
     poster = page.locator('.cw-picker-art .cw-people-poster')
     expect(poster).to_be_visible()
+    expect(title).to_be_visible()
+    expect(page.locator(title_words)).to_have_count(0)
     page.wait_for_function("document.querySelector('.cw-picker-art .cw-people-poster')?.naturalWidth > 0")
     page.emulate_media(reduced_motion='no-preference')
     page.get_by_role('link', name='Compusic home').click()

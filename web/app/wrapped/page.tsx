@@ -18,18 +18,32 @@ import "./recap.css";
 import "./picker.css";
 
 const count = (n: number) => n.toLocaleString();
+const blurWordDelay = 360;
+const blurStepDuration = 0.4;
 function Logo({ large = false }: { large?: boolean }) {
   return <Image className={`cw-logo${large ? " cw-logo-large" : ""}`} src="/compusic-logo-no-bg.png" alt="Compusic" width={large ? 160 : 56} height={large ? 160 : 56} priority />;
 }
-function StoryText({ text, className, animate, startDelay }: {
+function RevealText({ text, className, animate, startDelay }: {
   text: string;
-  className: string;
+  className?: string;
   animate: boolean;
   startDelay: number;
 }) {
   if (!animate) return <span className={className}>{text}</span>;
-  return <BlurText as="span" text={text} className={className} trigger="load" delay={55}
-    startDelay={startDelay} stepDuration={0.23} blur={9} distance={18} />;
+  return <BlurText as="span" text={text} className={className} trigger="load" delay={blurWordDelay}
+    startDelay={startDelay} stepDuration={blurStepDuration} blur={9} distance={18} />;
+}
+
+function StoryHeading({ lines, className, animate }: { lines: string[]; className: string; animate: boolean }) {
+  let startDelay = 0;
+  return <h1 aria-label={lines.join(' ')}>
+    {lines.map((line, i) => {
+      const lineDelay = startDelay;
+      // The final word starts after the stagger and fades through two blur steps.
+      startDelay += (line.split(' ').length - 1) * blurWordDelay + 2 * blurStepDuration * 1000;
+      return <RevealText key={i} text={line} className={className} animate={animate} startDelay={lineDelay} />;
+    })}
+  </h1>;
 }
 
 const HomeMotion = dynamic(() => import("../../components/wrapped-covers-motion"), { ssr: false });
@@ -49,6 +63,7 @@ export default function WrappedPage() {
   const [active, setActive] = useState(-1);
   const [data, setData] = useState<Wrapped | null>(null);
   const [entering, setEntering] = useState(false);
+  const [pickerEntranceStarted, setPickerEntranceStarted] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [readyBackground, setReadyBackground] = useState<string | null>(null);
   const [backgroundFailed, setBackgroundFailed] = useState(false);
@@ -81,6 +96,7 @@ export default function WrappedPage() {
   const motionPrepared = useCallback(() => setMotionState('ready'), []);
   const motionFailed = useCallback(() => setMotionState('failed'), []);
   const recapFailed = useCallback(() => setBackgroundFailed(true), []);
+  const startPickerEntrance = useCallback(() => setPickerEntranceStarted(true), []);
   const focusSearchAfterEntrance = useCallback(() => {
     // Keep touch keyboards closed, and do not steal focus after another interaction.
     if (navigator.maxTouchPoints === 0 && matchMedia('(hover: hover) and (pointer: fine)').matches && document.activeElement === document.body) {
@@ -241,6 +257,7 @@ export default function WrappedPage() {
     const parts = Array.from(deck.current?.querySelectorAll('.cw-picker-copy h1, .cw-search-content, .cw-picker-art') ?? []);
     await playStoryCut(storyWipe.current, 1, parts, () => {
       input.current?.blur();
+      setPickerEntranceStarted(false);
       setData(wrapped);
       setStep(0);
     }, signal);
@@ -364,6 +381,7 @@ export default function WrappedPage() {
     setBackgroundFailed(false);
     selection.current?.abort(); setEntering(false); setLoading(false); setData(null);
     setHomeDeparting(false);
+    setPickerEntranceStarted(false);
     setTransitionFrame(null);
     setArtworkVersion(version => version + 1);
     setScreen('home'); setError(''); setNotice('');
@@ -405,8 +423,9 @@ export default function WrappedPage() {
   const lead = story && "leadsTo" in story ? story : null;
   const result = story && "share" in story ? story : null;
   const chapterId = lead?.leadsTo ?? result?.id;
-  const titleLines = typeof result?.title === 'string' ? result.title.split('\n') : null;
+  const storyLines = lead?.beats ?? (typeof result?.title === 'string' ? result.title.split('\n') : null);
   const waitingForBackground = entering || (!reducedMotion && !backgroundFailed && readyBackground !== story?.id);
+  const revealPickerTitle = !reducedMotion && pickerEntranceStarted;
   const feature = chapterId === 'welcome' || chapterId === 'shares' || chapterId === 'standout'
     || (chapterId === 'received' && data?.scope === 'group');
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
@@ -464,14 +483,10 @@ export default function WrappedPage() {
         </header>
         <div ref={storyContent} className={`cw-story-content liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={waitingForBackground} aria-live="polite">
           <div className="liner-heading" key={'heading-' + story.id}>
-            {lead ? <h1 aria-label={lead.beats.join(' ')}>
-              {lead.beats.map((beat, i) => <StoryText key={beat} text={beat} className="liner-beat"
-                animate={!waitingForBackground && !reducedMotion} startDelay={i * 220} />)}
-            </h1> : titleLines ? <h1 aria-label={titleLines.join(' ')}>
-              {titleLines.map((line, i) => <StoryText key={i} text={line}
-                className={result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
-                animate={!waitingForBackground && !reducedMotion} startDelay={i * 150} />)}
-            </h1> : <h1 className="liner-stat-heading">{result?.title}</h1>}
+            {storyLines ? <StoryHeading lines={storyLines}
+              className={lead ? 'liner-beat' : result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
+              animate={!waitingForBackground && !reducedMotion} />
+              : <h1 className="liner-stat-heading">{result?.title}</h1>}
           </div>
           {result?.body && <div className="liner-body" key={'body-' + story.id}>{result.body}</div>}
         </div>
@@ -493,7 +508,11 @@ export default function WrappedPage() {
         <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a></header>
         <div className="cw-picker-layout">
           <div className="cw-picker-copy">
-            <h1><span>Get Your</span><br />Wrapped.</h1>
+            <h1 data-waiting={!reducedMotion && !pickerEntranceStarted ? "" : undefined}>
+              <RevealText text="Get Your" className="cw-picker-title-prefix" animate={revealPickerTitle} startDelay={0} />
+              <br />
+              <RevealText text="Wrapped." animate={revealPickerTitle} startDelay={2 * blurWordDelay} />
+            </h1>
             <div className="cw-search-content">
               <form className="cw-search" onSubmit={e => { e.preventDefault(); if (active >= 0 && candidates[active]) void lookup(candidates[active]); }}>
                 <div className="cw-input"><SearchRounded /><input ref={input} id="telegram-name" aria-label="Name on Telegram" type="text" role="combobox" aria-autocomplete="list" aria-expanded={candidates.length > 0} aria-controls="cw-members" aria-activedescendant={active >= 0 ? `cw-member-${active}` : undefined} aria-describedby="cw-search-status" autoComplete="off" autoCapitalize="none" spellCheck={false} value={name} onChange={e => changeName(e.target.value)} onKeyDown={e => {
@@ -512,7 +531,7 @@ export default function WrappedPage() {
           <div className="cw-picker-art" aria-hidden="true">
             {reducedMotion
               ? <img className="cw-people-poster" src={process.env.NEXT_PUBLIC_WRAPPED_PEOPLE_POSTER || "/rive/wrapped-people-still.png"} alt="" />
-              : <PeopleMotion arriving={entering} onEntranceComplete={focusSearchAfterEntrance} />}
+              : <PeopleMotion arriving={entering} onEntranceStart={startPickerEntrance} onEntranceComplete={focusSearchAfterEntrance} />}
           </div>
         </div>
       </>}
