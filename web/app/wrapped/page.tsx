@@ -194,7 +194,7 @@ export default function WrappedPage() {
       let shown = step;
       try {
         while (!signal.aborted && shown !== navigation.target) {
-          await playStoryOutro(storyParts(), signal, 145);
+          await playStoryOutro(storyParts(), signal, 220);
           if (signal.aborted) return;
           const next = navigation.target;
           if (next === shown) break;

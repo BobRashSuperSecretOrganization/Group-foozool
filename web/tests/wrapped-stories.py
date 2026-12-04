@@ -87,7 +87,7 @@ with sync_playwright() as p:
       button.click();
       const sample = () => {
         record();
-        if (performance.now() - start < 1250) requestAnimationFrame(sample);
+        if (performance.now() - start < 1600) requestAnimationFrame(sample);
         else resolve(frames);
       };
       requestAnimationFrame(sample);

@@ -30,8 +30,8 @@ export async function playStoryOutro(outgoing: Element[], signal: AbortSignal, d
 export function waitForStorySplice(signal: AbortSignal) {
   if (signal.aborted || document.hidden || !storyMotionEnabled()) return Promise.resolve();
   return new Promise<void>(resolve => {
-    // The artwork and paper fades share 55 frames at 60fps.
-    const timer = window.setTimeout(finish, 940);
+    // The artwork and paper fades share 72 frames at 60fps.
+    const timer = window.setTimeout(finish, 1225);
     function finish() {
       clearTimeout(timer);
       signal.removeEventListener("abort", finish);

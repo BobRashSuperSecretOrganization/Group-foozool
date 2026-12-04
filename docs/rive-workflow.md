@@ -303,7 +303,38 @@ The finishing loop is: **edit source → verify and inspect → render → expor
 
 ## Story backgrounds
 
-The personal and group story decks use the Spectrum artboard in
+The personal and group decks share 28 pieces of artwork in
+`design/rive/recap-stories/`. Each story ID, including the `lead-` screens,
+names an editable component artboard and a matching WebP in
+`web/public/rive/recap-stories/`. The compositions share the print grain
+from the Spectrum study. Story text and data live in the page markup.
+
+The `Story stage` artboard runs `Story motion` on a single canvas. Two
+artwork slots alternate between outgoing and incoming, preserving the
+outgoing artboard's idle pose at the cut. In the 72-frame story handoff,
+the outgoing artwork fades into the paper, the paper colors crossfade
+beneath the grain, and the incoming artwork fades in. Each artwork
+component has its own `Ambient` timeline
+keying shapes, paint, or path effects. The paper and grain are fixed on
+the stage. During reduced motion or runtime failure, the matching WebP
+supplies the background.
+
+Preview the running stage with `rive design/rive/recap-stories`. Inspect
+individual artwork with `--artboard=lead-songs` or any other story ID.
+The component artboards contain the foreground shapes. Capture an idle frame
+of the composite stage for stills so the paper and grain render as well.
+Export the runtime file with
+`rive design/rive/recap-stories --publish --output-dir=build`.
+The 146,762-byte export used its splash flag at byte 148. Follow the
+manifest verification above before copying a new export to
+`web/public/rive/recap-stories.riv`.
+
+Run `.venv/bin/python web/tests/wrapped-stories.py` against the local app to
+check both decks, the rendered motion phases, and reduced motion.
+
+### Spectrum study
+
+The first Spectrum backgrounds used the Spectrum artboard in
 `design/rive/recap-spectrum/scene.rml`. It adapts the softened, gradient-mapped
 bands and grain in the [Dreadlabs Wrapped tutorial](https://www.youtube.com/watch?v=IwJ6zukOkLo)
 with layered radial gradients and an embedded print-grain texture. The `Ambient`

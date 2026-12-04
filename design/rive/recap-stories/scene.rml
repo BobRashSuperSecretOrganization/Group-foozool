@@ -109,22 +109,22 @@
       <KeyedObject objectId="0:23"><KeyedProperty propertyKey="13"><KeyFrameDouble frame="0" value="870"/></KeyedProperty></KeyedObject>
       <KeyedObject objectId="0:21"><KeyedProperty propertyKey="18"><KeyFrameDouble frame="0" value="0"/></KeyedProperty></KeyedObject>
     </LinearAnimation>
-    <LinearAnimation name="Story handoff · fade through paper" id="0:34" duration="55">
+    <LinearAnimation name="Story handoff · fade through paper" id="0:34" duration="72">
       <KeyedObject objectId="0:29"><KeyedProperty propertyKey="18">
         <KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble>
-        <KeyFrameDouble frame="17" value="0"/>
-        <KeyFrameDouble frame="22" value="0" interpolationType="cubic"><CubicEaseInterpolator x1=".33" y1="0" x2=".42" y2="1"/></KeyFrameDouble>
-        <KeyFrameDouble frame="55" value="1"/>
+        <KeyFrameDouble frame="24" value="0"/>
+        <KeyFrameDouble frame="29" value="0" interpolationType="cubic"><CubicEaseInterpolator x1=".33" y1="0" x2=".42" y2="1"/></KeyFrameDouble>
+        <KeyFrameDouble frame="72" value="1"/>
       </KeyedProperty></KeyedObject>
       <!-- Switch artwork slots while both are transparent. -->
       <KeyedObject objectId="0:23"><KeyedProperty propertyKey="13">
-        <KeyFrameDouble frame="0" value="-870"/><KeyFrameDouble frame="20" value="870"/>
+        <KeyFrameDouble frame="0" value="-870"/><KeyFrameDouble frame="27" value="870"/>
       </KeyedProperty></KeyedObject>
       <KeyedObject objectId="0:28"><KeyedProperty propertyKey="18">
-        <KeyFrameDouble frame="0" value="0"/><KeyFrameDouble frame="10" value="0" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="32" value="1"/>
+        <KeyFrameDouble frame="0" value="0"/><KeyFrameDouble frame="12" value="0" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="43" value="1"/>
       </KeyedProperty></KeyedObject>
       <KeyedObject objectId="0:26"><KeyedProperty propertyKey="13">
-        <KeyFrameDouble frame="0" value="-870"/><KeyFrameDouble frame="20" value="870"/>
+        <KeyFrameDouble frame="0" value="-870"/><KeyFrameDouble frame="27" value="870"/>
       </KeyedProperty></KeyedObject>
       <KeyedObject objectId="0:21"><KeyedProperty propertyKey="18"><KeyFrameDouble frame="0" value="0"/></KeyedProperty></KeyedObject>
     </LinearAnimation>
