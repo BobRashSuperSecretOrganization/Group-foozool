@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import PauseRounded from "@mui/icons-material/PauseRounded";
 import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
 
@@ -42,12 +42,13 @@ const Playback = createContext<{
   toggle: (track: StoryTrack) => void;
 } | null>(null);
 
-export function StoryAudio({ track, preloadId, storyId, suspended, children }: {
+export function StoryAudio({ track, preloadId, storyId, suspended, children, ref }: {
   track: StoryTrack | null;
   preloadId?: number;
   storyId?: string;
   suspended: boolean;
   children: ReactNode;
+  ref?: Ref<(id: number) => Promise<void>>;
 }) {
   const player = useRef<HTMLAudioElement>(null);
   const request = useRef(0);
@@ -98,11 +99,16 @@ export function StoryAudio({ track, preloadId, storyId, suspended, children }: {
     }
   }, [fade]);
 
-  const start = useCallback(async (id: number) => {
+  const start = useCallback(async (id: number, opening = false) => {
     const audio = player.current;
     if (!audio || requestedId.current === id) return;
     const url = previewSource(id);
     const sameTrack = audio.getAttribute('src') === url;
+    if (opening && sameTrack && audio.error) {
+      setFailedId(id);
+      setPaused(true);
+      return;
+    }
     const attempt = ++request.current;
     requestedId.current = id;
     setFailedId(null);
@@ -118,6 +124,7 @@ export function StoryAudio({ track, preloadId, storyId, suspended, children }: {
       if (request.current !== attempt) return;
       void stop(true);
       setFailedId(id);
+      if (opening) setPaused(true);
     }, 12000);
     try {
       await audio.play();
@@ -130,11 +137,16 @@ export function StoryAudio({ track, preloadId, storyId, suspended, children }: {
       requestedId.current = null;
       setPreview(null);
       if (error instanceof DOMException && error.name === 'NotAllowedError') setPaused(true);
-      else setFailedId(id);
+      else {
+        setFailedId(id);
+        if (opening) setPaused(true);
+      }
     } finally {
       window.clearTimeout(deadline);
     }
   }, [fade, stop]);
+
+  useImperativeHandle(ref, () => id => start(id, true), [start]);
 
   // Keep the buffered opening clip on the player as the loading screen becomes the first story.
   useEffect(() => {

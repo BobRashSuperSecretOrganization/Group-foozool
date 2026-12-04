@@ -82,29 +82,13 @@ function waitForTimeout(duration: number, signal: AbortSignal) {
   });
 }
 
-function waitForOpeningPreview(audio: HTMLAudioElement | null | undefined, signal: AbortSignal) {
-  if (!audio || audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA || audio.error || signal.aborted) return Promise.resolve();
-  return new Promise<void>(resolve => {
-    const timer = window.setTimeout(finish, 1000);
-    function finish() {
-      window.clearTimeout(timer);
-      audio?.removeEventListener('canplay', finish);
-      audio?.removeEventListener('error', finish);
-      signal.removeEventListener('abort', finish);
-      resolve();
-    }
-    audio.addEventListener('canplay', finish, { once: true });
-    audio.addEventListener('error', finish, { once: true });
-    signal.addEventListener('abort', finish, { once: true });
-  });
-}
-
 export default function WrappedPage() {
   const [screen, setScreen] = useState<'home' | 'search'>('home');
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [pendingPerson, setPendingPerson] = useState<Person | null>(null);
   const [openingPreviewId, setOpeningPreviewId] = useState<number>();
+  const startOpeningPreview = useRef<((id: number) => Promise<void>) | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const [searchError, setSearchError] = useState("");
@@ -344,6 +328,7 @@ export default function WrappedPage() {
   function cancelLookup() {
     if (!pendingPerson) return;
     selection.current?.abort();
+    setOpeningPreviewId(undefined);
     const controller = new AbortController(); selection.current = controller;
     void returnToPicker(pendingPerson, controller.signal);
   }
@@ -362,10 +347,12 @@ export default function WrappedPage() {
       const result: WrappedResponse = await response.json();
       if (controller.signal.aborted) return;
       if (result.status === 'ok') {
-        setOpeningPreviewId(storyTrack(result.wrapped, 'welcome')?.deezerId);
+        const previewId = storyTrack(result.wrapped, 'welcome')?.deezerId;
+        setOpeningPreviewId(previewId);
         const artwork = await preparePersonalRecap(controller.signal);
         await waitForTimeout(personalLoadingMinimum - (performance.now() - startedAt), controller.signal);
-        await waitForOpeningPreview(deck.current?.querySelector('audio'), controller.signal);
+        if (controller.signal.aborted) return;
+        if (previewId) await startOpeningPreview.current?.(previewId);
         if (controller.signal.aborted) return;
         await enterFromPicker(result.wrapped, controller.signal, artwork);
         opened = true;
@@ -575,7 +562,8 @@ export default function WrappedPage() {
       aria-label={data ? `${data.person.name}’s Wrapped` : pendingPerson ? 'Preparing your Wrapped' : 'Find your Compusic Wrapped'}
     >
       <StoryAudio key={data?.person.id ?? pendingPerson?.id} track={data ? storyTrack(data, chapterId) : null}
-        preloadId={pendingPerson ? openingPreviewId : undefined} storyId={story?.id} suspended={entering || leaving}>
+        ref={startOpeningPreview} preloadId={pendingPerson ? openingPreviewId : undefined}
+        storyId={story?.id} suspended={entering || leaving}>
       {data && story ? <>
         <div className="liner-background" data-background={story.id} data-leaving={leaving} aria-hidden="true">
           <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(story.id)}")` }} />

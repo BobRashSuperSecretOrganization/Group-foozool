@@ -50,6 +50,18 @@ with sync_playwright() as playwright:
     browser = playwright.chromium.launch(channel='chrome')
     page = browser.new_page(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
     page.add_init_script("""window.previewVolumes = [];
+      window.openingFade = null;
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (keyframes, options) {
+        if (this.matches('.cw-person-loading') && keyframes.opacity?.[1] === 0) {
+          const audio = document.querySelector('audio');
+          window.openingFade = audio && {
+            src: audio.getAttribute('src'),
+            playing: !audio.paused && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA,
+          };
+        }
+        return animate.call(this, keyframes, options);
+      };
       document.addEventListener('volumechange', event => {
         const audio = event.target;
         if (audio instanceof HTMLAudioElement) window.previewVolumes.push([audio.getAttribute('src'), audio.volume, audio.paused]);
@@ -147,16 +159,24 @@ with sync_playwright() as playwright:
     page.route(f'**/api/wrapped?id={person["id"]}', add_hit_audio)
     page.get_by_role('button', name='Get your wrapped', exact=True).click()
     page.get_by_role('combobox', name='Name on Telegram').fill(person['name'])
+    page.emulate_media(reduced_motion='no-preference')
     pending = hold_preview(page, 103, page.get_by_role('option').get_by_role('button').click)
-    expect(page.get_by_role('region', name='Preparing your Wrapped')).to_be_visible()
-    expect(stories).to_have_count(0)
-    pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
-    page.wait_for_function("document.querySelector('audio')?.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA")
+    loader = page.get_by_role('region', name='Preparing your Wrapped')
     assert player.evaluate('audio => audio.paused && audio.currentTime === 0')
+    # Keep the opening clip unavailable past the minimum loader duration and old one-second grace period.
+    page.wait_for_timeout(5500)
+    expect(loader).to_be_visible()
+    expect(stories).to_have_count(0)
     opening_player = player.element_handle()
+    pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
+    page.wait_for_function('window.openingFade !== null')
+    assert page.evaluate('window.openingFade') == {
+        'src': '/api/wrapped/preview?id=103', 'playing': True,
+    }
     expect(stories.first).to_be_visible(timeout=7000)
     expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
     assert opening_player.evaluate('audio => audio === document.querySelector("audio")')
+    page.emulate_media(reduced_motion='reduce')
     pill.click()
     hit = page.locator('.cw-hit')
     for step in range(1, stories.count(), 2):
