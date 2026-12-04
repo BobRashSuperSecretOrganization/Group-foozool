@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.extend((str(ROOT), str(ROOT / "src")))
 
 from api import app
+from build_wrapped import build_wrapped
 
 
 OUT = ROOT / "web" / "data" / "runtime"
@@ -26,6 +27,7 @@ def main() -> None:
     shutil.rmtree(OUT, ignore_errors=True)
     metadata = app.metadata()
     write(OUT / "metadata.json", metadata)
+    write(OUT / "wrapped-2026.json", build_wrapped(), metadata)
     write(OUT / "overview.json", app.overview(), metadata)
     write(OUT / "catalog-summary.json", app.catalog_summary(), metadata)
     write(OUT / "tracks.json", app.tracks(q="", genre=None, language=None, catalog_match="all", limit=100_000, offset=0), metadata)

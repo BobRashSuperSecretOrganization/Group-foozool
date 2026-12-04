@@ -1,0 +1,112 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="lead-hit" id="1:15" styleId="1:115" defaultStateMachineId="1:215" isComponent="true" x="2640" y="3060" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:115"/>
+    <Shape name="Broken peak" id="1:415" x="620" y="730">
+      <PointsPath><StraightVertex x="-700" y="115"/><StraightVertex x="-280" y="89"/><StraightVertex x="-82" y="43"/><StraightVertex x="39" y="108"/><StraightVertex x="164" y="-192"/><StraightVertex x="250" y="69"/><StraightVertex x="655" y="-1"/></PointsPath>
+      <Stroke thickness="7" join="round"><LinearGradient startX="-650" endX="625"><GradientStop colorValue="008C3F53"/><GradientStop position=".41" colorValue="FFD9928F"/><GradientStop position=".6" colorValue="FFFFCA9D"/><GradientStop position=".8" colorValue="FF9A4D7B"/><GradientStop position="1" colorValue="006E476F"/></LinearGradient></Stroke>
+      <Stroke thickness="68" join="round"><SolidColor colorValue="B1964A74"/><Feather strength="68"/></Stroke>
+    </Shape>
+    <Shape name="Flash at the splice" x="360" y="-56" scaleY=".52" rotation="-.26"><Ellipse width="985" height="985"/><Fill><RadialGradient endX="492"><GradientStop colorValue="FFC4898B"/><GradientStop position=".53" colorValue="A16D355E"/><GradientStop position="1" colorValue="007E4157"/></RadialGradient></Fill></Shape>
+    <StateMachine name="Ambient" id="1:215"><StateMachineLayer name="Peak"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:315"/></EntryState><AnimationState x="220" id="1:315" animationId="1:615"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Peak kicks and settles" id="1:615" duration="178" loopValue="loop">
+      <KeyedObject objectId="1:415"><KeyedProperty propertyKey="17">
+        <KeyFrameDouble frame="0" value="1" interpolationType="linear"/><KeyFrameDouble frame="43" value=".84" interpolationType="linear"/>
+        <KeyFrameDouble frame="61" value="1.25" interpolationType="cubic"><CubicEaseInterpolator x1=".22" y1=".64" x2=".28" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="151" value="1"/>
+      </KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="hit" id="1:16" styleId="1:116" defaultStateMachineId="1:216" isComponent="true" x="3960" y="3060" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:116"/>
+    <Shape name="Impact corona" id="1:416" x="785" y="901" rotation="-.17">
+      <Star width="1030" height="797" points="11" innerRadius=".52" cornerRadius="14"/>
+      <Fill><RadialGradient endX="520"><GradientStop colorValue="FFC87270"/><GradientStop position=".37" colorValue="FFDA9D86"/><GradientStop position=".6" colorValue="FFA45B83"/><GradientStop position=".75" colorValue="FF845B9A"/><GradientStop position="1" colorValue="665C3C78"/></RadialGradient></Fill>
+    </Shape>
+    <Shape name="Offset flash" x="335" y="48" rotation="-.09">
+      <Star width="444" height="447" points="5" innerRadius=".37" cornerRadius="19"/>
+      <Stroke thickness="12"><LinearGradient startX="-156" startY="190" endX="207" endY="-58"><GradientStop colorValue="00E29887"/><GradientStop position=".42" colorValue="CCDA9D96"/><GradientStop position="1" colorValue="44CE7DB5"/></LinearGradient><Feather strength="14"/></Stroke>
+    </Shape>
+    <StateMachine name="Ambient" id="1:216"><StateMachineLayer name="Corona"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:316"/></EntryState><AnimationState x="220" id="1:316" animationId="1:616"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Corona flexes and turns" id="1:616" duration="172" loopValue="pingPong">
+      <KeyedObject objectId="1:416">
+        <KeyedProperty propertyKey="15"><KeyFrameDouble frame="0" value="-.17" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="172" value=".08"/></KeyedProperty>
+        <KeyedProperty propertyKey="17"><KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="172" value="1.19"/></KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="lead-received" id="1:17" styleId="1:117" defaultStateMachineId="1:217" isComponent="true" x="5280" y="3060" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:117"/>
+    <Shape name="Inward echoes" id="1:417" x="1020" y="308" rotation=".16" scaleX=".67">
+      <Ellipse width="564" height="564"/><Ellipse width="687" height="687"/><Ellipse width="818" height="818"/><Ellipse width="977" height="977"/><Ellipse width="1153" height="1153"/>
+      <Stroke thickness="24"><LinearGradient startX="-515" startY="290" endX="244" endY="-410"><GradientStop colorValue="005B4876"/><GradientStop position=".32" colorValue="8C755C9A"/><GradientStop position=".59" colorValue="FFB977A7"/><GradientStop position=".81" colorValue="FFCD9D91"/><GradientStop position="1" colorValue="008A4475"/></LinearGradient><Feather strength="12"/></Stroke>
+    </Shape>
+    <Shape name="Opposing echoes" id="1:517" x="210" y="838" scaleY=".5" rotation=".28">
+      <Ellipse width="740" height="740"/><Ellipse width="835" height="835"/><Ellipse width="936" height="936"/>
+      <Stroke thickness="25"><LinearGradient startX="-320" startY="416" endX="460" endY="-355"><GradientStop colorValue="00492D6C"/><GradientStop position=".44" colorValue="FF7C67A7"/><GradientStop position=".7" colorValue="9FC689A8"/><GradientStop position="1" colorValue="009A658B"/></LinearGradient><Feather strength="17"/></Stroke>
+    </Shape>
+    <StateMachine name="Ambient" id="1:217"><StateMachineLayer name="Echo"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:317"/></EntryState><AnimationState x="220" id="1:317" animationId="1:617"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Echoes expand and answer" id="1:617" duration="208" loopValue="pingPong">
+      <KeyedObject objectId="1:417"><KeyedProperty propertyKey="16"><KeyFrameDouble frame="0" value=".67" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="208" value=".89"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="1:517"><KeyedProperty propertyKey="17"><KeyFrameDouble frame="0" value=".5" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="208" value=".39"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="received" id="1:18" styleId="1:118" defaultStateMachineId="1:218" isComponent="true" x="6600" y="3060" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:118"/>
+    <Shape name="Collected signals" x="607" y="742" rotation="-.16">
+      <Ellipse x="-468" y="70" width="40" height="40"/><Ellipse x="-410" y="149" width="88" height="78"/><Ellipse x="-322" y="88" width="109" height="86"/><Ellipse x="-199" y="144" width="68" height="57"/><Ellipse id="1:418" x="-163" y="31" width="94" height="73"/><Ellipse x="-39" y="109" width="136" height="106"/>
+      <Ellipse id="1:518" x="102" y="-12" width="56" height="53"/><Ellipse x="146" y="93" width="118" height="95"/><Ellipse x="251" y="142" width="65" height="57"/><Ellipse id="1:718" x="284" y="19" width="154" height="119"/><Ellipse x="405" y="102" width="82" height="68"/><Ellipse x="469" y="-24" width="175" height="132"/>
+      <Fill><LinearGradient startX="-508" startY="147" endX="505" endY="-80"><GradientStop colorValue="77725494"/><GradientStop position=".41" colorValue="D1B48BB6"/><GradientStop position=".7" colorValue="F5D17E98"/><GradientStop position=".9" colorValue="FFDEA69B"/><GradientStop position="1" colorValue="99966AAA"/></LinearGradient></Fill>
+    </Shape>
+    <Shape name="Secondary printed dots" x="428" y="91" opacity=".66">
+      <Ellipse x="-166" y="23" width="28" height="28"/><Ellipse x="-106" y="-6" width="67" height="50"/><Ellipse x="4" y="-26" width="104" height="76"/><Ellipse x="125" y="-44" width="53" height="44"/><Ellipse x="208" y="-60" width="91" height="74"/>
+      <Fill><LinearGradient startX="-179" startY="46" endX="210" endY="-74"><GradientStop colorValue="FF694A8B"/><GradientStop position=".6" colorValue="FFE3A5B6"/><GradientStop position="1" colorValue="FF9A648C"/></LinearGradient></Fill>
+    </Shape>
+    <StateMachine name="Ambient" id="1:218"><StateMachineLayer name="Signals"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:318"/></EntryState><AnimationState x="220" id="1:318" animationId="1:618"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Signals lift at different times" id="1:618" duration="186" loopValue="pingPong">
+      <KeyedObject objectId="1:418"><KeyedProperty propertyKey="14"><KeyFrameDouble frame="0" value="31" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="130" value="-21"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="1:518"><KeyedProperty propertyKey="14"><KeyFrameDouble frame="0" value="-12" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="186" value="-67"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="1:718"><KeyedProperty propertyKey="14"><KeyFrameDouble frame="0" value="19" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="165" value="56"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="lead-given" id="1:19" styleId="1:119" defaultStateMachineId="1:219" isComponent="true" x="0" y="4080" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:119"/>
+    <Shape name="Directional echoes" x="1017" y="776" rotation="-.38">
+      <PointsPath x="-330"><StraightVertex x="-198" y="-116"/><StraightVertex x="-46" y="0"/><StraightVertex x="-198" y="116"/></PointsPath>
+      <PointsPath id="1:419" x="-163"><StraightVertex x="-198" y="-116"/><StraightVertex x="-46" y="0"/><StraightVertex x="-198" y="116"/></PointsPath>
+      <PointsPath><StraightVertex x="-198" y="-116"/><StraightVertex x="-46" y="0"/><StraightVertex x="-198" y="116"/></PointsPath>
+      <PointsPath id="1:519" x="163"><StraightVertex x="-198" y="-116"/><StraightVertex x="-46" y="0"/><StraightVertex x="-198" y="116"/></PointsPath>
+      <Stroke thickness="43" cap="round" join="round"><LinearGradient startX="-560" startY="130" endX="130" endY="-90"><GradientStop colorValue="00537688"/><GradientStop position=".38" colorValue="AA5C9C97"/><GradientStop position=".62" colorValue="FF9CBBA7"/><GradientStop position="1" colorValue="FFCCB488"/></LinearGradient><Feather strength="17"/></Stroke>
+    </Shape>
+    <Shape name="Upper directional trace" x="369" y="45" rotation=".22"><PointsPath><StraightVertex x="-580" y="-150"/><StraightVertex x="-43" y="55"/><StraightVertex x="270" y="-104"/></PointsPath><Stroke thickness="18" join="round"><SolidColor colorValue="9A697F97"/><Feather strength="12"/></Stroke></Shape>
+    <StateMachine name="Ambient" id="1:219"><StateMachineLayer name="Echo"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:319"/></EntryState><AnimationState x="220" id="1:319" animationId="1:619"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Directional marks expand apart" id="1:619" duration="157" loopValue="pingPong">
+      <KeyedObject objectId="1:419"><KeyedProperty propertyKey="13"><KeyFrameDouble frame="0" value="-163" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="157" value="-220"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="1:519"><KeyedProperty propertyKey="13"><KeyFrameDouble frame="0" value="163" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="157" value="222"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="given" id="1:20" styleId="1:120" defaultStateMachineId="1:220" isComponent="true" x="1320" y="4080" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:120"/>
+    <Shape name="Traveling light" id="1:420" x="654" y="746" rotation="-.22">
+      <PointsPath><CubicMirroredVertex x="-630" y="130" rotation="-.2" distance="194"/><CubicMirroredVertex x="-188" y="-9" rotation="-.15" distance="149"/><CubicMirroredVertex x="114" y="73" rotation=".07" distance="119"/><CubicMirroredVertex x="638" y="-129" rotation="-.56" distance="180"/></PointsPath>
+      <Stroke thickness="54"><LinearGradient startX="-540" endX="530"><GradientStop colorValue="004C6A81"/><GradientStop position=".43" colorValue="80728DAC"/><GradientStop position=".76" colorValue="FFA2B499"/><GradientStop position="1" colorValue="FFD3B997"/></LinearGradient><Feather strength="42"/></Stroke>
+    </Shape>
+    <Shape name="Dispersed sparks" x="597" y="774">
+      <Star x="-100" y="36" width="43" height="43" points="4" innerRadius=".31"/><Star x="81" y="11" width="54" height="54" points="4" innerRadius=".29"/><Star x="268" y="-19" width="69" height="69" points="4" innerRadius=".29"/><Star x="436" y="-126" width="39" height="39" points="4" innerRadius=".25"/>
+      <Ellipse x="296" y="-110" width="9" height="9"/><Ellipse x="341" y="-50" width="11" height="11"/><Ellipse x="511" y="-38" width="15" height="15"/>
+      <Fill><LinearGradient startX="-170" endX="517"><GradientStop colorValue="664E6A8E"/><GradientStop position=".49" colorValue="FFADC3A8"/><GradientStop position="1" colorValue="FFDBC69F"/></LinearGradient></Fill>
+    </Shape>
+    <Shape name="Cold spark" id="1:520" x="403" y="84"><Star width="105" height="118" points="4" innerRadius=".23"/><Fill><SolidColor colorValue="9B9EBBAB"/></Fill></Shape>
+    <StateMachine name="Ambient" id="1:220"><StateMachineLayer name="Trail"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:320"/></EntryState><AnimationState x="220" id="1:320" animationId="1:620"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Trail glows as a spark turns" id="1:620" duration="159" loopValue="pingPong">
+      <KeyedObject objectId="1:420"><KeyedProperty propertyKey="18"><KeyFrameDouble frame="0" value="1" interpolationType="linear"/><KeyFrameDouble frame="159" value=".42"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="1:520"><KeyedProperty propertyKey="15"><KeyFrameDouble frame="0" value="0" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="159" value=".49"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+  <ComponentAsset artboardId="1:15" name="lead-hit"/><ComponentAsset artboardId="1:16" name="hit"/>
+  <ComponentAsset artboardId="1:17" name="lead-received"/><ComponentAsset artboardId="1:18" name="received"/>
+  <ComponentAsset artboardId="1:19" name="lead-given"/><ComponentAsset artboardId="1:20" name="given"/>
+</Rive>

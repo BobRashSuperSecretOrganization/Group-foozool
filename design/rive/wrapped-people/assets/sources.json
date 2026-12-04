@@ -1,0 +1,49 @@
+{
+  "purpose": "Sample portraits for composition only; these are not Compusic members or rankings. Replace with square, approved member profile pictures and re-export the Rive scene.",
+  "provider": "Random User Generator",
+  "portraits": [
+    {
+      "file": "portrait-1.jpg",
+      "source": "https://randomuser.me/api/portraits/women/44.jpg"
+    },
+    {
+      "file": "portrait-2.jpg",
+      "source": "https://randomuser.me/api/portraits/men/32.jpg"
+    },
+    {
+      "file": "portrait-3.jpg",
+      "source": "https://randomuser.me/api/portraits/women/68.jpg"
+    },
+    {
+      "file": "portrait-4.jpg",
+      "source": "https://randomuser.me/api/portraits/men/75.jpg"
+    },
+    {
+      "file": "portrait-5.jpg",
+      "source": "https://randomuser.me/api/portraits/women/65.jpg"
+    },
+    {
+      "file": "portrait-6.jpg",
+      "source": "https://randomuser.me/api/portraits/men/46.jpg"
+    },
+    {
+      "file": "portrait-7.jpg",
+      "source": "https://randomuser.me/api/portraits/women/47.jpg"
+    },
+    {
+      "file": "portrait-8.jpg",
+      "source": "https://randomuser.me/api/portraits/men/22.jpg"
+    },
+    {
+      "file": "portrait-9.jpg",
+      "source": "https://randomuser.me/api/portraits/women/90.jpg"
+    }
+  ],
+  "export": {
+    "bytes": 67250,
+    "manifestOffset": 110,
+    "splashFlagOffset": 120,
+    "originalSha256": "7820e2b45c88e8f4082343feb4719c5e68999166ebbfbe84baed82679648e1d3",
+    "runtimeSha256": "b7f5c99f77363fc60151a8c42a785dec24c0ec9c4897dfd5b2a7b52e2550a5f6"
+  }
+}

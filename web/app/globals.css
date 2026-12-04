@@ -1,5 +1,17 @@
-@import "allo-font/allo.css";
-@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap");
+@font-face {
+  font-family: "DM Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/dm-mono/regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "DM Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/dm-mono/medium.ttf") format("truetype");
+}
 
 :root {
   --ink: #1a1a1a;
@@ -20,11 +32,11 @@
 
 * { box-sizing: border-box; }
 html { background: var(--paper); }
-body { margin: 0; background: var(--paper); color: var(--ink); font-family: Allo, sans-serif; font-variation-settings: "ROND" 100, "opsz" 14; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-allo), sans-serif; font-variation-settings: "ROND" 100, "opsz" 14; }
 body, button, input, select { -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; }
 button, a, input, select { touch-action: manipulation; }
-em { color: var(--accent); font-family: Allo, sans-serif; font-style: italic; font-weight: 400; letter-spacing: normal; }
+em { color: var(--accent); font-family: var(--font-allo-italic), sans-serif; font-style: italic; font-weight: 400; letter-spacing: normal; }
 
 .app-shell { min-height: 100dvh; display: grid; grid-template-columns: 238px minmax(0, 1fr); }
 .desktop-sidebar { position: sticky; top: 0; display: flex; align-self: start; flex-direction: column; gap: 10px; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; padding: max(28px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); border-right: 1px solid var(--line); background: var(--surface); }
@@ -58,7 +70,7 @@ em { color: var(--accent); font-family: Allo, sans-serif; font-style: italic; fo
 .lookup-search-wrap { position: relative; width: min(100%, 520px); }
 .lookup-search-action { display: flex; align-items: center; width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 4px 18px rgba(0,0,0,.06); text-align: left; }
 .lookup-search-icon { margin-left: 14px; color: var(--muted); }
-.lookup-search-action input { min-width: 0; flex: 1; height: 48px; padding: 0 13px; border: 0; outline: 0; color: var(--ink); background: transparent; font: 13px Allo, sans-serif; }
+.lookup-search-action input { min-width: 0; flex: 1; height: 48px; padding: 0 13px; border: 0; outline: 0; color: var(--ink); background: transparent; font: 13px var(--font-allo), sans-serif; }
 .lookup-search-action input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .lookup-search-action:focus-within { border-color: var(--ink-soft); box-shadow: 0 0 0 4px rgba(26,26,26,.08); }
 .lookup-clear { width: 38px; height: 38px; margin-right: 5px; border: 0; border-radius: 10px; color: var(--muted); background: transparent; cursor: pointer; font-size: 20px; line-height: 1; }
@@ -73,7 +85,7 @@ em { color: var(--accent); font-family: Allo, sans-serif; font-style: italic; fo
 .lookup-result-copy strong { font-size: 11px; }
 .lookup-result-copy small { margin-top: 2px; color: var(--muted); font-size: 9px; }
 .lookup-result-status { padding: 16px; color: var(--muted); font-size: 12px; text-align: center; }
-.lookup-view-all { width: 100%; padding: 12px; border: 0; border-top: 1px solid var(--line); color: var(--ink); background: var(--surface-soft); cursor: pointer; font: 700 11px Allo, sans-serif; }
+.lookup-view-all { width: 100%; padding: 12px; border: 0; border-top: 1px solid var(--line); color: var(--ink); background: var(--surface-soft); cursor: pointer; font: 700 11px var(--font-allo), sans-serif; }
 .lookup-view-all:hover { background: var(--line); }
 .detail-page { display: grid; gap: 20px; max-width: 1120px; margin: 0 auto; }
 .search-results-page { display: grid; gap: 20px; max-width: 1120px; margin: 0 auto; }
@@ -146,7 +158,7 @@ em { color: var(--accent); font-family: Allo, sans-serif; font-style: italic; fo
 
 .filter-row { align-items: stretch; flex-wrap: wrap; gap: 10px; margin-bottom: 2px; }
 .filter-control { display: grid; gap: 7px; min-width: 150px; color: var(--muted); font: 700 9px/1 "DM Mono", monospace; letter-spacing: normal; text-transform: uppercase; }
-.filter-control input, .filter-control > button { width: 100%; height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 13px; color: var(--ink); background: var(--surface); outline: none; box-shadow: 0 3px 12px rgba(0,0,0,.025); font: 500 13px Allo, sans-serif; transition: border-color .2s ease, box-shadow .2s ease, background .2s ease; }
+.filter-control input, .filter-control > button { width: 100%; height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 13px; color: var(--ink); background: var(--surface); outline: none; box-shadow: 0 3px 12px rgba(0,0,0,.025); font: 500 13px var(--font-allo), sans-serif; transition: border-color .2s ease, box-shadow .2s ease, background .2s ease; }
 .filter-control input::placeholder { color: #9a9a9a; }
 .filter-control input:focus, .filter-control > button:focus-visible { border-color: var(--ink-soft); box-shadow: 0 0 0 4px rgba(26,26,26,.08); }
 .filter-control input:hover, .filter-control > button:hover { border-color: #c8c8c8; }
@@ -155,7 +167,7 @@ em { color: var(--accent); font-family: Allo, sans-serif; font-style: italic; fo
 .filter-select > button i { width: 8px; height: 8px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform .2s ease; }
 .filter-select.is-open > button i { transform: rotate(225deg) translate(-1px, -1px); }
 .custom-options { position: absolute; z-index: 10; top: calc(100% + 8px); right: 0; left: 0; display: grid; gap: 3px; padding: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 16px 34px rgba(0,0,0,.12); }
-.custom-options button { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 9px; border: 0; border-radius: 9px; color: var(--ink-soft); background: transparent; cursor: pointer; text-align: left; font: 500 12px Allo, sans-serif; }
+.custom-options button { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 9px; border: 0; border-radius: 9px; color: var(--ink-soft); background: transparent; cursor: pointer; text-align: left; font: 500 12px var(--font-allo), sans-serif; }
 .custom-options button:hover, .custom-options button.selected { color: var(--ink); background: var(--surface-soft); }
 .custom-options button span { color: transparent; font-size: 12px; }
 .custom-options button.selected span { color: var(--ink); }
@@ -220,7 +232,7 @@ em { color: var(--accent); font-family: Allo, sans-serif; font-style: italic; fo
 .inspector-stat strong { color: var(--accent); font-size: 34px; letter-spacing: normal; }
 .inspector-stat span { color: var(--muted); font: 10px "DM Mono", monospace; }
 .inspector-links { display: grid; gap: 5px; margin-top: auto; }
-.inspector-links button { display: flex; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 9px; border: 0; border-radius: 8px; color: var(--ink-soft); background: var(--surface-soft); cursor: pointer; text-align: left; font: 11px Allo, sans-serif; }
+.inspector-links button { display: flex; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 9px; border: 0; border-radius: 8px; color: var(--ink-soft); background: var(--surface-soft); cursor: pointer; text-align: left; font: 11px var(--font-allo), sans-serif; }
 .inspector-links button:hover { color: var(--ink); background: #fff; }
 .inspector-links button span { color: var(--muted); font: 10px "DM Mono", monospace; }
 .network-clear { padding: 7px 10px; border: 1px solid var(--line); border-radius: 99px; color: var(--ink-soft); background: var(--surface); cursor: pointer; font: 10px "DM Mono", monospace; }
@@ -274,7 +286,7 @@ em { color: var(--accent); font-family: Allo, sans-serif; font-style: italic; fo
   .detail-stat:nth-child(2) { border-right: 0; }
   .detail-stat:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .mobile-tabbar { position: fixed; z-index: 20; right: max(12px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 16px); left: max(12px, env(safe-area-inset-left)); display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px; border: 1px solid var(--line); border-radius: 20px; background: rgba(255,255,255,.94); box-shadow: 0 14px 40px rgba(0,0,0,.16); backdrop-filter: blur(18px); }
-  .mobile-nav-item { display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 4px; min-height: 48px; padding: 4px; border: 0; border-radius: 12px; color: var(--muted); background: transparent; cursor: pointer; font: 700 9px/1 Allo, sans-serif; }
+  .mobile-nav-item { display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 4px; min-height: 48px; padding: 4px; border: 0; border-radius: 12px; color: var(--muted); background: transparent; cursor: pointer; font: 700 9px/1 var(--font-allo), sans-serif; }
   .mobile-nav-item svg { display: block; width: 20px; height: 20px; flex: 0 0 20px; }
   .mobile-nav-item span { display: block; line-height: 1; }
   .mobile-nav-item:hover { color: var(--ink); background: var(--surface-soft); }
@@ -339,12 +351,12 @@ em { color: var(--accent); font-family: Allo, sans-serif; font-style: italic; fo
 .graph-stamp span { color: rgba(26,26,25,.52); font: 9px "DM Mono", monospace; letter-spacing: normal; }
 .graph-filters { display: flex; gap: 8px; pointer-events: auto; }
 .graph-select { position: relative; display: grid; gap: 5px; color: rgba(26,26,25,.55); font: 9px "DM Mono", monospace; letter-spacing: normal; text-transform: uppercase; }
-.graph-select > button { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 34px; padding: 0 12px; border: 1px solid rgba(26,26,25,.2); border-radius: 999px; color: var(--graph-ink); outline: none; background: rgba(242,242,240,.75); cursor: pointer; font: 11px Allo, sans-serif; backdrop-filter: blur(8px); }
+.graph-select > button { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 34px; padding: 0 12px; border: 1px solid rgba(26,26,25,.2); border-radius: 999px; color: var(--graph-ink); outline: none; background: rgba(242,242,240,.75); cursor: pointer; font: 11px var(--font-allo), sans-serif; backdrop-filter: blur(8px); }
 .graph-select > button:focus-visible { border-color: var(--graph-ink); box-shadow: 0 0 0 3px rgba(26,26,25,.12); }
 .graph-select > button i { width: 7px; height: 7px; flex: 0 0 auto; border-right: 1px solid var(--graph-ink); border-bottom: 1px solid var(--graph-ink); transform: rotate(45deg) translateY(-2px); }
 .graph-select.is-open > button i { transform: rotate(225deg) translate(-1px, -1px); }
 .graph-select-options { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; min-width: 100%; display: grid; gap: 3px; padding: 5px; border: 1px solid rgba(26,26,25,.15); background: rgba(242,242,240,.96); box-shadow: 0 14px 30px rgba(26,26,25,.16); backdrop-filter: blur(14px); }
-.graph-select-options button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 30px; padding: 0 8px; border: 0; color: var(--graph-ink); background: transparent; cursor: pointer; text-align: left; font: 11px Allo, sans-serif; white-space: nowrap; }
+.graph-select-options button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 30px; padding: 0 8px; border: 0; color: var(--graph-ink); background: transparent; cursor: pointer; text-align: left; font: 11px var(--font-allo), sans-serif; white-space: nowrap; }
 .graph-select-options button:hover, .graph-select-options button.selected { background: rgba(255,255,255,.7); }
 .graph-select-options button span { color: transparent; }
 .graph-select-options button.selected span { color: var(--graph-ink); }

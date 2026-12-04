@@ -1,0 +1,139 @@
+<Rive version="1" kind="fragment">
+  <Artboard name="lead-twin" id="1:21" styleId="1:121" defaultStateMachineId="1:221" isComponent="true" x="2640" y="4080" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:121"/>
+    <Shape name="First frequency" id="1:421" x="538" y="507" rotation="-.55"><Ellipse width="1410" height="435"/><Stroke thickness="39"><LinearGradient startX="-700" startY="190" endX="620" endY="-197"><GradientStop colorValue="008A5375"/><GradientStop position=".16" colorValue="FF8463A5"/><GradientStop position=".49" colorValue="98CAAAC9"/><GradientStop position=".72" colorValue="008A5375"/><GradientStop position="1" colorValue="006A4888"/></LinearGradient><Feather strength="25"/></Stroke></Shape>
+    <Shape name="Second frequency" id="1:521" x="592" y="499" rotation=".55"><Ellipse width="1440" height="432"/><Stroke thickness="39"><LinearGradient startX="-660" startY="-151" endX="635" endY="186"><GradientStop colorValue="00A55D83"/><GradientStop position=".25" colorValue="009F6EB0"/><GradientStop position=".64" colorValue="A5868AD0"/><GradientStop position=".86" colorValue="FFD4989C"/><GradientStop position="1" colorValue="00846089"/></LinearGradient><Feather strength="25"/></Stroke></Shape>
+    <StateMachine name="Ambient" id="1:221"><StateMachineLayer name="Frequency"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:321"/></EntryState><AnimationState x="220" id="1:321" animationId="1:621"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Crossing frequencies tilt toward each other" id="1:621" duration="211" loopValue="pingPong">
+      <KeyedObject objectId="1:421"><KeyedProperty propertyKey="15"><KeyFrameDouble frame="0" value="-.55" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="211" value="-.37"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="1:521"><KeyedProperty propertyKey="15"><KeyFrameDouble frame="0" value=".55" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="211" value=".37"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="twin" id="1:22" styleId="1:122" defaultStateMachineId="1:222" isComponent="true" x="3960" y="4080" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:122"/>
+    <Shape name="Left twin" id="1:422" x="279" y="542" rotation="-.23" scaleY="1.39">
+      <Ellipse width="748" height="748"/><Fill><RadialGradient endX="374"><GradientStop colorValue="00AA6EA9"/><GradientStop position=".63" colorValue="003E315D"/><GradientStop position=".77" colorValue="AF694E96"/><GradientStop position=".86" colorValue="FFD6A9C6"/><GradientStop position=".9" colorValue="AFBB6E95"/><GradientStop position="1" colorValue="005F4E79"/></RadialGradient></Fill>
+    </Shape>
+    <Shape name="Right twin" id="1:522" x="928" y="342" rotation="-.23" scaleY="1.39">
+      <Ellipse width="748" height="748"/><Fill><RadialGradient endX="374"><GradientStop colorValue="007177AB"/><GradientStop position=".63" colorValue="00334061"/><GradientStop position=".77" colorValue="AF566698"/><GradientStop position=".86" colorValue="FFD6A6CB"/><GradientStop position=".9" colorValue="BFA077AA"/><GradientStop position="1" colorValue="00544887"/></RadialGradient></Fill>
+    </Shape>
+    <StateMachine name="Ambient" id="1:222"><StateMachineLayer name="Pair"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:322"/></EntryState><AnimationState x="220" id="1:322" animationId="1:622"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Paired loops trade amplitude" id="1:622" duration="208" loopValue="pingPong">
+      <KeyedObject objectId="1:422"><KeyedProperty propertyKey="16"><KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="208" value=".82"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="1:522"><KeyedProperty propertyKey="16"><KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="208" value="1.16"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="lead-standout" id="1:23" styleId="1:123" defaultStateMachineId="1:223" isComponent="true" x="5280" y="4080" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:123"/>
+    <Shape name="Silver slit" id="1:423" x="855" y="525" rotation=".44"><Rectangle width="117" height="1330"/><Fill><LinearGradient startX="-57" endX="57"><GradientStop colorValue="00D86568"/><GradientStop position=".38" colorValue="B9AD6367"/><GradientStop position=".48" colorValue="FFEAC397"/><GradientStop position=".53" colorValue="FFEBCCAF"/><GradientStop position=".62" colorValue="A98D719B"/><GradientStop position="1" colorValue="00665083"/></LinearGradient></Fill></Shape>
+    <Shape name="Contact sheet divisions" x="392" y="840" rotation="-.15"><Rectangle width="738" height="95"/><Rectangle y="-23" width="738" height="3"/><Rectangle y="22" width="738" height="3"/>
+      <Stroke thickness="2"><LinearGradient startX="-359" endX="360"><GradientStop colorValue="00AB7A92"/><GradientStop position=".5" colorValue="9FA9787F"/><GradientStop position="1" colorValue="00AF9DAF"/></LinearGradient></Stroke>
+    </Shape>
+    <StateMachine name="Ambient" id="1:223"><StateMachineLayer name="Slit"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:323"/></EntryState><AnimationState x="220" id="1:323" animationId="1:623"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Silver beam narrows" id="1:623" duration="196" loopValue="pingPong">
+      <KeyedObject objectId="1:423"><KeyedProperty propertyKey="16"><KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="196" value=".48"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="standout" id="1:24" styleId="1:124" defaultStateMachineId="1:224" isComponent="true" x="6600" y="4080" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:124"/>
+    <Shape name="Diamond stamp" x="673" y="803">
+      <PointsPath isClosed="true"><StraightVertex x="0" y="-235"/><StraightVertex x="348" y="3"/><StraightVertex x="0" y="253"/><StraightVertex x="-348" y="3"/></PointsPath>
+      <PointsPath isClosed="true"><StraightVertex x="0" y="-184"/><StraightVertex x="273" y="3"/><StraightVertex x="0" y="198"/><StraightVertex x="-273" y="3"/></PointsPath>
+      <Fill fillRule="evenOdd"><LinearGradient startX="-320" startY="-162" endX="295" endY="150"><GradientStop colorValue="FF92649B"/><GradientStop position=".35" colorValue="FFE5AD85"/><GradientStop position=".47" colorValue="FFECC8A6"/><GradientStop position=".58" colorValue="FFCB867F"/><GradientStop position="1" colorValue="FF76416F"/></LinearGradient></Fill>
+    </Shape>
+    <Shape name="Engraved repeats" id="1:424" x="673" y="803">
+      <PointsPath isClosed="true"><StraightVertex x="0" y="-264"/><StraightVertex x="391" y="3"/><StraightVertex x="0" y="287"/><StraightVertex x="-391" y="3"/></PointsPath>
+      <PointsPath isClosed="true"><StraightVertex x="0" y="-298"/><StraightVertex x="442" y="3"/><StraightVertex x="0" y="322"/><StraightVertex x="-442" y="3"/></PointsPath>
+      <Stroke thickness="3"><LinearGradient startX="-375" startY="-60" endX="369" endY="18"><GradientStop colorValue="006C3C63"/><GradientStop position=".46" colorValue="CCE8B897"/><GradientStop position="1" colorValue="00A55B63"/></LinearGradient></Stroke>
+    </Shape>
+    <Shape name="Overprint" x="345" y="49"><PointsPath isClosed="true"><StraightVertex x="0" y="-115"/><StraightVertex x="191" y="0"/><StraightVertex x="0" y="115"/><StraightVertex x="-191" y="0"/></PointsPath><Fill><LinearGradient startX="-166" startY="-83" endX="166" endY="83"><GradientStop colorValue="00684278"/><GradientStop position=".48" colorValue="D1B27486"/><GradientStop position="1" colorValue="00BA927D"/></LinearGradient></Fill></Shape>
+    <StateMachine name="Ambient" id="1:224"><StateMachineLayer name="Engraving"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:324"/></EntryState><AnimationState x="220" id="1:324" animationId="1:624"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Engraved lines expand around the stamp" id="1:624" duration="184" loopValue="pingPong">
+      <KeyedObject objectId="1:424">
+        <KeyedProperty propertyKey="16"><KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="184" value="1.15"/></KeyedProperty>
+        <KeyedProperty propertyKey="17"><KeyFrameDouble frame="0" value="1" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="184" value="1.15"/></KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="lead-persona" id="1:25" styleId="1:125" defaultStateMachineId="1:225" isComponent="true" x="0" y="5100" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:125"/>
+    <Shape name="Fingerprint whorl" id="1:425" x="988" y="778" rotation="-.46">
+      <Rectangle width="278" height="381" cornerRadiusTL="137"/><Rectangle width="364" height="469" cornerRadiusTL="179"/><Rectangle width="453" height="551" cornerRadiusTL="225"/><Rectangle width="540" height="642" cornerRadiusTL="266"/><Rectangle width="635" height="743" cornerRadiusTL="305"/><Rectangle width="771" height="848" cornerRadiusTL="359"/><Rectangle width="862" height="910" cornerRadiusTL="352"/>
+      <Stroke thickness="13"><LinearGradient startX="-423" startY="-384" endX="358" endY="361"><GradientStop colorValue="00485E84"/><GradientStop position=".3" colorValue="AA687FB0"/><GradientStop position=".47" colorValue="FF959EC2"/><GradientStop position=".66" colorValue="FFC7ACB7"/><GradientStop position="1" colorValue="00945A91"/></LinearGradient></Stroke>
+    </Shape>
+    <Shape name="Offset whorl" id="1:525" x="238" y="49" rotation="-.46">
+      <Rectangle width="488" height="183" cornerRadiusTL="91"/><Rectangle width="544" height="240" cornerRadiusTL="118"/><Rectangle width="611" height="306" cornerRadiusTL="152"/>
+      <Stroke thickness="6"><SolidColor colorValue="886C6F9D"/></Stroke>
+    </Shape>
+    <StateMachine name="Ambient" id="1:225"><StateMachineLayer name="Contours"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:325"/></EntryState><AnimationState x="220" id="1:325" animationId="1:625"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Impressions change angle independently" id="1:625" duration="222" loopValue="pingPong">
+      <KeyedObject objectId="1:425"><KeyedProperty propertyKey="15"><KeyFrameDouble frame="0" value="-.46" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="222" value="-.65"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="1:525"><KeyedProperty propertyKey="15"><KeyFrameDouble frame="0" value="-.46" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="222" value="-.31"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="persona" id="1:26" styleId="1:126" defaultStateMachineId="1:226" isComponent="true" x="1320" y="5100" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:126"/>
+    <Shape name="Impression in relief" x="734" y="850" rotation="-.13">
+      <Polygon width="734" height="582" points="6" cornerRadius="57"/><Polygon width="566" height="434" points="6" cornerRadius="39"/>
+      <Fill fillRule="evenOdd"><LinearGradient startX="-327" startY="-252" endX="286" endY="220"><GradientStop colorValue="FF555184"/><GradientStop position=".31" colorValue="FFAD9CC2"/><GradientStop position=".47" colorValue="FFC3A7BC"/><GradientStop position=".66" colorValue="FF6F729C"/><GradientStop position="1" colorValue="FF648F99"/></LinearGradient></Fill>
+    </Shape>
+    <Shape name="Seal border" id="1:426" x="734" y="850" rotation="-.13">
+      <Polygon width="811" height="660" points="6" cornerRadius="64"/><Polygon width="881" height="740" points="6" cornerRadius="71"/>
+      <Stroke thickness="4"><LinearGradient startX="-379" startY="-286" endX="378" endY="-18"><GradientStop colorValue="00664E82"/><GradientStop position=".52" colorValue="CC8F9CC1"/><GradientStop position="1" colorValue="004F7F9E"/></LinearGradient></Stroke>
+    </Shape>
+    <Shape name="Off-register seal" x="325" y="37" rotation=".22"><Polygon width="377" height="278" points="6" cornerRadius="31"/><Polygon width="297" height="205" points="6" cornerRadius="23"/><Fill fillRule="evenOdd"><LinearGradient startX="-160" startY="-100" endX="159" endY="115"><GradientStop colorValue="006E598D"/><GradientStop position=".52" colorValue="AA7B77AC"/><GradientStop position="1" colorValue="A8A3B4B5"/></LinearGradient></Fill></Shape>
+    <StateMachine name="Ambient" id="1:226"><StateMachineLayer name="Relief"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:326"/></EntryState><AnimationState x="220" id="1:326" animationId="1:626"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Raised border separates from the seal" id="1:626" duration="208" loopValue="pingPong">
+      <KeyedObject objectId="1:426">
+        <KeyedProperty propertyKey="15"><KeyFrameDouble frame="0" value="-.13" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="208" value=".075"/></KeyedProperty>
+        <KeyedProperty propertyKey="18"><KeyFrameDouble frame="0" value="1" interpolationType="linear"/><KeyFrameDouble frame="208" value=".63"/></KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="lead-recap" id="1:27" styleId="1:127" defaultStateMachineId="1:227" isComponent="true" x="2640" y="5100" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:127"/>
+    <Shape name="Shutter blades" id="1:427" x="605" y="980">
+      <PointsPath isClosed="true"><StraightVertex x="-760" y="-390"/><StraightVertex x="-62" y="-30"/><StraightVertex x="138" y="133"/><StraightVertex x="-760" y="21"/></PointsPath>
+      <PointsPath isClosed="true"><StraightVertex x="-36" y="-47"/><StraightVertex x="680" y="-417"/><StraightVertex x="700" y="-136"/><StraightVertex x="198" y="161"/></PointsPath>
+      <Fill><LinearGradient startX="-580" startY="-294" endX="585" endY="-110"><GradientStop colorValue="FF534C7A"/><GradientStop position=".34" colorValue="FFAE829F"/><GradientStop position=".53" colorValue="FFE0AC85"/><GradientStop position=".71" colorValue="FFB48C91"/><GradientStop position="1" colorValue="FF528684"/></LinearGradient></Fill>
+    </Shape>
+    <Shape name="Closing shadow" id="1:527" x="600" y="-62">
+      <PointsPath isClosed="true"><StraightVertex x="-684" y="0"/><StraightVertex x="-25" y="253"/><StraightVertex x="670" y="40"/><StraightVertex x="670" y="-120"/><StraightVertex x="-684" y="-120"/></PointsPath>
+      <Fill><LinearGradient startX="-550" endX="565" endY="163"><GradientStop colorValue="FF53416F"/><GradientStop position=".53" colorValue="FF937BAA"/><GradientStop position="1" colorValue="FF598C87"/></LinearGradient></Fill>
+    </Shape>
+    <StateMachine name="Ambient" id="1:227"><StateMachineLayer name="Shutter"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:327"/></EntryState><AnimationState x="220" id="1:327" animationId="1:627"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Shutter opens from both edges" id="1:627" duration="182" loopValue="pingPong">
+      <KeyedObject objectId="1:427"><KeyedProperty propertyKey="14"><KeyFrameDouble frame="0" value="980" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="182" value="1032"/></KeyedProperty></KeyedObject>
+      <KeyedObject objectId="1:527"><KeyedProperty propertyKey="14"><KeyFrameDouble frame="0" value="-62" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="182" value="-112"/></KeyedProperty></KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+
+  <Artboard name="recap" id="1:28" styleId="1:128" defaultStateMachineId="1:228" isComponent="true" x="3960" y="5100" width="1200" height="900" clip="true">
+    <LayoutComponentStyle id="1:128"/>
+    <Shape name="Print frame" x="609" y="470" rotation="-.16">
+      <Rectangle width="846" height="770" cornerRadiusTL="172"/><Rectangle width="761" height="686" cornerRadiusTL="131"/>
+      <Fill fillRule="evenOdd"><LinearGradient id="1:428" startX="-374" startY="-315" endX="369" endY="297"><GradientStop colorValue="FF615089"/><GradientStop position=".24" colorValue="FFB37899"/><GradientStop position=".48" colorValue="FF8C77AA"/><GradientStop position=".67" colorValue="FF698DA3"/><GradientStop position=".84" colorValue="FFD0B88D"/><GradientStop position="1" colorValue="FF5F9388"/></LinearGradient></Fill>
+    </Shape>
+    <Shape name="Registration edges" x="609" y="470" rotation="-.16">
+      <Rectangle width="939" height="865" cornerRadiusTL="222"/><Rectangle width="990" height="916" cornerRadiusTL="246"/>
+      <Stroke thickness="4"><LinearGradient startX="-424" startY="-310" endX="428" endY="325"><GradientStop colorValue="007C6193"/><GradientStop position=".35" colorValue="A5B690A9"/><GradientStop position=".71" colorValue="B880B4A3"/><GradientStop position="1" colorValue="00C5A487"/></LinearGradient></Stroke>
+    </Shape>
+    <StateMachine name="Ambient" id="1:228"><StateMachineLayer name="Print"><AnyState x="160" y="-110"/><ExitState x="400" y="-110"/><EntryState><StateTransition stateToId="1:328"/></EntryState><AnimationState x="220" id="1:328" animationId="1:628"/></StateMachineLayer></StateMachine>
+    <LinearAnimation name="Color travels around the frame" id="1:628" duration="215" loopValue="pingPong">
+      <KeyedObject objectId="1:428">
+        <KeyedProperty propertyKey="42"><KeyFrameDouble frame="0" value="-374" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="215" value="126"/></KeyedProperty>
+        <KeyedProperty propertyKey="34"><KeyFrameDouble frame="0" value="369" interpolationType="cubic"><CubicEaseInterpolator x1=".42" y1="0" x2=".58" y2="1"/></KeyFrameDouble><KeyFrameDouble frame="215" value="-224"/></KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+  <ComponentAsset artboardId="1:21" name="lead-twin"/><ComponentAsset artboardId="1:22" name="twin"/>
+  <ComponentAsset artboardId="1:23" name="lead-standout"/><ComponentAsset artboardId="1:24" name="standout"/>
+  <ComponentAsset artboardId="1:25" name="lead-persona"/><ComponentAsset artboardId="1:26" name="persona"/>
+  <ComponentAsset artboardId="1:27" name="lead-recap"/><ComponentAsset artboardId="1:28" name="recap"/>
+</Rive>

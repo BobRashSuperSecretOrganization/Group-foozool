@@ -1,0 +1,116 @@
+{
+  "rankingSource": "web/data/runtime/wrapped-2026.json:group",
+  "selection": "Top five tracks (group Wrapped ranking) and top five artists (shares)",
+  "artwork": [
+    {
+      "kind": "song",
+      "file": "radiohead.jpg",
+      "title": "Exit Music (For A Film)",
+      "artist": "Radiohead",
+      "catalogTitle": "Exit Music (For A Film)",
+      "catalogArtist": "Radiohead",
+      "metadataUrl": "https://api.deezer.com/track/138539977",
+      "imageUrl": "https://cdn-images.dzcdn.net/images/cover/05a186e0a859a36f9cd51cdae2158fe1/250x250-000000-80-0-0.jpg",
+      "bytes": 17821
+    },
+    {
+      "kind": "song",
+      "file": "mehrad.jpg",
+      "title": "Kheyli Vaghte",
+      "artist": "Mehrad Hidden",
+      "catalogTitle": "Kheyli Vaghte",
+      "catalogArtist": "Mehrad Hidden",
+      "metadataUrl": "https://api.deezer.com/track/3917114511",
+      "imageUrl": "https://cdn-images.dzcdn.net/images/cover/260031178a3970f1607af66635eb6fad/250x250-000000-80-0-0.jpg",
+      "bytes": 8291
+    },
+    {
+      "kind": "song",
+      "file": "highway.jpg",
+      "title": "Highway",
+      "artist": "Behzad Leito",
+      "catalogTitle": "Highway",
+      "catalogArtist": "Behzad Leito",
+      "metadataUrl": "https://api.deezer.com/track/2914961211",
+      "imageUrl": "https://cdn-images.dzcdn.net/images/cover/0981c0485f434ef91c48358645d90ad7/250x250-000000-80-0-0.jpg",
+      "bytes": 10739
+    },
+    {
+      "kind": "song",
+      "file": "lana.jpg",
+      "title": "Salvatore",
+      "artist": "Lana Del Rey",
+      "catalogTitle": "Salvatore",
+      "catalogArtist": "Lana Del Rey",
+      "metadataUrl": "https://api.deezer.com/track/107394244",
+      "imageUrl": "https://cdn-images.dzcdn.net/images/cover/e69dade74de5e1f3f524f1c985696330/250x250-000000-80-0-0.jpg",
+      "bytes": 19402
+    },
+    {
+      "kind": "song",
+      "file": "neighbourhood.jpg",
+      "title": "Sweater Weather",
+      "artist": "The Neighbourhood",
+      "catalogTitle": "Sweater Weather",
+      "catalogArtist": "The Neighbourhood",
+      "metadataUrl": "https://api.deezer.com/track/66506871",
+      "imageUrl": "https://cdn-images.dzcdn.net/images/cover/6f55ff3cc5c478510c948024e95cf8d6/250x250-000000-80-0-0.jpg",
+      "bytes": 16795
+    },
+    {
+      "kind": "artist",
+      "file": "mehrad-portrait.jpg",
+      "title": "Mehrad Hidden",
+      "artist": "Mehrad Hidden",
+      "catalogTitle": "Mehrad Hidden",
+      "catalogArtist": "Mehrad Hidden",
+      "metadataUrl": "https://api.deezer.com/artist/4615141",
+      "imageUrl": "https://cdn-images.dzcdn.net/images/artist/6ab8f07d706c4c92ca0f2be39c7c357c/250x250-000000-80-0-0.jpg",
+      "bytes": 13366
+    },
+    {
+      "kind": "artist",
+      "file": "ebi.jpg",
+      "title": "Ebi",
+      "artist": "Ebi",
+      "catalogTitle": "Ebi",
+      "catalogArtist": "Ebi",
+      "metadataUrl": "https://api.deezer.com/artist/106083",
+      "imageUrl": "https://cdn-images.dzcdn.net/images/artist/03c53ba28b1072c1264a6e336bab96a7/250x250-000000-80-0-0.jpg",
+      "bytes": 11442
+    },
+    {
+      "kind": "artist",
+      "file": "hayedeh.jpg",
+      "title": "Hayedeh",
+      "artist": "Hayedeh",
+      "catalogTitle": "Hayedeh",
+      "catalogArtist": "Hayedeh",
+      "metadataUrl": "https://api.deezer.com/artist/1247519",
+      "imageUrl": "https://cdn-images.dzcdn.net/images/artist/8c10486e0cc1aa0c0b93f5042f2f09da/250x250-000000-80-0-0.jpg",
+      "bytes": 10635
+    },
+    {
+      "kind": "artist",
+      "file": "fadaei.jpg",
+      "title": "Fadaei",
+      "artist": "Fadaei",
+      "catalogTitle": "Fadaei",
+      "catalogArtist": "Fadaei",
+      "metadataUrl": "https://api.deezer.com/artist/5257889",
+      "imageUrl": "https://cdn-images.dzcdn.net/images/artist/f513bbf0f78f7b0c01c1c19cea34dfbe/250x250-000000-80-0-0.jpg",
+      "bytes": 9664
+    },
+    {
+      "kind": "artist",
+      "file": "muse.jpg",
+      "title": "Muse",
+      "artist": "Muse",
+      "catalogTitle": "Muse",
+      "catalogArtist": "Muse",
+      "metadataUrl": "https://api.deezer.com/artist/705",
+      "imageUrl": "https://cdn-images.dzcdn.net/images/artist/cd7c5861be0009d3b75d4d3c069317a7/250x250-000000-80-0-0.jpg",
+      "bytes": 8988
+    }
+  ]
+}

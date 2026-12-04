@@ -127,6 +127,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   const mobilePrimary = nav.slice(0, 4);
   const secondary = nav.slice(4);
+  if (pathname === "/" || pathname === "/wrapped") return <>{children}</>;
   return <Box className="app-shell">
     <aside className="desktop-sidebar">
       <Brand />

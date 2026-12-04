@@ -57,6 +57,8 @@ The generated runtime includes metadata, catalog and people data, graph payloads
 theory results, quality results, and all insight analytics. Regenerate it whenever
 the published dataset changes.
 
+For the animated Wrapped home screen, see the [Rive artwork workflow](docs/rive-workflow.md): editable source, export, the tested splash-flag modification, React integration, and browser validation.
+
 ### Optional: complete reaction data
 
 The export names at most **3 recent reactors per emoji**, so about half of all
