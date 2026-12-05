@@ -5,12 +5,13 @@ const digits = Array.from({ length: 10 }, (_, digit) => formatter.format(digit))
 
 export function RollingStat({ value }: { value: number }) {
   const parts = formatter.formatToParts(value);
+  const formatted = parts.map(part => part.value).join("");
   const number = parts.filter(part => part.type === "integer" || part.type === "fraction")
     .flatMap(part => Array.from(part.value, digit => digits.indexOf(digit)));
   let place = 0;
 
-  return <span className="cw-reel">
-    <span className="cw-reel-value">{formatter.format(value)}</span>
+  return <span className="cw-reel" style={{ "--reel-characters": Array.from(formatted).length } as CSSProperties}>
+    <span className="cw-reel-value">{formatted}</span>
     <span className="cw-reel-display" aria-hidden="true">
       {parts.flatMap(({ type, value: text }, index) => {
         if (type !== "integer" && type !== "fraction") return <span key={index}>{text}</span>;

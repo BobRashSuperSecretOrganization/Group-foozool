@@ -142,10 +142,12 @@ with sync_playwright() as p:
         start: strip.firstElementChild.textContent,
         end: strip.lastElementChild.textContent,
         moves: frames?.[0].transform !== frames?.[1].transform,
-        duration: animation?.effect.getTiming().duration
+        duration: animation?.effect.getTiming().duration,
+        easing: frames?.[0].easing
       };
     })""")
-    assert all(wheel["start"] == "0" and wheel["duration"] < 650 for wheel in wheels), wheels
+    assert all(wheel["start"] == "0" and wheel["duration"] == 3000 for wheel in wheels), wheels
+    assert all(wheel["easing"].startswith("cubic-bezier") for wheel in wheels), wheels
     assert any(wheel["moves"] for wheel in wheels) or group["sharedCount"] == 0
     assert "".join(wheel["end"] for wheel in wheels) == result.replace(",", "")
 

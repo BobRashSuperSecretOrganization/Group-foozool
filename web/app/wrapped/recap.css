@@ -301,6 +301,12 @@
 .cw-deck .cw-stat > .cw-stat-label { display: block; font-weight: 400; line-height: 1.4; letter-spacing: normal; }
 
 .cw-reel { position: relative; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.liner-layout :is(.liner-heading, .liner-body) { container-type: inline-size; }
+.liner-layout .cw-reel {
+  font-size: min(1em, calc((100cqi - 2px) / var(--reel-characters)));
+  letter-spacing: normal;
+}
+.cw-month-count .cw-reel { font-size: inherit; }
 .cw-reel-display { display: none; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -324,10 +330,10 @@
     line-height: 1.12;
     vertical-align: -.16em;
   }
-  .cw-reel-digit { display: block; height: 1.12em; overflow: hidden; }
+  .cw-reel-digit { display: block; height: 1.12em; clip-path: inset(0 -.12em); }
   .cw-reel-strip, .cw-reel-strip > span { display: block; }
   .liner-layout[data-paused="false"] .cw-reel-strip {
-    animation: liner-roll .58s cubic-bezier(.25,.55,.3,1) .19s both;
+    animation: liner-roll 3s cubic-bezier(.4,0,.2,1) .19s both;
   }
   .liner-membership[data-paused="false"] .cw-reel-strip { animation-delay: 0s; }
   .liner-membership[data-paused="false"] [data-roll-ready="false"] .cw-reel-strip { animation-name: none; }
