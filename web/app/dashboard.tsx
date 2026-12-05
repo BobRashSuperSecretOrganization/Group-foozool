@@ -228,7 +228,7 @@ function Select({ label, value, onChange, options }: { label: string; value: str
 }
 
 function SearchField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label className="filter-control search-field"><span>{label}</span><input type="search" value={value} onChange={event => onChange(event.target.value)} /></label>;
+  return <label className="filter-control search-field"><span>{label}</span><input type="search" autoComplete="off" value={value} onChange={event => onChange(event.target.value)} /></label>;
 }
 
 function LookupResult({ type, title, detail, onClick }: { type: string; title: string; detail: string; onClick: () => void }) {
