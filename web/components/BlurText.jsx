@@ -259,16 +259,17 @@ const BlurText = ({
   const stagger = Math.max(0, delay) / 1000;
   const entranceDelay = Math.max(0, startDelay) / 1000;
   const inlineWords = Tag === 'span' && animateBy === 'words';
+  const wholeText = animateBy === 'text';
   const exitDuration = stepDuration * 1.3;
   const exitStagger = stagger * 0.4;
 
-  const words = useMemo(() => text.split(' '), [text]);
+  const words = useMemo(() => wholeText ? [text] : text.split(' '), [text, wholeText]);
 
   const pieces = useMemo(() => {
     const list = [];
     words.forEach((word, w) => {
       const isLast = w === words.length - 1;
-      if (animateBy === 'words') {
+      if (animateBy === 'words' || wholeText) {
         list.push({ word: w, content: isLast || inlineWords ? word : `${word}\u00A0`, key: `word-${w}` });
         return;
       }
@@ -276,7 +277,7 @@ const BlurText = ({
       if (!isLast) list.push({ word: w, content: '\u00A0', key: `space-${w}` });
     });
     return list;
-  }, [words, animateBy, inlineWords]);
+  }, [words, animateBy, inlineWords, wholeText]);
 
   const groups = useMemo(() => {
     const list = words.map(() => []);
@@ -397,7 +398,7 @@ const BlurText = ({
   };
 
   const wordStyle = w => {
-    const layout = inlineWords ? undefined : WORD_STYLE;
+    const layout = inlineWords || wholeText ? undefined : WORD_STYLE;
     if (!focusOnHover) return layout;
     const dimmed = focusWord !== -1 && focusWord !== w;
     return {
@@ -413,7 +414,7 @@ const BlurText = ({
       <Tag
         ref={ref}
         className={className}
-        style={{ display: inlineWords ? undefined : 'flex', flexWrap: 'wrap', color, cursor: trigger === 'click' ? 'pointer' : undefined }}
+        style={{ display: inlineWords || wholeText ? undefined : 'flex', flexWrap: 'wrap', color, cursor: trigger === 'click' ? 'pointer' : undefined }}
         onPointerEnter={trigger === 'hover' ? handleEnter : undefined}
         onClick={trigger === 'click' ? replay : undefined}
       >

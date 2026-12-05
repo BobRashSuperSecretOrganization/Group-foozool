@@ -9,15 +9,17 @@ def expect_sequential_reveal(page, selector):
     page.wait_for_function(
         """selector => {
           const lines = [...document.querySelectorAll(selector)].map(line =>
-            [...line.querySelectorAll('span[aria-hidden="true"]')].map(word => getComputedStyle(word)));
+            [...line.querySelectorAll('span[aria-hidden="true"]')]);
           if (lines.length < 2 || lines.some(line => !line.length)) return false;
-          const revealed = line => line.every(word => word.opacity === '1' && word.filter === 'blur(0px)');
+          if (lines.some(line => line.length !== 1)) throw new Error('Each line must animate as one unit.');
+          const styles = lines.map(([line]) => getComputedStyle(line));
+          const revealed = line => line.opacity === '1' && line.filter === 'blur(0px)';
           for (let i = 1; i < lines.length; i++) {
-            if (lines[i].some(word => Number(word.opacity) > 0) && !revealed(lines[i - 1])) {
+            if (Number(styles[i].opacity) > 0 && !revealed(styles[i - 1])) {
               throw new Error('A story line started before the previous line finished.');
             }
           }
-          return lines.every(revealed);
+          return styles.every(revealed);
         }""",
         arg=selector,
         timeout=12000,
@@ -39,18 +41,18 @@ with sync_playwright() as p:
     background = page.locator(".liner-background")
     motion = background.locator(".cw-recap-motion")
     content = page.locator(".liner-layout")
-    words = ".liner-beat span[aria-hidden='true']"
+    pieces = ".liner-beat span[aria-hidden='true']"
     expect(motion).to_have_attribute("data-motion", "playing", timeout=25000)
     expect(content).to_be_hidden()
     page.wait_for_function(
         """selector => {
-          const words = document.querySelectorAll(selector);
-          if (!words.length) return false;
-          const first = getComputedStyle(words[0]);
-          const last = getComputedStyle(words[words.length - 1]);
+          const lines = document.querySelectorAll(selector);
+          if (lines.length !== 3) return false;
+          const first = getComputedStyle(lines[0]);
+          const last = getComputedStyle(lines[lines.length - 1]);
           return Number(first.opacity) > 0 && parseFloat(first.filter.slice(5)) > 0 && last.opacity === '0';
         }""",
-        arg=words,
+        arg=pieces,
     )
 
     canvas = motion.locator("canvas")
@@ -152,6 +154,8 @@ with sync_playwright() as p:
     expect(page.locator(".liner-first-share")).to_contain_text(group["firstShare"]["title"])
     expect(content).to_have_attribute("data-paused", "false")
     assert canvas.evaluate("(el, original) => el === original", original_canvas)
+    progress.nth(4).click()
+    expect(page.locator(pieces)).to_have_count(6)  # Single-line lead-ins still reveal by word.
     progress.nth(3).click()
     expect(background).to_have_attribute("data-background", "shares")
 
@@ -167,7 +171,7 @@ with sync_playwright() as p:
     assert page.locator(".liner-layout").evaluate("el => el.scrollWidth <= el.clientWidth")
     page.emulate_media(reduced_motion="reduce")
     expect(canvas).to_have_count(0)
-    expect(page.locator(words)).to_have_count(0)
+    expect(page.locator(pieces)).to_have_count(0)
     expect(page.locator(".liner-beat").first).to_be_visible()
     progress.nth(3).click()
     expect(reel.locator(".cw-reel-value")).to_have_text(result)

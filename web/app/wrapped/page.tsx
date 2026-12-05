@@ -50,15 +50,16 @@ const storyHeadingBlur: Record<'personal' | 'group', Record<string, Partial<Head
 function Logo({ large = false }: { large?: boolean }) {
   return <Image className={`cw-logo${large ? " cw-logo-large" : ""}`} src="/compusic-logo-no-bg.png" alt="Compusic" width={large ? 160 : 56} height={large ? 160 : 56} priority />;
 }
-function RevealText({ text, className, animate, startDelay, settings = defaultHeadingBlur }: {
+function RevealText({ text, className, animate, startDelay, wholeLine = false, settings = defaultHeadingBlur }: {
   text: string;
   className?: string;
   animate: boolean;
   startDelay: number;
+  wholeLine?: boolean;
   settings?: HeadingBlur;
 }) {
   if (!animate) return <span className={className}>{text}</span>;
-  return <BlurText as="span" text={text} className={className} trigger="load" startDelay={startDelay} {...settings} />;
+  return <BlurText as="span" text={text} className={className} trigger="load" startDelay={startDelay} animateBy={wholeLine ? 'text' : 'words'} {...settings} />;
 }
 
 function StoryHeading({ lines, className, animate, settings }: {
@@ -67,15 +68,9 @@ function StoryHeading({ lines, className, animate, settings }: {
   animate: boolean;
   settings: HeadingBlur;
 }) {
-  let startDelay = 0;
   return <h1 aria-label={lines.join(' ')}>
-    {lines.map((line, i) => {
-      const lineDelay = startDelay;
-      const words = line.split(' ').length;
-      const lastRank = settings.staggerFrom === 'center' ? Math.floor((words - 1) / 2) : words - 1;
-      startDelay += lastRank * Math.max(0, settings.delay) + 2 * settings.stepDuration * 1000;
-      return <RevealText key={i} text={line} className={className} animate={animate} startDelay={lineDelay} settings={settings} />;
-    })}
+    {lines.map((line, i) => <RevealText key={i} text={line} className={className} animate={animate}
+      startDelay={i * settings.stepDuration * 2000} wholeLine={lines.length > 1} settings={settings} />)}
   </h1>;
 }
 
@@ -655,9 +650,9 @@ export default function WrappedPage() {
         <div className="cw-picker-layout">
           <div className="cw-picker-copy">
             <h1 data-waiting={!reducedMotion && !pickerEntranceStarted ? "" : undefined}>
-              <RevealText text="Get Your" className="cw-picker-title-prefix" animate={revealPickerTitle} startDelay={0} />
+              <RevealText text="Get Your" className="cw-picker-title-prefix" animate={revealPickerTitle} startDelay={0} wholeLine />
               <br />
-              <RevealText text="Wrapped." animate={revealPickerTitle} startDelay={2 * defaultHeadingBlur.delay} />
+              <RevealText text="Wrapped." animate={revealPickerTitle} startDelay={defaultHeadingBlur.stepDuration * 2000} wholeLine />
             </h1>
             <div className="cw-search-content">
               <form className="cw-search" onSubmit={e => { e.preventDefault(); if (active >= 0 && candidates[active]) void lookup(candidates[active]); }}>
