@@ -324,11 +324,22 @@
     clip-path: inset(50%);
   }
   .liner-layout[data-paused="false"] .cw-reel-display {
+    position: relative;
     display: inline-flex;
     height: 1.12em;
     align-items: flex-start;
     line-height: 1.12;
     vertical-align: -.16em;
+    mask: linear-gradient(transparent, #000 14%, #000 86%, transparent)
+      center / calc(100% + .24em) 100% no-repeat no-clip;
+  }
+  .cw-reel-display::after {
+    content: '';
+    position: absolute;
+    inset: 0 -.12em;
+    pointer-events: none;
+    backdrop-filter: blur(clamp(1px, .035em, 6px));
+    mask-image: linear-gradient(#000, transparent 20%, transparent 80%, #000);
   }
   .cw-reel-digit { display: block; height: 1.12em; clip-path: inset(0 -.12em); }
   .cw-reel-strip, .cw-reel-strip > span { display: block; }
