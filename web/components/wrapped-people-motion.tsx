@@ -6,7 +6,11 @@ import { Alignment, Fit, Layout, RuntimeLoader, useRive } from "@rive-app/react-
 RuntimeLoader.setWasmUrl("/rive/rive.wasm");
 RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm");
 
-export default function WrappedPeopleMotion({ arriving, onEntranceComplete }: { arriving: boolean; onEntranceComplete: () => void }) {
+export default function WrappedPeopleMotion({ arriving, onEntranceStart, onEntranceComplete }: {
+  arriving: boolean;
+  onEntranceStart: () => void;
+  onEntranceComplete: () => void;
+}) {
   const [failed, setFailed] = useState(false);
   const surface = useRef<HTMLDivElement>(null);
   const { rive, RiveComponent } = useRive({
@@ -23,6 +27,7 @@ export default function WrappedPeopleMotion({ arriving, onEntranceComplete }: { 
     const incoming = surface.current?.parentElement;
     const layout = incoming?.closest(".cw-picker-layout");
     if (!incoming || !layout) return;
+    onEntranceStart();
     layout.setAttribute("data-camera-moving", "");
     const target = incoming.getBoundingClientRect();
     const from = `translate(${window.innerWidth / 2 - target.left - target.width / 2}px, ${window.innerHeight / 2 - target.top - target.height / 2}px) scale(1.8)`;
@@ -38,7 +43,7 @@ export default function WrappedPeopleMotion({ arriving, onEntranceComplete }: { 
       animation.cancel();
       restoreOverflow();
     };
-  }, [rive, failed, arriving, onEntranceComplete]);
+  }, [rive, failed, arriving, onEntranceStart, onEntranceComplete]);
 
   useEffect(() => {
     if (!rive) return;

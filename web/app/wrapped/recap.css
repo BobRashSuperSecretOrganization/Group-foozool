@@ -59,6 +59,27 @@
   color: var(--ink);
 }
 .cw-deck .cw-story-toolbar > button { margin-inline-start: auto; }
+.cw-deck .cw-story-toolbar > .cw-now-playing {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(42%, 340px);
+  min-height: 44px;
+  padding: 4px 14px 4px 7px;
+  margin: 0;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: #261b26ed;
+  color: var(--ink);
+  font: 650 14px/1.2 var(--font-allo), Arial, sans-serif;
+}
+.cw-deck .cw-now-playing:hover { background: #39283a; }
+.cw-deck .cw-now-playing .cw-play-icon { width: 26px; height: 26px; flex: none; }
+.cw-deck .cw-now-playing bdi { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cw-deck .cw-brand { gap: 6px; }
 .cw-deck .cw-brand-title { font-size: 24px; font-weight: 800; letter-spacing: -.055em; }
 .cw-deck .cw-icon-button { border: 1px solid var(--rule); background: transparent; color: var(--ink); }
@@ -158,7 +179,18 @@
 .cw-deck .cw-ranking li::before { width: 1.35em; font-size: 14px; color: var(--pink); font-variant-numeric: tabular-nums; }
 .cw-deck .cw-ranking li > span { font-size: clamp(18px, 1.85vw, 32px); line-height: 1.12; letter-spacing: -.035em; }
 .cw-deck .cw-ranking small { color: var(--subtle); font-size: 12px; letter-spacing: normal; }
-.cw-deck .cw-ranking li > .rank-art { position: relative; display: block; flex: 0 0 auto; width: clamp(40px, 4vw, 66px); aspect-ratio: 1; overflow: hidden; background: #412e37; }
+.cw-deck .cw-ranking li > :is(.rank-art, .cw-play-cover) { position: relative; display: block; flex: 0 0 auto; width: clamp(44px, 4vw, 66px); aspect-ratio: 1; }
+.cw-deck .cw-ranking .rank-art { display: block; overflow: hidden; background: #412e37; }
+.cw-deck .cw-ranking .cw-play-cover .rank-art { position: absolute; inset: 0; }
+.cw-deck .cw-play-track { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 12px; color: var(--ink); background: transparent; border: 1px solid var(--rule); font: inherit; cursor: pointer; }
+.cw-deck .cw-play-cover { padding: 0; border: 0; }
+.cw-deck .cw-hit .cw-play-track { margin-top: 16px; }
+.cw-deck .cw-play-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: #271722; background: var(--pink); }
+.cw-deck .cw-play-cover .cw-play-icon { position: absolute; inset: 0; margin: auto; }
+.cw-deck .cw-play-spinner { width: 15px; height: 15px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: cw-play-spin .7s linear infinite; }
+@keyframes cw-play-spin { to { transform: rotate(1turn); } }
+.cw-deck .cw-play-track:hover .cw-play-icon { background: #fff1f7; }
+.cw-deck .cw-footnote a { text-decoration: underline; text-underline-offset: .15em; }
 .cw-deck .rank-art img {
   position: absolute;
   inset: 0;
@@ -210,6 +242,11 @@
   .cw-deck .cw-ranking li > span { font-size: 18px; }
   .cw-deck .cw-ranking small { font-size: 11px; }
   .cw-deck .cw-recap-stats b { font-size: 44px; }
+}
+
+@media (max-width: 520px) {
+  .cw-deck .cw-story-toolbar:has(.cw-now-playing) .cw-brand-title { display: none; }
+  .cw-deck .cw-story-toolbar > .cw-now-playing { max-width: calc(100% - 108px); font-size: 13px; }
 }
 
 /* Small-run record labels for selections without a matching photo or sleeve. */

@@ -71,6 +71,12 @@ reactions are anonymous counts. To get every reactor (with timestamp):
 
 Then open the Theory page and switch on **Use all posts**.
 
+### Wrapped story previews
+
+Top Songs and Biggest Hit can play 30-second Deezer previews for matched tracks.
+The Wrapped build includes the Deezer track IDs. On play, Next.js looks up the
+preview URL and redirects the browser to Deezer's CDN, which serves the audio.
+
 ## Pipeline
 
 | Step | What it does | Source of truth |

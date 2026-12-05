@@ -11,36 +11,115 @@ import IosShareRounded from "@mui/icons-material/IosShareRounded";
 import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import BlurText from "../../components/BlurText";
 import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
-import { createStories } from "./stories";
+import { createStories, storyTrack } from "./stories";
+import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
+import { recapArtwork, storyPoster } from "./story-assets";
+import { PersonalLoading } from "./personal-loading";
 import { playStoryCut, playStoryOutro, storyMotionEnabled, waitForStorySplice } from "./story-transition";
 import "./wrapped.css";
 import "./recap.css";
 import "./picker.css";
 
 const count = (n: number) => n.toLocaleString();
+type HeadingBlur = {
+  effect: 'blur' | 'zoom' | 'tilt' | 'focus' | 'drift';
+  direction: 'top' | 'bottom' | 'left' | 'right';
+  blur: number;
+  distance: number;
+  delay: number;
+  stepDuration: number;
+  staggerFrom: 'start' | 'end' | 'center' | 'random';
+};
+
+const defaultHeadingBlur: HeadingBlur = {
+  effect: 'blur',
+  direction: 'top',
+  blur: 9,
+  distance: 18,
+  delay: 360,
+  stepDuration: 0.4,
+  staggerFrom: 'start',
+};
+
+// Use the full screen ID, e.g. 'lead-welcome' for the lead-in and 'welcome' for the result.
+const storyHeadingBlur: Record<'personal' | 'group', Record<string, Partial<HeadingBlur>>> = {
+  personal: {},
+  group: {},
+};
+
 function Logo({ large = false }: { large?: boolean }) {
   return <Image className={`cw-logo${large ? " cw-logo-large" : ""}`} src="/compusic-logo-no-bg.png" alt="Compusic" width={large ? 160 : 56} height={large ? 160 : 56} priority />;
 }
-function StoryText({ text, className, animate, startDelay }: {
+function RevealText({ text, className, animate, startDelay, settings = defaultHeadingBlur }: {
   text: string;
-  className: string;
+  className?: string;
   animate: boolean;
   startDelay: number;
+  settings?: HeadingBlur;
 }) {
   if (!animate) return <span className={className}>{text}</span>;
-  return <BlurText as="span" text={text} className={className} trigger="load" delay={55}
-    startDelay={startDelay} stepDuration={0.23} blur={9} distance={18} />;
+  return <BlurText as="span" text={text} className={className} trigger="load" startDelay={startDelay} {...settings} />;
+}
+
+function StoryHeading({ lines, className, animate, settings }: {
+  lines: string[];
+  className: string;
+  animate: boolean;
+  settings: HeadingBlur;
+}) {
+  let startDelay = 0;
+  return <h1 aria-label={lines.join(' ')}>
+    {lines.map((line, i) => {
+      const lineDelay = startDelay;
+      const words = line.split(' ').length;
+      const lastRank = settings.staggerFrom === 'center' ? Math.floor((words - 1) / 2) : words - 1;
+      startDelay += lastRank * Math.max(0, settings.delay) + 2 * settings.stepDuration * 1000;
+      return <RevealText key={i} text={line} className={className} animate={animate} startDelay={lineDelay} settings={settings} />;
+    })}
+  </h1>;
 }
 
 const HomeMotion = dynamic(() => import("../../components/wrapped-covers-motion"), { ssr: false });
 const PeopleMotion = dynamic(() => import("../../components/wrapped-people-motion"), { ssr: false });
 
 const RecapMotion = dynamic(() => import("../../components/wrapped-recap-motion"), { ssr: false });
+const personalLoadingMinimum = 4000;
+const personalLoadingMaximum = 10000;
+const personalLoadingFade = 220;
+
+async function preparePersonalRecap(signal: AbortSignal) {
+  const motion = storyMotionEnabled();
+  if (motion) void import('../../components/wrapped-recap-motion').catch(() => {});
+  async function loadAsset(url: string) {
+    try {
+      const response = await fetch(url, { signal });
+      if (response.ok) return await response.arrayBuffer();
+    } catch { /* The story can continue with its built-in background. */ }
+  }
+  const [, buffer] = await Promise.all([loadAsset(storyPoster('lead-welcome')), motion ? loadAsset(recapArtwork) : undefined]);
+  return { buffer, fallback: motion && !buffer };
+}
+
+function waitForTimeout(duration: number, signal: AbortSignal) {
+  if (duration <= 0 || signal.aborted) return Promise.resolve();
+  return new Promise<void>(resolve => {
+    const timer = window.setTimeout(finish, duration);
+    function finish() {
+      window.clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    }
+    signal.addEventListener('abort', finish, { once: true });
+  });
+}
 
 export default function WrappedPage() {
   const [screen, setScreen] = useState<'home' | 'search'>('home');
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [pendingPerson, setPendingPerson] = useState<Person | null>(null);
+  const [openingPreviewId, setOpeningPreviewId] = useState<number>();
+  const storyAudio = useRef<StoryAudioHandle>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const [searchError, setSearchError] = useState("");
@@ -49,9 +128,11 @@ export default function WrappedPage() {
   const [active, setActive] = useState(-1);
   const [data, setData] = useState<Wrapped | null>(null);
   const [entering, setEntering] = useState(false);
+  const [pickerEntranceStarted, setPickerEntranceStarted] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [readyBackground, setReadyBackground] = useState<string | null>(null);
   const [backgroundFailed, setBackgroundFailed] = useState(false);
+  const [recapBuffer, setRecapBuffer] = useState<ArrayBuffer>();
   const stories = useMemo(() => data ? createStories(data) : [], [data]);
   const total = stories.length;
   const [step, setStep] = useState(0);
@@ -81,6 +162,7 @@ export default function WrappedPage() {
   const motionPrepared = useCallback(() => setMotionState('ready'), []);
   const motionFailed = useCallback(() => setMotionState('failed'), []);
   const recapFailed = useCallback(() => setBackgroundFailed(true), []);
+  const startPickerEntrance = useCallback(() => setPickerEntranceStarted(true), []);
   const focusSearchAfterEntrance = useCallback(() => {
     // Keep touch keyboards closed, and do not steal focus after another interaction.
     if (navigator.maxTouchPoints === 0 && matchMedia('(hover: hover) and (pointer: fine)').matches && document.activeElement === document.body) {
@@ -215,15 +297,20 @@ export default function WrappedPage() {
     storyNavigation.current?.controller.abort();
     const navigation = { controller: new AbortController(), target: step };
     storyNavigation.current = navigation;
-    if (storyMotionEnabled() && !document.hidden) {
+    const animateStory = !document.hidden && storyMotionEnabled();
+    const audio = deck.current?.querySelector('audio');
+    const fadeOnly = !document.hidden && audio && !audio.paused && audio.volume > 0 && audio.volume < 1;
+    if (animateStory || fadeOnly) {
       flushSync(() => setLeaving(true));
-      await playStoryOutro(storyParts(), navigation.controller.signal);
+      if (animateStory) await playStoryOutro(storyParts(), navigation.controller.signal);
+      else await waitForTimeout(fadeOutDuration + 40, navigation.controller.signal);
     }
     if (navigation.controller.signal.aborted) return;
     storyNavigation.current = null;
     closingStory.current = false;
     setLeaving(false);
     setBackgroundFailed(false);
+    setRecapBuffer(undefined);
     selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setNotice('');
     if (screen === 'search') setTimeout(focusSearchAfterEntrance, 0);
   }
@@ -237,27 +324,91 @@ export default function WrappedPage() {
     }
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, [data, total, entering, step]);
-  async function enterFromPicker(wrapped: Wrapped, signal: AbortSignal) {
-    const parts = Array.from(deck.current?.querySelectorAll('.cw-picker-copy h1, .cw-search-content, .cw-picker-art') ?? []);
-    await playStoryCut(storyWipe.current, 1, parts, () => {
+  async function enterFromPicker(wrapped: Wrapped, signal: AbortSignal, artwork?: { buffer?: ArrayBuffer; fallback: boolean }) {
+    const swap = () => {
       input.current?.blur();
+      setPendingPerson(null);
+      setPickerEntranceStarted(false);
+      setRecapBuffer(artwork?.buffer);
+      setBackgroundFailed(artwork?.fallback ?? false);
       setData(wrapped);
       setStep(0);
-    }, signal);
+    };
+    if (artwork) {
+      await fadePersonalLoading(signal);
+      if (!signal.aborted) flushSync(swap);
+    } else {
+      const parts = Array.from(deck.current?.querySelectorAll('.cw-picker-copy h1, .cw-search-content, .cw-picker-art') ?? []);
+      await playStoryCut(storyWipe.current, 1, parts, swap, signal);
+    }
+  }
+  function focusMember(person: Person) {
+    const index = candidates.findIndex(candidate => candidate.id === person.id);
+    requestAnimationFrame(() => document.getElementById(`cw-member-${index}`)?.querySelector('button')?.focus());
+  }
+  function fadePersonalLoading(signal: AbortSignal) {
+    const content = deck.current?.querySelector('.cw-person-loading');
+    return playStoryOutro(content ? [content] : [], signal, personalLoadingFade);
+  }
+  async function returnToPicker(person: Person, signal: AbortSignal) {
+    await fadePersonalLoading(signal);
+    if (signal.aborted) return;
+    flushSync(() => { setPendingPerson(null); setLoading(false); });
+    focusMember(person);
+  }
+  function cancelLookup() {
+    if (!pendingPerson) return;
+    selection.current?.abort();
+    setOpeningPreviewId(undefined);
+    const controller = new AbortController(); selection.current = controller;
+    void returnToPicker(pendingPerson, controller.signal);
   }
   async function lookup(person: Person) {
     selection.current?.abort();
     const controller = new AbortController(); selection.current = controller;
-    setLoading(true); setError('');
+    const startedAt = performance.now();
+    const preparationBudget = personalLoadingMaximum - (storyMotionEnabled() ? personalLoadingFade : 0);
+    const deadline = AbortSignal.timeout(preparationBudget);
+    const preparationSignal = AbortSignal.any([controller.signal, deadline]);
+    input.current?.blur();
+    flushSync(() => {
+      setOpeningPreviewId(undefined);
+      setPendingPerson(person);
+      setLoading(true); setError('');
+    });
+    storyAudio.current?.prime();
+    let opened = false;
     try {
-      const response = await fetch(`/api/wrapped?id=${encodeURIComponent(person.id)}`, { signal: controller.signal });
+      const response = await fetch(`/api/wrapped?id=${encodeURIComponent(person.id)}`, { signal: preparationSignal });
       if (!response.ok) throw new Error('Couldn’t load your year. Select your name to try again.');
       const result: WrappedResponse = await response.json();
       if (controller.signal.aborted) return;
-      if (result.status === 'ok') await enterFromPicker(result.wrapped, controller.signal);
+      if (result.status === 'ok') {
+        const previewId = storyTrack(result.wrapped, 'welcome')?.deezerId;
+        setOpeningPreviewId(previewId);
+        const artwork = await preparePersonalRecap(preparationSignal);
+        await waitForTimeout(personalLoadingMinimum - (performance.now() - startedAt), controller.signal);
+        if (controller.signal.aborted) return;
+        if (previewId) await Promise.race([
+          storyAudio.current?.playOpening(previewId),
+          waitForTimeout(preparationBudget - (performance.now() - startedAt), preparationSignal),
+        ]);
+        if (controller.signal.aborted) return;
+        await enterFromPicker(result.wrapped, controller.signal, artwork);
+        opened = true;
+      }
       else if ('message' in result) setError(result.message);
-    } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Please try again.'); }
-    finally { if (!controller.signal.aborted) setLoading(false); }
+    } catch (e) {
+      if (!controller.signal.aborted) setError(deadline.aborted
+        ? 'Your Wrapped took too long to load. Select your name to try again.'
+        : e instanceof Error ? e.message : 'Please try again.');
+    }
+    finally {
+      if (!controller.signal.aborted) {
+        if (opened) setLoading(false);
+        else await returnToPicker(person, controller.signal);
+      }
+    }
   }
   async function enterFromHome(wrapped?: Wrapped, activeSelection?: AbortController) {
     if (!activeSelection) selection.current?.abort();
@@ -362,8 +513,11 @@ export default function WrappedPage() {
     closingStory.current = false;
     setLeaving(false);
     setBackgroundFailed(false);
+    setRecapBuffer(undefined);
+    setPendingPerson(null);
     selection.current?.abort(); setEntering(false); setLoading(false); setData(null);
     setHomeDeparting(false);
+    setPickerEntranceStarted(false);
     setTransitionFrame(null);
     setArtworkVersion(version => version + 1);
     setScreen('home'); setError(''); setNotice('');
@@ -371,7 +525,8 @@ export default function WrappedPage() {
   async function groupWrapped() {
     selection.current?.abort();
     const controller = new AbortController(); selection.current = controller;
-    setLoading(true); setError('');
+    flushSync(() => { setLoading(true); setError(''); });
+    storyAudio.current?.prime();
     try {
       const response = await fetch('/api/wrapped?group=1', { signal: controller.signal });
       if (!response.ok) throw new Error('Couldn’t load the group’s year. Try again.');
@@ -390,6 +545,7 @@ export default function WrappedPage() {
   }
   function changeName(value: string) {
     searchVersion.current++; selection.current?.abort();
+    setPendingPerson(null);
     setName(value); setCandidates([]); setMatchCount(0); setActive(-1);
     setError(''); setSearchError(''); setLoading(false); setSearching(Boolean(value.trim()));
   }
@@ -405,11 +561,12 @@ export default function WrappedPage() {
   const lead = story && "leadsTo" in story ? story : null;
   const result = story && "share" in story ? story : null;
   const chapterId = lead?.leadsTo ?? result?.id;
-  const titleLines = typeof result?.title === 'string' ? result.title.split('\n') : null;
+  const storyLines = lead?.beats ?? (typeof result?.title === 'string' ? result.title.split('\n') : null);
   const waitingForBackground = entering || (!reducedMotion && !backgroundFailed && readyBackground !== story?.id);
+  const revealPickerTitle = !reducedMotion && pickerEntranceStarted;
   const feature = chapterId === 'welcome' || chapterId === 'shares' || chapterId === 'standout'
     || (chapterId === 'received' && data?.scope === 'group');
-  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
+  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${pendingPerson ? ' cw-preparing' : ''}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     {((!data && screen === 'home') || entering) && <div ref={artwork} className="cw-home-art" aria-hidden="true" style={transitionFrame ? { position: 'fixed', ...transitionFrame, right: 'auto', transform: 'none', zIndex: 40, pointerEvents: 'none' } : undefined}>
@@ -425,7 +582,7 @@ export default function WrappedPage() {
       ref={deck}
       tabIndex={data ? -1 : undefined}
       inert={!openingComplete}
-      className={`cw-story ${story ? `story-${chapterId}${lead ? ' story-lead' : ''}${entering ? ' cw-entering' : ''}` : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`}
+      className={`cw-story ${story ? `story-${chapterId}${lead ? ' story-lead' : ''}${entering ? ' cw-entering' : ''}` : pendingPerson ? 'cw-person-loading-page' : screen === 'home' ? 'cw-entry' : `cw-search-page${entering ? ' cw-entering' : ''}`}`}
       onPointerDown={event => {
         if (!event.isPrimary) return;
         pointer.current = null;
@@ -447,12 +604,16 @@ export default function WrappedPage() {
           move(event.clientX < bounds.left + bounds.width / 2 ? -1 : 1);
         }
       }}
-      aria-label={data ? `${data.person.name}’s Wrapped` : 'Find your Compusic Wrapped'}
+      aria-label={data ? `${data.person.name}’s Wrapped` : pendingPerson ? 'Preparing your Wrapped' : 'Find your Compusic Wrapped'}
     >
+      <StoryAudio key={data?.scope === 'group' ? 'group' : data?.person.id ?? pendingPerson?.id ?? (loading ? 'group' : undefined)}
+        track={data ? storyTrack(data, chapterId) : null} ref={storyAudio}
+        preparing={loading && !data} preloadId={pendingPerson ? openingPreviewId : undefined}
+        storyId={story?.id} suspended={entering || leaving}>
       {data && story ? <>
         <div className="liner-background" data-background={story.id} data-leaving={leaving} aria-hidden="true">
-          <div className="liner-poster" style={{ backgroundImage: `url("/rive/recap-stories/${story.id}.webp")` }} />
-          {!reducedMotion && !backgroundFailed && <RecapMotion paused={entering} leaving={leaving} storyId={story.id}
+          <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(story.id)}")` }} />
+          {!reducedMotion && !backgroundFailed && <RecapMotion buffer={recapBuffer} paused={entering} leaving={leaving} storyId={story.id}
             onIntroComplete={setReadyBackground} onError={recapFailed} />}
         </div>
         <nav className="cw-story-progress" aria-label="Stories">
@@ -460,23 +621,21 @@ export default function WrappedPage() {
         </nav>
         <header className="cw-story-toolbar">
           <a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a>
+          {!entering && <NowPlaying />}
           {result && result.id !== 'welcome' && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
         </header>
         <div ref={storyContent} className={`cw-story-content liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={waitingForBackground} aria-live="polite">
           <div className="liner-heading" key={'heading-' + story.id}>
-            {lead ? <h1 aria-label={lead.beats.join(' ')}>
-              {lead.beats.map((beat, i) => <StoryText key={beat} text={beat} className="liner-beat"
-                animate={!waitingForBackground && !reducedMotion} startDelay={i * 220} />)}
-            </h1> : titleLines ? <h1 aria-label={titleLines.join(' ')}>
-              {titleLines.map((line, i) => <StoryText key={i} text={line}
-                className={result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
-                animate={!waitingForBackground && !reducedMotion} startDelay={i * 150} />)}
-            </h1> : <h1 className="liner-stat-heading">{result?.title}</h1>}
+            {storyLines ? <StoryHeading lines={storyLines}
+              className={lead ? 'liner-beat' : result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
+              settings={{ ...defaultHeadingBlur, ...storyHeadingBlur[data.scope ?? 'personal'][story.id] }}
+              animate={!waitingForBackground && !reducedMotion} />
+              : <h1 className="liner-stat-heading">{result?.title}</h1>}
           </div>
           {result?.body && <div className="liner-body" key={'body-' + story.id}>{result.body}</div>}
         </div>
         {notice && <p className="liner-notice" role="status">{notice}</p>}
-      </> : screen === 'home' ? <div className="cw-entry-content">
+      </> : pendingPerson ? <PersonalLoading name={pendingPerson.name} onCancel={cancelLookup} /> : screen === 'home' ? <div className="cw-entry-content">
         <header className="cw-home-header">
           <div className="cw-home-brand"><Logo large /><span>Compusic</span></div>
         </header>
@@ -493,7 +652,11 @@ export default function WrappedPage() {
         <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a></header>
         <div className="cw-picker-layout">
           <div className="cw-picker-copy">
-            <h1><span>Get Your</span><br />Wrapped.</h1>
+            <h1 data-waiting={!reducedMotion && !pickerEntranceStarted ? "" : undefined}>
+              <RevealText text="Get Your" className="cw-picker-title-prefix" animate={revealPickerTitle} startDelay={0} />
+              <br />
+              <RevealText text="Wrapped." animate={revealPickerTitle} startDelay={2 * defaultHeadingBlur.delay} />
+            </h1>
             <div className="cw-search-content">
               <form className="cw-search" onSubmit={e => { e.preventDefault(); if (active >= 0 && candidates[active]) void lookup(candidates[active]); }}>
                 <div className="cw-input"><SearchRounded /><input ref={input} id="telegram-name" aria-label="Name on Telegram" type="text" role="combobox" aria-autocomplete="list" aria-expanded={candidates.length > 0} aria-controls="cw-members" aria-activedescendant={active >= 0 ? `cw-member-${active}` : undefined} aria-describedby="cw-search-status" autoComplete="off" autoCapitalize="none" spellCheck={false} value={name} onChange={e => changeName(e.target.value)} onKeyDown={e => {
@@ -512,10 +675,11 @@ export default function WrappedPage() {
           <div className="cw-picker-art" aria-hidden="true">
             {reducedMotion
               ? <img className="cw-people-poster" src={process.env.NEXT_PUBLIC_WRAPPED_PEOPLE_POSTER || "/rive/wrapped-people-still.png"} alt="" />
-              : <PeopleMotion arriving={entering} onEntranceComplete={focusSearchAfterEntrance} />}
+              : <PeopleMotion arriving={entering} onEntranceStart={startPickerEntrance} onEntranceComplete={focusSearchAfterEntrance} />}
           </div>
         </div>
       </>}
+      </StoryAudio>
       <div ref={storyWipe} className="cw-story-wipe" aria-hidden="true" />
     </section>
   </main>;

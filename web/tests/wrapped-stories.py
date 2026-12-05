@@ -4,6 +4,26 @@ import sys
 
 from playwright.sync_api import expect, sync_playwright
 
+
+def expect_sequential_reveal(page, selector):
+    page.wait_for_function(
+        """selector => {
+          const lines = [...document.querySelectorAll(selector)].map(line =>
+            [...line.querySelectorAll('span[aria-hidden="true"]')].map(word => getComputedStyle(word)));
+          if (lines.length < 2 || lines.some(line => !line.length)) return false;
+          const revealed = line => line.every(word => word.opacity === '1' && word.filter === 'blur(0px)');
+          for (let i = 1; i < lines.length; i++) {
+            if (lines[i].some(word => Number(word.opacity) > 0) && !revealed(lines[i - 1])) {
+              throw new Error('A story line started before the previous line finished.');
+            }
+          }
+          return lines.every(revealed);
+        }""",
+        arg=selector,
+        timeout=12000,
+    )
+
+
 url = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000"
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome")
@@ -67,8 +87,7 @@ with sync_playwright() as p:
     )
     assert canvas.evaluate(grain_patch) == paper_pixels
     assert canvas.evaluate("el => Math.abs(el.clientWidth - el.closest('section').clientWidth) < 2")
-    expect(page.locator(words).last).to_have_css("opacity", "1")
-    expect(page.locator(words).last).to_have_css("filter", "blur(0px)")
+    expect_sequential_reveal(page, ".liner-beat")
     expect(page.get_by_role("heading", name="One chat. A year of music. Everyone who pressed send.")).to_be_visible()
 
     progress = page.get_by_role("navigation", name="Stories").get_by_role("button")
@@ -105,6 +124,9 @@ with sync_playwright() as p:
     assert canvas.evaluate("(el, original) => el === original", original_canvas)
     assert canvas.evaluate(thumb) != frame
     expect(page.locator(".cw-story-wipe")).to_be_hidden()
+    progress.nth(1).click()
+    expect(page.get_by_role("heading", name="Our year, in music.")).to_be_visible()
+    expect_sequential_reveal(page, ".liner-title-line")
     progress.nth(3).click()
     result = f'{group["sharedCount"]:,}'
     reel = page.locator("h1 .cw-reel")

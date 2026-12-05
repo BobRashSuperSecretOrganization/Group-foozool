@@ -1,0 +1,249 @@
+"""Exercise Wrapped track playback with a local audio fixture and Next dev."""
+import io
+import json
+import re
+import sys
+import wave
+from pathlib import Path
+from time import monotonic
+
+from playwright.sync_api import expect, sync_playwright
+
+url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:3000'
+buffer = io.BytesIO()
+with wave.open(buffer, 'wb') as audio:
+    audio.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
+    audio.writeframes(b'\0\0' * 48000)
+wrapped_data = Path(__file__).resolve().parents[1] / 'data/runtime/wrapped-2026.json'
+person = next(entry['person'] for entry in json.loads(wrapped_data.read_text())['people']
+              if entry['biggestHit'] and not entry['hitMerged'])
+
+
+def add_audio(route):
+    response = route.fetch()
+    payload = response.json()
+    for index, track in enumerate(payload['wrapped']['tracks'][:3]):
+        track['deezerId'] = 100 + index
+    payload['wrapped']['tracks'][3].pop('deezerId', None)
+    route.fulfill(response=response, json=payload)
+
+
+def add_hit_audio(route, opening_id):
+    response = route.fetch()
+    payload = response.json()
+    for track in payload['wrapped']['tracks']:
+        track.pop('deezerId', None)
+    payload['wrapped']['tracks'][0]['deezerId'] = opening_id
+    payload['wrapped']['biggestHit']['deezerId'] = 100
+    route.fulfill(response=response, json=payload)
+
+
+def hold_preview(page, track_id, start):
+    pattern = f'**/api/wrapped/preview?id={track_id}'
+    pending = []
+    page.route(pattern, lambda route: pending.append(route), times=1)
+    with page.expect_request(pattern):
+        start()
+    return pending
+
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(channel='chrome')
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
+    page.add_init_script("""window.previewVolumes = [];
+      window.openingFade = null;
+      // Model browsers that grant playback permission to the specific element used during a gesture.
+      const unlocked = new WeakSet();
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        if (window.event?.isTrusted && ['click', 'submit'].includes(window.event.type)) unlocked.add(this);
+        if (!unlocked.has(this)) return Promise.reject(new DOMException('Gesture required', 'NotAllowedError'));
+        return play.call(this);
+      };
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (keyframes, options) {
+        if (this.matches('.cw-person-loading') && keyframes.opacity?.[1] === 0) {
+          const audio = document.querySelector('audio');
+          window.openingFade = audio && {
+            src: audio.getAttribute('src'),
+            playing: !audio.paused && audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA,
+          };
+        }
+        return animate.call(this, keyframes, options);
+      };
+      document.addEventListener('volumechange', event => {
+        const audio = event.target;
+        if (audio instanceof HTMLAudioElement) window.previewVolumes.push([audio.getAttribute('src'), audio.volume, audio.paused]);
+      }, true);""")
+    page.route('**/api/wrapped?group=1', add_audio)
+    page.route('**/api/wrapped/preview?id=*', lambda route: route.fulfill(
+        status=404 if route.request.url.endswith('id=102') else 200,
+        body=buffer.getvalue(), content_type='audio/wav',
+    ))
+    page.goto(f'{url}/wrapped', wait_until='networkidle')
+    page.get_by_role('button', name='Compusic’s Wrapped').click()
+    stories = page.get_by_role('navigation', name='Stories').get_by_role('button')
+    pill = page.locator('.cw-now-playing')
+    player = page.locator('audio')
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    page.wait_for_function("document.querySelector('audio').currentTime > .1")
+    assert player.evaluate('audio => audio.loop')
+    opening_player = player.element_handle()
+    opening_time = player.evaluate('audio => audio.currentTime')
+    stories.nth(1).click()
+    stories.nth(2).click()
+    assert opening_player.evaluate('audio => audio === document.querySelector("audio")')
+    assert player.evaluate('audio => audio.currentTime') >= opening_time
+    expect(player).to_have_attribute('src', '/api/wrapped/preview?id=101')
+
+    pill.click()
+    stories.nth(7).click()
+    expect(page.get_by_role('heading', name='Our top songs.')).to_be_visible()
+    expect(pill).to_have_text('Exit Music (For A Film)')
+    expect(pill).to_have_accessible_name(re.compile(r'^Play preview'))
+    page.wait_for_function("document.querySelector('audio').paused")
+    page.set_viewport_size({'width': 320, 'height': 844})
+    pill_bounds = pill.bounding_box()
+    assert abs(pill_bounds['x'] + pill_bounds['width'] / 2 - 160) < 1
+    share = page.get_by_role('button', name='Share this story').bounding_box()
+    assert pill_bounds['x'] + pill_bounds['width'] < share['x']
+    tracks = page.locator('.cw-tracks li')
+    first, second, unavailable = (tracks.nth(index).get_by_role('button') for index in range(3))
+    expect(tracks.nth(3).get_by_role('button')).to_have_count(0)
+
+    pending = hold_preview(page, 100, lambda: first.press('Space'))
+    expect(first).to_have_attribute('aria-busy', 'true')
+    expect(first).to_have_accessible_name(re.compile(r'^Loading preview'))
+    expect(first.locator('.cw-play-spinner')).to_be_visible()
+    assert player.evaluate('audio => audio.currentTime') == 0
+    pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
+    page.wait_for_function("document.querySelector('audio').currentTime > .1")
+    expect(first).to_have_accessible_name(re.compile(r'^Pause '))
+    expect(first.locator('.cw-play-spinner')).to_have_count(0)
+    page.wait_for_function("document.querySelector('audio').volume === .55")
+    assert page.evaluate("window.previewVolumes.some(([src, volume, paused]) => src?.endsWith('id=100') && volume > 0 && volume < .55 && !paused)")
+    page.evaluate('window.previewVolumes.length = 0')
+    first.press('Space')
+    page.wait_for_function("document.querySelector('audio').paused")
+    assert player.evaluate('audio => audio.volume') == 0
+    assert page.evaluate('window.previewVolumes.some(([, volume, paused]) => volume > 0 && volume < .55 && !paused)')
+    expect(first).to_have_accessible_name(re.compile(r'^Play '))
+
+    pending = hold_preview(page, 101, second.click)
+    expect(second).to_have_attribute('aria-busy', 'true')
+    second.click()
+    expect(second).to_have_accessible_name(re.compile(r'^Play '))
+    assert player.get_attribute('src') is None
+    pending[0].abort()
+
+    first.click()
+    page.wait_for_function("!document.querySelector('audio').paused && document.querySelector('audio').volume === .55")
+    page.evaluate('window.previewVolumes.length = 0')
+    pending = hold_preview(page, 101, second.click)
+    expect(second).to_have_attribute('aria-busy', 'true')
+    expect(first).to_have_accessible_name(re.compile(r'^Play '))
+    assert page.evaluate("window.previewVolumes.some(([src, volume, paused]) => src?.endsWith('id=100') && volume > 0 && volume < .55 && !paused)")
+    pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
+    expect(second).to_have_accessible_name(re.compile(r'^Pause '))
+    page.wait_for_function("document.querySelector('audio').currentTime > .1")
+    expect(player).to_have_count(1)
+
+    pending = hold_preview(page, 102, unavailable.click)
+    expect(unavailable).to_have_attribute('aria-busy', 'true')
+    pending[0].fulfill(status=404)
+    expect(page.get_by_role('status').get_by_role('link', name='Open in Deezer')).to_have_attribute(
+        'href', 'https://www.deezer.com/track/102',
+    )
+    expect(unavailable).to_have_accessible_name(re.compile(r'^Play '))
+    first.click()
+    page.wait_for_function("document.querySelector('audio').currentTime > .1")
+    active_player = player.element_handle()
+    page.keyboard.press('Escape')
+    expect(player).to_have_count(0)
+    assert active_player.evaluate("audio => audio.paused && !audio.hasAttribute('src')")
+
+    page.route('**/api/wrapped?search=1&*', lambda route: route.fulfill(
+        json={'status': 'choose', 'candidates': [person], 'total': 1},
+    ))
+    page.route(f'**/api/wrapped?id={person["id"]}', lambda route: add_hit_audio(route, 103))
+    page.get_by_role('button', name='Get your wrapped', exact=True).click()
+    page.get_by_role('combobox', name='Name on Telegram').fill(person['name'])
+    page.emulate_media(reduced_motion='no-preference')
+    pending = hold_preview(page, 103, page.get_by_role('option').get_by_role('button').click)
+    loader = page.get_by_role('region', name='Preparing your Wrapped')
+    assert player.evaluate('audio => audio.paused && audio.currentTime === 0')
+    # Keep the opening clip unavailable past the minimum loader duration and old one-second grace period.
+    page.wait_for_timeout(5500)
+    expect(loader).to_be_visible()
+    expect(stories).to_have_count(0)
+    opening_player = player.element_handle()
+    pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
+    page.wait_for_function('window.openingFade !== null')
+    assert page.evaluate('window.openingFade') == {
+        'src': '/api/wrapped/preview?id=103', 'playing': True,
+    }
+    expect(stories.first).to_be_visible(timeout=7000)
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    assert opening_player.evaluate('audio => audio === document.querySelector("audio")')
+    page.emulate_media(reduced_motion='reduce')
+    pill.click()
+    hit = page.locator('.cw-hit')
+    for step in range(1, stories.count(), 2):
+        stories.nth(step).click()
+        expect(stories.nth(step)).to_have_attribute('aria-current', 'step')
+        if hit.is_visible():
+            break
+    expect(hit).to_be_visible()
+    hit_play = hit.get_by_role('button')
+    pending = hold_preview(page, 100, hit_play.click)
+    expect(hit_play).to_have_text('Loading preview…')
+    pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
+    page.wait_for_function("document.querySelector('audio').currentTime > .1")
+    active_player = player.element_handle()
+    page.keyboard.press('Escape')
+    expect(player).to_have_count(0)
+    assert active_player.evaluate("audio => audio.paused && !audio.hasAttribute('src')")
+
+    # A failed speculative preload can recover when playback starts on the same element.
+    page.route('**/api/wrapped/preview?id=103', lambda route: route.fulfill(status=503), times=1)
+    search = page.get_by_role('combobox', name='Name on Telegram')
+    search.press('ArrowDown')
+    started_at = monotonic()
+    search.press('Enter')
+    page.wait_for_function("""() => {
+      const audio = document.querySelector('audio');
+      return audio?.error && audio.currentSrc.endsWith('id=103');
+    }""")
+    expect(stories.first).to_be_visible(timeout=10000)
+    assert monotonic() - started_at >= 4, 'A fast recap should still show the loader for four seconds.'
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    page.wait_for_function("!document.querySelector('audio').paused && document.querySelector('audio').currentTime > .1")
+
+    page.keyboard.press('Escape')
+    page.emulate_media(reduced_motion='no-preference')
+    page.route(f'**/api/wrapped?id={person["id"]}', lambda route: add_hit_audio(route, 104), times=1)
+    preview_pattern = '**/api/wrapped/preview?id=104'
+    pending = []
+    page.route(preview_pattern, lambda route: pending.append(route))
+    started_at = monotonic()
+    with page.expect_request(preview_pattern):
+        page.get_by_role('option').get_by_role('button').click()
+    expect(stories.first).to_be_visible(timeout=10500)
+    elapsed = monotonic() - started_at
+    assert 9.5 <= elapsed < 11, f'The recap revealed after {elapsed:.2f} seconds.'
+    expect(loader).to_have_count(0)
+    expect(pill).to_have_attribute('aria-busy', 'true')
+    page.unroute(preview_pattern)
+    for route in pending:
+        route.fulfill(body=buffer.getvalue(), content_type='audio/wav')
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+
+    page.emulate_media(reduced_motion='reduce')
+    page.keyboard.press('Escape')
+    page.get_by_role('button', name='Clear search').click()
+    page.get_by_role('button', name='Play the group recap').click()
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    expect(player).to_have_attribute('src', '/api/wrapped/preview?id=101')
+    browser.close()
+
+print('Passed soundtrack fades, autoplay, continuous chapters, pill controls, loading, switching, errors, and cleanup.')

@@ -19,7 +19,7 @@ def database(tmp_path, members=('a', 'b')):
     with sqlite3.connect(path) as con:
         con.executescript('''
             CREATE TABLE account(id TEXT, display_name TEXT);
-            CREATE TABLE track(id INTEGER, title TEXT, display_artist TEXT, genre TEXT);
+            CREATE TABLE track(id INTEGER, title TEXT, display_artist TEXT, genre TEXT, deezer_id INTEGER, match_status TEXT);
             CREATE TABLE post(message_id INTEGER PRIMARY KEY, account_id TEXT, sent_unix INTEGER, track_id INTEGER, n_reactions INTEGER);
             CREATE TABLE artist(id INTEGER, name TEXT);
             CREATE TABLE track_artist(track_id INTEGER, artist_id INTEGER, role TEXT);
@@ -30,7 +30,7 @@ def database(tmp_path, members=('a', 'b')):
 
 
 def track(con, tid, artist=1, genre='Rock'):
-    con.execute('INSERT INTO track VALUES (?, ?, ?, ?)', (tid, f'Song {tid}', f'Artist {artist}', genre))
+    con.execute('INSERT INTO track(id, title, display_artist, genre) VALUES (?, ?, ?, ?)', (tid, f'Song {tid}', f'Artist {artist}', genre))
     con.execute('INSERT INTO track_artist VALUES (?, ?, ?)', (tid, artist, 'main'))
 
 
@@ -38,11 +38,28 @@ def post(con, mid, uid, tid, reactions=0, month=1, day=1):
     con.execute('INSERT INTO post VALUES (?, ?, ?, ?, ?)', (mid, uid, stamp(month, day), tid, reactions))
 
 
+def test_wrapped_preview_ids_use_matched_tracks(tmp_path):
+    path = database(tmp_path)
+    with sqlite3.connect(path) as con:
+        track(con, 1)
+        track(con, 2)
+        con.execute("UPDATE track SET deezer_id=37734411, match_status='matched' WHERE id=1")
+        con.execute("UPDATE track SET deezer_id=42, match_status='review' WHERE id=2")
+        post(con, 71001, 'a', 1, 5)
+        post(con, 71002, 'a', 2, 1)
+    data = build_wrapped(path)
+    personal = data['people'][0]
+    assert personal['tracks'][0]['deezerId'] == personal['biggestHit']['deezerId'] == 37734411
+    assert data['group']['tracks'][0]['deezerId'] == 37734411
+    assert 'deezerId' not in personal['tracks'][1]
+    assert '71001' not in json.dumps(data)
+
+
 def test_year_scope(tmp_path):
     path = database(tmp_path, ('private-user',))
     with sqlite3.connect(path) as con:
         con.execute("UPDATE account SET display_name='Test'")
-        con.execute("INSERT INTO track VALUES (1, 'Song', 'Artist', 'Rock')")
+        con.execute("INSERT INTO track(id, title, display_artist, genre) VALUES (1, 'Song', 'Artist', 'Rock')")
         con.executemany('INSERT INTO post VALUES (?, ?, ?, 1, 2)',
                         [(i, 'private-user', when) for i, when in enumerate([stamp()-1, stamp(), stamp(year=2027)-1, stamp(year=2027)], 1)])
     data = build_wrapped(path)
