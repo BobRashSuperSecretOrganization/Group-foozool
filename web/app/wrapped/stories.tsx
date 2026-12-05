@@ -1,6 +1,7 @@
 import { RankArt } from "./recap-art";
 import { RollingStat } from "./rolling-stat";
 import type { MembershipContent } from "./membership-card";
+import type { FirstShareContent } from "./first-share-card";
 import { PlayTrack, PreviewCredit, type StoryTrack } from "./story-audio";
 import type { ReactElement, ReactNode } from "react";
 import type { WrappedData } from "../../lib/wrapped";
@@ -10,7 +11,7 @@ const displayDate = (value: string, day = false) => new Date(`${day ? value : `$
   .toLocaleDateString("en", { year: "numeric", month: "long", day: day ? "numeric" : undefined, timeZone: "UTC" });
 const archiveEnd = (data: WrappedData) => data.cutoff ? ` Through ${displayDate(data.cutoff, true)}.` : "";
 type StoryContent = { title: string | ReactElement; body: ReactNode };
-type ResultStory = { id: string; share: string } & (StoryContent | { membership: MembershipContent });
+type ResultStory = { id: string; share: string } & (StoryContent | { membership: MembershipContent } | { firstShare: FirstShareContent });
 type LeadStory = { id: string; leadsTo: string; beats: string[] };
 type Chapter = ResultStory & { beats?: string[] };
 
@@ -69,14 +70,18 @@ function firstShareStory(data: WrappedData): Chapter | null {
   const group = data.scope === 'group';
   const date = displayDate(first.date, true);
   const title = first.title || 'Track title unavailable';
-  return {
+  const chapter = {
     id: 'first-share',
     beats: group ? ['Every soundtrack has a first track.'] : ['Do you remember', 'the first song you sent?'],
-    title: group ? 'Our first song.' : 'Your first song.',
+    share: `${group ? 'Compusic’s' : data.person.name + '’s'} first archived share · ${date}. ${title}${first.artist ? ` by ${first.artist}` : ''}.`,
+  };
+  if (!group) return { ...chapter, firstShare: { ...first, title, date } };
+  return {
+    ...chapter,
+    title: 'Our first song.',
     body: <div className="cw-hit"><h2 dir="auto">{title}</h2>{first.artist && <p dir="auto">{first.artist}</p>}<span>First archived share · {date}</span>
       {first.deezerId && first.title && <><PlayTrack id={first.deezerId} title={first.title} /><PreviewCredit /></>}
     </div>,
-    share: `${group ? 'Compusic’s' : data.person.name + '’s'} first archived share · ${date}. ${title}${first.artist ? ` by ${first.artist}` : ''}.`,
   };
 }
 

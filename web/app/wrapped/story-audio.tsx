@@ -205,10 +205,10 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
   </Playback.Provider>;
 }
 
-export function PreviewCredit() {
+export function PreviewCredit({ showCredit = true }: { showCredit?: boolean }) {
   const failedId = useContext(Playback)?.failedId;
   return failedId ? <p className="cw-footnote" role="status">Preview unavailable. <a href={`https://www.deezer.com/track/${failedId}`} target="_blank" rel="noreferrer">Open in Deezer</a></p>
-    : <p className="cw-footnote">30-second previews from Deezer</p>;
+    : showCredit ? <p className="cw-footnote">30-second previews from Deezer</p> : null;
 }
 
 export function NowPlaying() {
@@ -218,18 +218,19 @@ export function NowPlaying() {
   return <PlayTrack id={track.deezerId} title={track.title} pill />;
 }
 
-export function PlayTrack({ id, title, children, pill = false }: {
+export function PlayTrack({ id, title, children, pill = false, iconOnly = false }: {
   id: number;
   title: string;
   children?: ReactNode;
   pill?: boolean;
+  iconOnly?: boolean;
 }) {
   const playback = useContext(Playback);
   const status = playback?.preview?.id === id ? playback.preview.status : 'idle';
   const loading = status === 'loading';
   const playing = status === 'playing';
   const action = playing ? 'Pause' : pill && playback?.failedId === id ? 'Retry' : 'Play';
-  return <button type="button" className={pill ? 'cw-now-playing' : `cw-play-track${children ? ' cw-play-cover' : ''}`}
+  return <button type="button" className={pill ? 'cw-now-playing' : `cw-play-track${children ? ' cw-play-cover' : ''}${iconOnly ? ' cw-play-icon-only' : ''}`}
     aria-busy={loading || undefined}
     aria-label={loading ? `Loading preview of ${title}. Cancel playback` : `${action} preview of ${title}`}
     onClick={() => playback?.toggle({ deezerId: id, title })}>
@@ -237,6 +238,6 @@ export function PlayTrack({ id, title, children, pill = false }: {
     <span className="cw-play-icon" aria-hidden="true">
       {loading ? <span className="cw-play-spinner" /> : playing ? <PauseRounded /> : <PlayArrowRounded />}
     </span>
-    {pill ? <bdi title={title}>{title}</bdi> : !children && (loading ? 'Loading preview…' : playing ? 'Pause' : 'Play preview')}
+    {pill ? <bdi title={title}>{title}</bdi> : !children && !iconOnly && (loading ? 'Loading preview…' : playing ? 'Pause' : 'Play preview')}
   </button>;
 }

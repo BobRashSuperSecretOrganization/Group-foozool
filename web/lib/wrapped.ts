@@ -6,7 +6,7 @@ export type WrappedData = {
   scope?: "group";
   memberCount?: number;
   membership: { date: string; source: "joined" | "first_activity"; days: number } | null;
-  firstShare: { date: string; title: string | null; artist: string | null; deezerId?: number } | null;
+  firstShare: { date: string; title: string | null; artist: string | null; deezerId?: number; coverUrl?: string } | null;
   person: WrappedPerson;
   sharedCount: number;
   uniqueTracks: number;

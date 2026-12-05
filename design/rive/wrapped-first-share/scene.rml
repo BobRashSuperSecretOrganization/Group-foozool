@@ -1,0 +1,98 @@
+<Rive version="1" kind="fragment">
+  <Artboard width="420" height="420" name="First share sleeve" id="0:2" styleId="0:3"
+    defaultStateMachineId="0:7" viewModelId="0:50" viewModelInstanceId="0:52">
+    <LayoutComponentStyle id="0:3"/>
+    <Node x="210" y="210" name="Sleeve" id="0:20">
+      <Shape y="14">
+        <Rectangle width="354" height="354" cornerRadiusTL="6" cornerRadiusTR="6" cornerRadiusBL="6" cornerRadiusBR="6"/>
+        <Fill><SolidColor colorValue="99090309"/><Feather strength="20"/></Fill>
+      </Shape>
+      <Image scaleX=".68" scaleY=".68" name="Album art" id="0:21">
+        <DataBindContext sourcePathIds="0:50-0:51" propertyKey="206"/>
+      </Image>
+      <Shape name="Sleeve edge" id="0:22"><Rectangle width="340" height="340"/></Shape>
+      <Node name="Sleeve reflection">
+        <ClippingShape sourceId="0:22"/>
+        <Shape x="-320" rotation=".34" opacity="0" name="Sliding light" id="0:24">
+          <Rectangle width="140" height="640"/>
+          <Fill>
+            <LinearGradient startX="-70" endX="70">
+              <GradientStop colorValue="00FFD9AE" position="0"/>
+              <GradientStop colorValue="33FFD9AE" position=".43"/>
+              <GradientStop colorValue="80FFF3E7" position=".54"/>
+              <GradientStop colorValue="00FFF3E7" position="1"/>
+            </LinearGradient>
+          </Fill>
+        </Shape>
+      </Node>
+      <Shape>
+        <Rectangle width="340" height="340"/>
+        <Stroke thickness="1.5">
+          <LinearGradient startX="-170" startY="-170" endX="170" endY="170">
+            <GradientStop colorValue="D9FFE9F4" position="0"/>
+            <GradientStop colorValue="1AFFE9F4" position=".45"/>
+            <GradientStop colorValue="59FFBCDD" position="1"/>
+          </LinearGradient>
+        </Stroke>
+      </Shape>
+    </Node>
+    <StateMachine name="Sleeve reveal" id="0:7">
+      <StateMachineLayer name="Entrance">
+        <AnyState x="160" y="-110"/><ExitState x="400" y="-110"/>
+        <EntryState><StateTransition stateToId="0:8"/></EntryState>
+        <AnimationState x="220" animationId="0:30" id="0:8"/>
+      </StateMachineLayer>
+    </StateMachine>
+    <LinearAnimation name="Sleeve arrives" id="0:30" duration="66">
+      <KeyedObject objectId="0:20">
+        <KeyedProperty propertyKey="13">
+          <KeyFrameDouble frame="0" value="178" interpolationType="cubic"><CubicEaseInterpolator x1=".2" y1=".75" x2=".24" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="34" value="212" interpolationType="cubic"><CubicEaseInterpolator x1=".4" y1="0" x2=".5" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="58" value="210"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="14">
+          <KeyFrameDouble frame="0" value="262" interpolationType="cubic"><CubicEaseInterpolator x1=".2" y1=".75" x2=".24" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="34" value="204" interpolationType="cubic"><CubicEaseInterpolator x1=".4" y1="0" x2=".5" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="58" value="210"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="15">
+          <KeyFrameDouble frame="0" value="-.24" interpolationType="cubic"><CubicEaseInterpolator x1=".2" y1=".75" x2=".24" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="34" value=".025" interpolationType="cubic"><CubicEaseInterpolator x1=".4" y1="0" x2=".5" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="58" value="0"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="16">
+          <KeyFrameDouble frame="0" value=".76" interpolationType="cubic"><CubicEaseInterpolator x1=".2" y1=".75" x2=".24" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="34" value="1.035" interpolationType="cubic"><CubicEaseInterpolator x1=".4" y1="0" x2=".5" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="58" value="1"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="17">
+          <KeyFrameDouble frame="0" value=".76" interpolationType="cubic"><CubicEaseInterpolator x1=".2" y1=".75" x2=".24" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="34" value="1.035" interpolationType="cubic"><CubicEaseInterpolator x1=".4" y1="0" x2=".5" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="58" value="1"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="18">
+          <KeyFrameDouble frame="0" value="0"/>
+          <KeyFrameDouble frame="15" value="1"/>
+        </KeyedProperty>
+      </KeyedObject>
+      <KeyedObject objectId="0:24">
+        <KeyedProperty propertyKey="13">
+          <KeyFrameDouble frame="17" value="-320" interpolationType="cubic"><CubicEaseInterpolator x1=".38" y1="0" x2=".62" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="63" value="320"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="18">
+          <KeyFrameDouble frame="17" value="0"/>
+          <KeyFrameDouble frame="29" value=".85"/>
+          <KeyFrameDouble frame="46" value=".7"/>
+          <KeyFrameDouble frame="63" value="0"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+  <ViewModel defaultInstanceId="0:52" name="First share cover" id="0:50">
+    <ViewModelPropertyAssetImage name="cover" id="0:51"/>
+    <ViewModelInstance exports="true" name="Default" id="0:52">
+      <ViewModelInstanceAssetImage viewModelPropertyId="0:51"/>
+    </ViewModelInstance>
+  </ViewModel>
+</Rive>

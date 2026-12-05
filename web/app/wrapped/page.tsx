@@ -13,6 +13,7 @@ import BlurText from "../../components/BlurText";
 import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
 import { createStories, storyTrack } from "./stories";
 import { MembershipCard } from "./membership-card";
+import { FirstShareCard } from "./first-share-card";
 import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
 import { recapArtwork, storyPoster } from "./story-assets";
 import { PersonalLoading } from "./personal-loading";
@@ -558,6 +559,7 @@ export default function WrappedPage() {
   const result = story && "share" in story ? story : null;
   const chapterId = lead?.leadsTo ?? result?.id;
   const membership = result && 'membership' in result ? result.membership : null;
+  const firstShare = result && 'firstShare' in result ? result.firstShare : null;
   const standardResult = result && 'title' in result ? result : null;
   const storyLines = lead?.beats ?? (typeof standardResult?.title === 'string' ? standardResult.title.split('\n') : null);
   const chapterArtwork = chapterId === 'membership' ? 'chapters' : chapterId === 'first-share' ? 'hit' : chapterId ?? 'welcome';
@@ -626,7 +628,8 @@ export default function WrappedPage() {
           {result && result.id !== 'welcome' && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
         </header>
         <div ref={storyContent} className={`cw-story-content liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={waitingForBackground} aria-live="polite">
-          {membership ? <MembershipCard key={`${story.id}-${animateStoryText}`} content={membership} animate={animateStoryText} /> : <>
+          {membership ? <MembershipCard key={`${story.id}-${animateStoryText}`} content={membership} animate={animateStoryText} />
+            : firstShare ? !waitingForBackground && <FirstShareCard key={`${story.id}-${animateStoryText}`} content={firstShare} animate={animateStoryText} /> : <>
             <div className="liner-heading" key={'heading-' + story.id}>
               {storyLines ? <StoryHeading lines={storyLines}
                 className={lead ? 'liner-beat' : result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
