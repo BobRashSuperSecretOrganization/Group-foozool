@@ -5,6 +5,7 @@ import re
 import sys
 import wave
 from pathlib import Path
+from time import monotonic
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -27,12 +28,12 @@ def add_audio(route):
     route.fulfill(response=response, json=payload)
 
 
-def add_hit_audio(route):
+def add_hit_audio(route, opening_id):
     response = route.fetch()
     payload = response.json()
     for track in payload['wrapped']['tracks']:
         track.pop('deezerId', None)
-    payload['wrapped']['tracks'][0]['deezerId'] = 103
+    payload['wrapped']['tracks'][0]['deezerId'] = opening_id
     payload['wrapped']['biggestHit']['deezerId'] = 100
     route.fulfill(response=response, json=payload)
 
@@ -164,7 +165,7 @@ with sync_playwright() as playwright:
     page.route('**/api/wrapped?search=1&*', lambda route: route.fulfill(
         json={'status': 'choose', 'candidates': [person], 'total': 1},
     ))
-    page.route(f'**/api/wrapped?id={person["id"]}', add_hit_audio)
+    page.route(f'**/api/wrapped?id={person["id"]}', lambda route: add_hit_audio(route, 103))
     page.get_by_role('button', name='Get your wrapped', exact=True).click()
     page.get_by_role('combobox', name='Name on Telegram').fill(person['name'])
     page.emulate_media(reduced_motion='no-preference')
@@ -207,15 +208,37 @@ with sync_playwright() as playwright:
     page.route('**/api/wrapped/preview?id=103', lambda route: route.fulfill(status=503), times=1)
     search = page.get_by_role('combobox', name='Name on Telegram')
     search.press('ArrowDown')
+    started_at = monotonic()
     search.press('Enter')
     page.wait_for_function("""() => {
       const audio = document.querySelector('audio');
       return audio?.error && audio.currentSrc.endsWith('id=103');
     }""")
     expect(stories.first).to_be_visible(timeout=10000)
+    assert monotonic() - started_at >= 4, 'A fast recap should still show the loader for four seconds.'
     expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
     page.wait_for_function("!document.querySelector('audio').paused && document.querySelector('audio').currentTime > .1")
 
+    page.keyboard.press('Escape')
+    page.emulate_media(reduced_motion='no-preference')
+    page.route(f'**/api/wrapped?id={person["id"]}', lambda route: add_hit_audio(route, 104), times=1)
+    preview_pattern = '**/api/wrapped/preview?id=104'
+    pending = []
+    page.route(preview_pattern, lambda route: pending.append(route))
+    started_at = monotonic()
+    with page.expect_request(preview_pattern):
+        page.get_by_role('option').get_by_role('button').click()
+    expect(stories.first).to_be_visible(timeout=10500)
+    elapsed = monotonic() - started_at
+    assert 9.5 <= elapsed < 11, f'The recap revealed after {elapsed:.2f} seconds.'
+    expect(loader).to_have_count(0)
+    expect(pill).to_have_attribute('aria-busy', 'true')
+    page.unroute(preview_pattern)
+    for route in pending:
+        route.fulfill(body=buffer.getvalue(), content_type='audio/wav')
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+
+    page.emulate_media(reduced_motion='reduce')
     page.keyboard.press('Escape')
     page.get_by_role('button', name='Clear search').click()
     page.get_by_role('button', name='Play the group recap').click()

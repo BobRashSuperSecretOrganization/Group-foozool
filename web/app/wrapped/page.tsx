@@ -84,14 +84,15 @@ const PeopleMotion = dynamic(() => import("../../components/wrapped-people-motio
 
 const RecapMotion = dynamic(() => import("../../components/wrapped-recap-motion"), { ssr: false });
 const personalLoadingMinimum = 4000;
+const personalLoadingMaximum = 10000;
+const personalLoadingFade = 220;
 
 async function preparePersonalRecap(signal: AbortSignal) {
-  const assetSignal = AbortSignal.any([signal, AbortSignal.timeout(4000)]);
   const motion = storyMotionEnabled();
   if (motion) void import('../../components/wrapped-recap-motion').catch(() => {});
   async function loadAsset(url: string) {
     try {
-      const response = await fetch(url, { signal: assetSignal });
+      const response = await fetch(url, { signal });
       if (response.ok) return await response.arrayBuffer();
     } catch { /* The story can continue with its built-in background. */ }
   }
@@ -347,7 +348,7 @@ export default function WrappedPage() {
   }
   function fadePersonalLoading(signal: AbortSignal) {
     const content = deck.current?.querySelector('.cw-person-loading');
-    return playStoryOutro(content ? [content] : [], signal, 220);
+    return playStoryOutro(content ? [content] : [], signal, personalLoadingFade);
   }
   async function returnToPicker(person: Person, signal: AbortSignal) {
     await fadePersonalLoading(signal);
@@ -366,6 +367,9 @@ export default function WrappedPage() {
     selection.current?.abort();
     const controller = new AbortController(); selection.current = controller;
     const startedAt = performance.now();
+    const preparationBudget = personalLoadingMaximum - (storyMotionEnabled() ? personalLoadingFade : 0);
+    const deadline = AbortSignal.timeout(preparationBudget);
+    const preparationSignal = AbortSignal.any([controller.signal, deadline]);
     input.current?.blur();
     flushSync(() => {
       setOpeningPreviewId(undefined);
@@ -375,23 +379,30 @@ export default function WrappedPage() {
     storyAudio.current?.prime();
     let opened = false;
     try {
-      const response = await fetch(`/api/wrapped?id=${encodeURIComponent(person.id)}`, { signal: controller.signal });
+      const response = await fetch(`/api/wrapped?id=${encodeURIComponent(person.id)}`, { signal: preparationSignal });
       if (!response.ok) throw new Error('Couldn’t load your year. Select your name to try again.');
       const result: WrappedResponse = await response.json();
       if (controller.signal.aborted) return;
       if (result.status === 'ok') {
         const previewId = storyTrack(result.wrapped, 'welcome')?.deezerId;
         setOpeningPreviewId(previewId);
-        const artwork = await preparePersonalRecap(controller.signal);
+        const artwork = await preparePersonalRecap(preparationSignal);
         await waitForTimeout(personalLoadingMinimum - (performance.now() - startedAt), controller.signal);
         if (controller.signal.aborted) return;
-        if (previewId) await storyAudio.current?.playOpening(previewId);
+        if (previewId) await Promise.race([
+          storyAudio.current?.playOpening(previewId),
+          waitForTimeout(preparationBudget - (performance.now() - startedAt), preparationSignal),
+        ]);
         if (controller.signal.aborted) return;
         await enterFromPicker(result.wrapped, controller.signal, artwork);
         opened = true;
       }
       else if ('message' in result) setError(result.message);
-    } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Please try again.'); }
+    } catch (e) {
+      if (!controller.signal.aborted) setError(deadline.aborted
+        ? 'Your Wrapped took too long to load. Select your name to try again.'
+        : e instanceof Error ? e.message : 'Please try again.');
+    }
     finally {
       if (!controller.signal.aborted) {
         if (opened) setLoading(false);

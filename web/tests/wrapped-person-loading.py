@@ -67,12 +67,14 @@ with sync_playwright() as playwright:
     with page.expect_request(f'**{artwork}'):
         member.click()
     expect(loader).to_be_visible()
+    # Give a slow artwork request more than the four-second minimum to finish.
+    page.wait_for_timeout(5000)
     expect(stories).to_have_count(0)
     held[0].fulfill(response=page.request.get(f'{base}{artwork}'))
     page.wait_for_function("""() => document.querySelector('.cw-person-loading')?.getAnimations()
       .some(animation => !('animationName' in animation) && animation.playState === 'running')""", timeout=10000)
     expect(loader).to_have_count(0, timeout=10000)
-    assert monotonic() - selected_at >= 4, 'Fast recaps should keep the preparation screen for at least four seconds.'
+    assert monotonic() - selected_at >= 4
     expect(page.locator('.cw-recap-motion')).to_have_attribute('data-motion', 'playing', timeout=20000)
     expect(page.locator('.liner-lead-welcome')).to_be_visible(timeout=20000)
     assert requests.count(artwork) == 1, 'The opening story should use the preloaded artwork bytes.'
@@ -83,6 +85,16 @@ with sync_playwright() as playwright:
     expect(page.locator('.liner-lead-welcome')).to_be_visible(timeout=10000)
     expect(page.locator('.cw-recap-motion')).to_have_count(0)
     expect(loader).to_have_count(0)
+
+    page.keyboard.press('Escape')
+    held.clear()
+    page.route(recap_api, lambda route: held.append(route), times=1)
+    with page.expect_request(recap_api):
+        member.click()
+    expect(page.get_by_role('alert').filter(has_text='Your Wrapped took too long to load.')).to_be_visible(timeout=11000)
+    expect(loader).to_have_count(0)
+    expect(stories).to_have_count(0)
+    expect(member).to_be_focused()
     browser.close()
 
 print('Passed loading transitions, one-line rotating copy, cancellation, retry, artwork reuse, and poster fallback.')
