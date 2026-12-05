@@ -71,7 +71,7 @@ function firstShareStory(data: WrappedData): Chapter | null {
   const title = first.title || 'Track title unavailable';
   return {
     id: 'first-share',
-    beats: group ? ['Every soundtrack has a first track.'] : ['Here’s the track that started your story.'],
+    beats: group ? ['Every soundtrack has a first track.'] : ['Do you remember the first song you sent?'],
     title: group ? 'Our first song.' : 'Your first song.',
     body: <div className="cw-hit"><h2 dir="auto">{title}</h2>{first.artist && <p dir="auto">{first.artist}</p>}<span>First archived share · {date}</span>
       {first.deezerId && first.title && <><PlayTrack id={first.deezerId} title={first.title} /><PreviewCredit /></>}
