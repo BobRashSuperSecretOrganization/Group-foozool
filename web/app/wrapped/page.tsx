@@ -12,6 +12,7 @@ import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import BlurText from "../../components/BlurText";
 import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
 import { createStories, storyTrack } from "./stories";
+import { MembershipCard } from "./membership-card";
 import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
 import { recapArtwork, storyPoster } from "./story-assets";
 import { PersonalLoading } from "./personal-loading";
@@ -556,12 +557,15 @@ export default function WrappedPage() {
   const lead = story && "leadsTo" in story ? story : null;
   const result = story && "share" in story ? story : null;
   const chapterId = lead?.leadsTo ?? result?.id;
-  const storyLines = lead?.beats ?? (typeof result?.title === 'string' ? result.title.split('\n') : null);
+  const membership = result && 'membership' in result ? result.membership : null;
+  const standardResult = result && 'title' in result ? result : null;
+  const storyLines = lead?.beats ?? (typeof standardResult?.title === 'string' ? standardResult.title.split('\n') : null);
   const chapterArtwork = chapterId === 'membership' ? 'chapters' : chapterId === 'first-share' ? 'hit' : chapterId ?? 'welcome';
   const artworkId = lead ? `lead-${chapterArtwork}` : chapterArtwork;
   const waitingForBackground = entering || (!reducedMotion && !backgroundFailed && readyBackground !== story?.id);
+  const animateStoryText = !waitingForBackground && !reducedMotion;
   const revealPickerTitle = !reducedMotion && pickerEntranceStarted;
-  const feature = chapterId === 'welcome' || chapterId === 'shares' || chapterId === 'standout'
+  const feature = chapterId === 'welcome' || chapterId === 'membership' || chapterId === 'shares' || chapterId === 'standout'
     || (chapterId === 'received' && data?.scope === 'group');
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${pendingPerson ? ' cw-preparing' : ''}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
@@ -622,14 +626,16 @@ export default function WrappedPage() {
           {result && result.id !== 'welcome' && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
         </header>
         <div ref={storyContent} className={`cw-story-content liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={waitingForBackground} aria-live="polite">
-          <div className="liner-heading" key={'heading-' + story.id}>
-            {storyLines ? <StoryHeading lines={storyLines}
-              className={lead ? 'liner-beat' : result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
-              settings={{ ...defaultHeadingBlur, ...storyHeadingBlur[data.scope ?? 'personal'][story.id] }}
-              animate={!waitingForBackground && !reducedMotion} />
-              : <h1 className="liner-stat-heading">{result?.title}</h1>}
-          </div>
-          {result?.body && <div className="liner-body" key={'body-' + story.id}>{result.body}</div>}
+          {membership ? <MembershipCard key={`${story.id}-${animateStoryText}`} content={membership} animate={animateStoryText} /> : <>
+            <div className="liner-heading" key={'heading-' + story.id}>
+              {storyLines ? <StoryHeading lines={storyLines}
+                className={lead ? 'liner-beat' : result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
+                settings={{ ...defaultHeadingBlur, ...storyHeadingBlur[data.scope ?? 'personal'][story.id] }}
+                animate={animateStoryText} />
+                : <h1 className="liner-stat-heading">{standardResult?.title}</h1>}
+            </div>
+            {standardResult?.body && <div className="liner-body" key={'body-' + story.id}>{standardResult.body}</div>}
+          </>}
         </div>
         {notice && <p className="liner-notice" role="status">{notice}</p>}
       </> : pendingPerson ? <PersonalLoading name={pendingPerson.name} onCancel={cancelLookup} /> : screen === 'home' ? <div className="cw-entry-content">

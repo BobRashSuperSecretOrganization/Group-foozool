@@ -218,7 +218,7 @@ const BlurText = ({
   animationFrom = undefined,
   animationTo = undefined,
   easing = undefined,
-  onAnimationComplete = undefined,
+  onAnimationComplete = /** @type {(() => void) | undefined} */ (undefined),
   stepDuration = 0.35,
   blur = 10,
   distance = 50,

@@ -1,5 +1,6 @@
 import { RankArt } from "./recap-art";
 import { RollingStat } from "./rolling-stat";
+import type { MembershipContent } from "./membership-card";
 import { PlayTrack, PreviewCredit, type StoryTrack } from "./story-audio";
 import type { ReactElement, ReactNode } from "react";
 import type { WrappedData } from "../../lib/wrapped";
@@ -8,7 +9,8 @@ const count = (n: number) => n.toLocaleString();
 const displayDate = (value: string, day = false) => new Date(`${day ? value : `${value}-01`}T12:00:00Z`)
   .toLocaleDateString("en", { year: "numeric", month: "long", day: day ? "numeric" : undefined, timeZone: "UTC" });
 const archiveEnd = (data: WrappedData) => data.cutoff ? ` Through ${displayDate(data.cutoff, true)}.` : "";
-type ResultStory = { id: string; title: string | ReactElement; body: ReactNode; share: string };
+type StoryContent = { title: string | ReactElement; body: ReactNode };
+type ResultStory = { id: string; share: string } & (StoryContent | { membership: MembershipContent });
 type LeadStory = { id: string; leadsTo: string; beats: string[] };
 type Chapter = ResultStory & { beats?: string[] };
 
@@ -89,19 +91,30 @@ function createPersonalStories(data: WrappedData): Chapter[] {
   const name = person.name;
   const recap = `${name}’s Compusic Wrapped · All Time: ${count(data.sharedCount)} music shares, ${count(data.uniqueTracks)} different tracks, ${count(data.reactions)} reactions received.${artists[0] ? ` Top artist: ${artists[0].name}.` : ''}${tracks[0] ? ` Most reacted-to song: ${tracks[0].title}.` : ''}${persona ? ` ${persona.title}.` : ''}${standout ? ` ${standout.value} ${standout.label}.` : ''}${archiveEnd(data)}`;
   const stories: Chapter[] = [{ id: 'welcome', title: `Welcome, ${name}`, body: null, share: recap }];
-  function add(id: string, beats: string[], title: ResultStory["title"], body: ReactNode, share: string) {
+  function add(id: string, beats: string[], title: StoryContent["title"], body: ReactNode, share: string) {
     stories.push({ id, beats, title, body, share: `${name} · All Time.${archiveEnd(data)}\n${share}` });
   }
   if (data.membership && data.cutoff) {
     const { date, days, source } = data.membership;
     const joined = source === 'joined';
     const start = displayDate(date, true);
-    const elapsed = `${count(days)} ${days === 1 ? 'day' : 'days'}`;
+    const unit = days === 1 ? 'day' : 'days';
     const label = joined ? 'since you joined' : 'since your first recorded activity';
-    add('membership', ['Let’s go back', 'to your first days in the chat.'],
-      joined ? 'When you joined.' : 'Your first activity.',
-      <div className="cw-hit"><h2>{start}</h2><p>{elapsed} {label} as of {displayDate(data.cutoff, true)}.</p></div>,
-      `${joined ? 'Joined' : 'First recorded activity'}: ${start}. ${elapsed} ${label}.`);
+    const opening = joined ? 'You joined Compusic' : 'Your first recorded activity was';
+    const cutoff = displayDate(data.cutoff, true);
+    const [durationUnit, daysPerUnit] = days >= 365 ? ['year', 365] : days >= 30 ? ['month', 30] : ['week', 7];
+    const duration = new Intl.NumberFormat('en', {
+      style: 'unit', unit: durationUnit, unitDisplay: 'long', maximumFractionDigits: 1,
+    }).format(days / daysPerUnit);
+    stories.push({
+      id: 'membership',
+      beats: ['Let’s go back', 'to your first days in the chat.'],
+      membership: {
+        opening, days, ending: `${unit} ago`,
+        tagline: days >= 7 ? `About ${duration} as of ${cutoff}.` : `From ${start} to ${cutoff}.`,
+      },
+      share: `${name} · All Time.${archiveEnd(data)}\n${joined ? 'Joined' : 'First recorded activity'}: ${start}. ${count(days)} ${unit} ${label}.`,
+    });
   }
   const firstShare = firstShareStory(data);
   if (firstShare) stories.push(firstShare);
@@ -132,7 +145,7 @@ function createPersonalStories(data: WrappedData): Chapter[] {
 function createGroupStories(data: WrappedData): Chapter[] {
   const summary = `Compusic Wrapped · All Time: ${count(data.sharedCount)} music shares, ${count(data.uniqueTracks)} different tracks, ${count(data.memberCount ?? 0)} contributors and ${count(data.reactions)} reactions.${archiveEnd(data)}`;
   const stories: Chapter[] = [];
-  const add = (id: string, beats: string[], title: ResultStory["title"], body: ReactNode) => stories.push({ id, beats, title, body, share: summary });
+  const add = (id: string, beats: string[], title: StoryContent["title"], body: ReactNode) => stories.push({ id, beats, title, body, share: summary });
   add('welcome', ["One chat.", "Years of music.", "Everyone who pressed send."], 'Our story,\nin music.', data.cutoff && <p className="cw-footnote">Through {displayDate(data.cutoff, true)}</p>);
   add('shares', ["Every track somebody sent", "became part of our story."], <span className="cw-number"><RollingStat value={data.sharedCount} /></span>, <><h2>music shares.</h2><p><RollingStat value={data.memberCount ?? 0} /> contributors.<br /><RollingStat value={data.uniqueTracks} /> different tracks.</p></>);
   const firstShare = firstShareStory(data);

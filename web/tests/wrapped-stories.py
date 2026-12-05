@@ -190,8 +190,11 @@ with sync_playwright() as p:
     page.get_by_role("option").first.get_by_role("button").click()
     expect(page.get_by_role("heading", name=re.compile(r"^Welcome, .+"))).to_be_visible(timeout=12000)
     progress.nth(2).click()
-    expect(page.locator(".liner-membership")).to_be_visible()
-    expect(page.locator(".liner-membership")).to_contain_text("as of")
+    membership = page.locator(".liner-membership")
+    expect(membership.get_by_role("heading")).to_have_accessible_name(
+        re.compile(r"^(You joined Compusic|Your first recorded activity was) [\d,]+ days? ago$")
+    )
+    expect(membership.locator(".liner-body")).to_contain_text("as of")
     progress.nth(4).click()
     expect(page.get_by_role("heading", name="Your first song.")).to_be_visible()
     progress.nth(6).click()
