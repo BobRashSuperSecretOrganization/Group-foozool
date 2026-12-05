@@ -29,7 +29,7 @@ with sync_playwright() as p:
         flight_count = page.evaluate('window.flights.length')
         expect(page.get_by_role('combobox')).not_to_be_visible()
         assert page.evaluate('document.querySelector(".cw-home-art canvas") === window.originalCanvas'), 'Rive must stay mounted throughout the handoff'
-        assert [el.replace('\n', '') for el in page.locator('.cw-app > .cw-brand-title').all_text_contents()] == ['2026Wrapped', 'Compusic']
+        assert [el.replace('\n', '') for el in page.locator('.cw-app > .cw-brand-title').all_text_contents()] == ['All TimeWrapped', 'Compusic']
         page.evaluate('window.flights.forEach(a => a.currentTime = Math.min(640, a.effect.getTiming().duration))')
         assert page.locator('.cw-app > .cw-logo').bounding_box()['width'] > page.locator('.cw-story-toolbar .cw-logo').bounding_box()['width']
         assert page.locator('.cw-app > .cw-brand-title').last.evaluate('el => getComputedStyle(el).visibility') == 'visible'
@@ -37,11 +37,11 @@ with sync_playwright() as p:
         page.evaluate('window.flights.forEach(a => a.finish())')
         field = page.get_by_role('combobox')
         expect(field).to_be_focused()
-        expect(page.get_by_role('heading', name='Your year,')).to_be_visible()
+        expect(page.get_by_role('heading', name='Your story,')).to_be_visible()
         shortcut = page.get_by_role('button', name='Play the group recap')
         expect(shortcut).to_be_in_viewport()
         shortcut.click()
-        expect(page.locator('.cw-story-content')).to_contain_text('Our year,')
+        expect(page.locator('.cw-story-content')).to_contain_text('Our story,')
         page.get_by_role('button', name='Close stories').click()
         expect(field).to_be_focused()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -86,7 +86,7 @@ with sync_playwright() as p:
         expect(page.locator('.cw-story-content')).not_to_be_visible()
         page.evaluate(f'window.flights.slice({flight_count}).forEach(a => a.finish())')
         expect(page.get_by_role('button', name='Pause stories')).to_be_focused()
-        expect(page.locator('.cw-story-content')).to_contain_text('Our year,')
+        expect(page.locator('.cw-story-content')).to_contain_text('Our story,')
         expect(page.locator('.cw-home-art')).to_have_count(0)
         expect(page.locator('.cw-app > [inert]')).to_have_count(0)
         page.get_by_role('button', name='Close stories').click()
@@ -99,7 +99,7 @@ with sync_playwright() as p:
     page.get_by_role('link', name='Compusic home').click()
     page.get_by_role('button', name='Compusic’s Wrapped').click()
     expect(page.get_by_role('button', name='Close stories')).to_be_visible()
-    expect(page.locator('.cw-story-content')).to_contain_text('Our year,')
+    expect(page.locator('.cw-story-content')).to_contain_text('Our story,')
     total = page.locator('.cw-story-progress button').count()
     for _ in range(total - 1):
         page.get_by_role('button', name='Next story').click()

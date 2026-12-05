@@ -9,13 +9,15 @@ from time import monotonic
 
 from playwright.sync_api import expect, sync_playwright
 
+expect.set_options(timeout=12000)
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:3000'
 buffer = io.BytesIO()
 with wave.open(buffer, 'wb') as audio:
     audio.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
     audio.writeframes(b'\0\0' * 48000)
-wrapped_data = Path(__file__).resolve().parents[1] / 'data/runtime/wrapped-2026.json'
-person = next(entry['person'] for entry in json.loads(wrapped_data.read_text())['people']
+wrapped_data = Path(__file__).resolve().parents[1] / 'data/runtime/wrapped-all-time.json'
+data = json.loads(wrapped_data.read_text())
+person = next(entry['person'] for entry in data['people']
               if entry['biggestHit'] and not entry['hitMerged'])
 
 
@@ -97,9 +99,9 @@ with sync_playwright() as playwright:
     expect(player).to_have_attribute('src', '/api/wrapped/preview?id=101')
 
     pill.click()
-    stories.nth(7).click()
+    stories.nth(9).click()
     expect(page.get_by_role('heading', name='Our top songs.')).to_be_visible()
-    expect(pill).to_have_text('Exit Music (For A Film)')
+    expect(pill).to_have_text(data['group']['tracks'][0]['title'])
     expect(pill).to_have_accessible_name(re.compile(r'^Play preview'))
     page.wait_for_function("document.querySelector('audio').paused")
     page.set_viewport_size({'width': 320, 'height': 844})
@@ -157,6 +159,12 @@ with sync_playwright() as playwright:
     expect(unavailable).to_have_accessible_name(re.compile(r'^Play '))
     first.click()
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
+    stories.nth(5).click()
+    expect(page.get_by_role('heading', name='Our first song.')).to_be_visible()
+    first_share = page.locator('.liner-first-share').get_by_role('button')
+    expect(first_share).to_have_accessible_name(re.compile(r'^Pause '))
+    page.wait_for_function("document.querySelector('audio').currentTime > .1")
+
     active_player = player.element_handle()
     page.keyboard.press('Escape')
     expect(player).to_have_count(0)
@@ -187,7 +195,7 @@ with sync_playwright() as playwright:
     assert opening_player.evaluate('audio => audio === document.querySelector("audio")')
     page.emulate_media(reduced_motion='reduce')
     pill.click()
-    hit = page.locator('.cw-hit')
+    hit = page.locator('.liner-hit .cw-hit')
     for step in range(1, stories.count(), 2):
         stories.nth(step).click()
         expect(stories.nth(step)).to_have_attribute('aria-current', 'step')

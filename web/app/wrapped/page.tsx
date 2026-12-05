@@ -380,7 +380,7 @@ export default function WrappedPage() {
     let opened = false;
     try {
       const response = await fetch(`/api/wrapped?id=${encodeURIComponent(person.id)}`, { signal: preparationSignal });
-      if (!response.ok) throw new Error('Couldn’t load your year. Select your name to try again.');
+      if (!response.ok) throw new Error('Couldn’t load your Wrapped. Select your name to try again.');
       const result: WrappedResponse = await response.json();
       if (controller.signal.aborted) return;
       if (result.status === 'ok') {
@@ -430,7 +430,7 @@ export default function WrappedPage() {
     function snapshot(source: HTMLElement) {
       const rect = source.getBoundingClientRect();
       const ghost = source.cloneNode(true) as HTMLElement;
-      // Freeze descendants too: the year has its own typography in the home layout.
+      // Freeze descendants too: the edition label has its own typography in the home layout.
       const originals = [source, ...source.querySelectorAll<HTMLElement>('*')];
       const copies = [ghost, ...ghost.querySelectorAll<HTMLElement>('*')];
       originals.forEach((element, index) => {
@@ -529,7 +529,7 @@ export default function WrappedPage() {
     storyAudio.current?.prime();
     try {
       const response = await fetch('/api/wrapped?group=1', { signal: controller.signal });
-      if (!response.ok) throw new Error('Couldn’t load the group’s year. Try again.');
+      if (!response.ok) throw new Error('Couldn’t load the group’s Wrapped. Try again.');
       const result: WrappedResponse = await response.json();
       if (!controller.signal.aborted && result.status === 'ok') {
         if (screen === 'home') {
@@ -538,7 +538,7 @@ export default function WrappedPage() {
           await enterFromPicker(result.wrapped, controller.signal);
         }
       } else if (!controller.signal.aborted) {
-        throw new Error('Couldn’t load the group’s year. Try again.');
+        throw new Error('Couldn’t load the group’s Wrapped. Try again.');
       }
     } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Please try again.'); }
     finally { if (!controller.signal.aborted) setLoading(false); }
@@ -554,7 +554,7 @@ export default function WrappedPage() {
     const text = story && "share" in story ? story.share : undefined;
     if (!text) return;
     try {
-      if (navigator.share) await navigator.share({ title: `Compusic Wrapped ${data.year}`, text });
+      if (navigator.share) await navigator.share({ title: "Compusic Wrapped · All Time", text });
       else { await navigator.clipboard.writeText(text); setNotice(step === total - 1 ? 'Recap copied.' : 'Story copied.'); }
     } catch (e) { if ((e as Error).name !== 'AbortError') setNotice('Sharing isn’t available here. Try again in your browser.'); }
   }
@@ -562,6 +562,8 @@ export default function WrappedPage() {
   const result = story && "share" in story ? story : null;
   const chapterId = lead?.leadsTo ?? result?.id;
   const storyLines = lead?.beats ?? (typeof result?.title === 'string' ? result.title.split('\n') : null);
+  const chapterArtwork = chapterId === 'membership' ? 'chapters' : chapterId === 'first-share' ? 'hit' : chapterId ?? 'welcome';
+  const artworkId = lead ? `lead-${chapterArtwork}` : chapterArtwork;
   const waitingForBackground = entering || (!reducedMotion && !backgroundFailed && readyBackground !== story?.id);
   const revealPickerTitle = !reducedMotion && pickerEntranceStarted;
   const feature = chapterId === 'welcome' || chapterId === 'shares' || chapterId === 'standout'
@@ -612,8 +614,8 @@ export default function WrappedPage() {
         storyId={story?.id} suspended={entering || leaving}>
       {data && story ? <>
         <div className="liner-background" data-background={story.id} data-leaving={leaving} aria-hidden="true">
-          <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(story.id)}")` }} />
-          {!reducedMotion && !backgroundFailed && <RecapMotion buffer={recapBuffer} paused={entering} leaving={leaving} storyId={story.id}
+          <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(artworkId)}")` }} />
+          {!reducedMotion && !backgroundFailed && <RecapMotion buffer={recapBuffer} paused={entering} leaving={leaving} storyId={story.id} artworkId={artworkId}
             onIntroComplete={setReadyBackground} onError={recapFailed} />}
         </div>
         <nav className="cw-story-progress" aria-label="Stories">
@@ -640,8 +642,8 @@ export default function WrappedPage() {
           <div className="cw-home-brand"><Logo large /><span>Compusic</span></div>
         </header>
         <div className="cw-home-copy">
-          <h1 className="cw-brand-title"><span>2026</span><br />Wrapped</h1>
-          <p className="cw-home-description">The tracks. The people.<br />The year we made together.</p>
+          <h1 className="cw-brand-title"><span>All Time</span><br />Wrapped</h1>
+          <p className="cw-home-description">The tracks. The people.<br />Our story in music.</p>
           <div className="cw-home-actions">
             <button className="cw-primary-button" disabled={loading || entering || homeDeparting} onClick={() => void enterFromHome()}>Get your wrapped<ArrowForwardRounded /></button>
             <button className="cw-secondary-button" disabled={loading || entering || homeDeparting} onClick={() => void groupWrapped()}>{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</button>
@@ -665,8 +667,8 @@ export default function WrappedPage() {
                 }} placeholder="Your Name on Telegram" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={() => { changeName(''); input.current?.focus(); }}><CloseRounded /></button>}</div>
                 <div className="cw-search-results">
                   {!name.trim() && <button className="cw-picker-group" type="button" disabled={loading} onClick={() => void groupWrapped()}>{loading ? 'Opening the group recap…' : 'Play the group recap'}<ArrowForwardRounded /></button>}
-                  <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your year…' : searching ? 'Finding your name…' : searchError || (candidates.length ? (matchCount > candidates.length ? `First ${candidates.length} of ${matchCount} matches. Type more to narrow.` : '') : '')}</p>
-                  <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true"><GraphicEqRounded /></span><span className="cw-member-copy"><strong dir="auto">{person.name}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} in 2026` : 'No music shares in 2026'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
+                  <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError || (candidates.length ? (matchCount > candidates.length ? `First ${candidates.length} of ${matchCount} matches. Type more to narrow.` : '') : '')}</p>
+                  <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true"><GraphicEqRounded /></span><span className="cw-member-copy"><strong dir="auto">{person.name}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} all time` : 'No music shares'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
                   {error && <p className="cw-error" role="alert">{error}</p>}
                 </div>
               </form>

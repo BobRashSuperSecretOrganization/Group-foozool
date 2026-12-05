@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 base = (sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:3000').rstrip('/')
-runtime = Path(__file__).resolve().parents[1] / 'data/runtime/wrapped-2026.json'
+runtime = Path(__file__).resolve().parents[1] / 'data/runtime/wrapped-all-time.json'
 person = next(entry['person'] for entry in json.loads(runtime.read_text())['people'] if entry['sharedCount'])
 recap_api = f'**/api/wrapped?id={person["id"]}'
 artwork = '/rive/recap-stories.riv'
@@ -21,6 +21,7 @@ with sync_playwright() as playwright:
     page.route('**/api/wrapped?search=1&*', lambda route: route.fulfill(
         json={'status': 'choose', 'candidates': [person], 'total': 1},
     ))
+    page.route('**/api/wrapped/preview?id=*', lambda route: route.fulfill(status=404))
     page.goto(f'{base}/wrapped', wait_until='networkidle')
     page.get_by_role('button', name='Get your wrapped', exact=True).click()
     page.get_by_role('combobox').fill(person['name'])

@@ -1,4 +1,4 @@
-"""Precompute year-scoped music-sharing stories; keep source IDs private."""
+"""Precompute music-sharing stories for the full archive; keep source IDs private."""
 from __future__ import annotations
 
 import json
@@ -12,8 +12,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-YEAR = 2026
 TZ = ZoneInfo('Asia/Tehran')
+FILENAME = 'wrapped-all-time.json'
 
 
 def ranked(counter):
@@ -22,21 +22,29 @@ def ranked(counter):
 
 def build_wrapped(database: Path | None = None) -> dict:
     database = database or Path(os.environ.get('FOOZOOL_DB', ROOT / 'shared/foozool.db'))
-    start = int(datetime(YEAR, 1, 1, tzinfo=TZ).timestamp())
-    end = int(datetime(YEAR + 1, 1, 1, tzinfo=TZ).timestamp())
     with sqlite3.connect(f'file:{database.resolve()}?mode=ro', uri=True) as connection:
         connection.row_factory = sqlite3.Row
+        connection.execute('BEGIN')
         accounts = connection.execute('SELECT id, display_name FROM account ORDER BY id').fetchall()
+        activity = {row['account_id']: row for row in connection.execute("""SELECT account_id,
+            min(sent_unix) AS first_seen, max(sent_unix) AS last_seen,
+            min(CASE WHEN kind = 'service' AND action IN ('join_group_by_link', 'join_group_via_community')
+                THEN sent_unix END) AS joined
+            FROM message GROUP BY account_id""")}
         rows = connection.execute('''SELECT p.message_id, p.account_id, p.sent_unix, p.track_id,
             p.n_reactions, t.title, t.display_artist, t.genre,
             CASE WHEN t.match_status = 'matched' THEN t.deezer_id END AS deezer_id
             FROM post p LEFT JOIN track t ON t.id=p.track_id
-            WHERE p.sent_unix >= ? AND p.sent_unix < ? ORDER BY p.sent_unix, p.message_id''', (start, end)).fetchall()
+            ORDER BY p.sent_unix, p.message_id''').fetchall()
         credits = connection.execute('''SELECT ta.track_id, a.id, a.name FROM track_artist ta
             JOIN artist a ON a.id=ta.artist_id WHERE ta.role='main' ORDER BY a.id''').fetchall()
         reactions = connection.execute('''SELECT r.message_id, r.account_id, r.emoji FROM reaction r
-            JOIN post p ON p.message_id=r.message_id WHERE p.sent_unix >= ? AND p.sent_unix < ?''', (start, end)).fetchall()
-    cutoff = datetime.fromtimestamp(max((row['sent_unix'] for row in rows), default=start), TZ).date().isoformat()
+            JOIN post p ON p.message_id=r.message_id''').fetchall()
+    latest = [row['last_seen'] for row in activity.values()]
+    if rows:
+        latest.append(rows[-1]['sent_unix'])
+    cutoff_date = datetime.fromtimestamp(max(latest), TZ).date() if latest else None
+    cutoff = cutoff_date.isoformat() if cutoff_date else None
     identities = {
         a['id']: {'id': a['id'] if re.fullmatch(r'listener-\d{1,9}', a['id']) else f'listener-{i:03d}',
                   'name': a['display_name'] or f'Listener {i:03d}'}
@@ -79,6 +87,25 @@ def build_wrapped(database: Path | None = None) -> dict:
     for account in [*accounts, {'id': group_id}]:
         uid = account['id']
         posts = posts_by_person[uid]
+        member = activity.get(uid)
+        starts = [member['first_seen']] if member else []
+        if posts:
+            starts.append(posts[0]['sent_unix'])
+        start = datetime.fromtimestamp(min(starts), TZ).date() if starts else None
+        membership = None
+        if start and uid != group_id:
+            membership = {
+                'date': start.isoformat(),
+                'source': 'joined' if member and member['joined'] == min(starts) else 'first_activity',
+                'days': (cutoff_date - start).days,
+            }
+        first_share = None
+        if posts:
+            first = posts[0]
+            first_share = {'date': datetime.fromtimestamp(first['sent_unix'], TZ).date().isoformat(),
+                           'title': first['title'], 'artist': first['display_artist']}
+            if first['deezer_id']:
+                first_share['deezerId'] = first['deezer_id']
         artists, genres, months, tracks = Counter(), Counter(), Counter(), {}
         artist_tracks, artist_months = defaultdict(set), defaultdict(set)
         periods = defaultdict(list)
@@ -86,7 +113,7 @@ def build_wrapped(database: Path | None = None) -> dict:
             date = datetime.fromtimestamp(row['sent_unix'], TZ)
             month = date.strftime('%Y-%m')
             months[month] += 1
-            periods[(date.month - 1) // 3].append(row)
+            periods[date.year * 4 + (date.month - 1) // 3].append(row)
             if row['genre']:
                 genres[row['genre']] += 1
             for key in track_artists[row['track_id']]:
@@ -131,18 +158,19 @@ def build_wrapped(database: Path | None = None) -> dict:
                    'tied': sum(other['n_reactions'] == row['n_reactions'] for other in hit_rows) > 1}
             hit_merged = bool(order and order[0] == row['track_id'] and tracks[order[0]]['count'] == 1)
         chapters = []
-        for quarter, group in sorted(periods.items()):
+        for period, group in sorted(periods.items()):
             known = [row for row in group if track_artists[row['track_id']]]
             if len(known) < 5:
                 continue
             counts = Counter(key for row in known for key in track_artists[row['track_id']])
             leader = ranked(counts)[0]
-            begin = f'{YEAR}-{quarter * 3 + 1:02d}'
-            finish = min(f'{YEAR}-{quarter * 3 + 3:02d}', cutoff[:7])
-            if chapters and chapters[-1]['key'] == leader and chapters[-1]['quarter'] == quarter - 1:
-                chapters[-1].update(end=finish, quarter=quarter, count=chapters[-1]['count'] + len(group))
+            year, quarter = divmod(period, 4)
+            begin = max(f'{year}-{quarter * 3 + 1:02d}', start.isoformat()[:7])
+            finish = min(f'{year}-{quarter * 3 + 3:02d}', cutoff[:7])
+            if chapters and chapters[-1]['key'] == leader and chapters[-1]['period'] == period - 1:
+                chapters[-1].update(end=finish, period=period, count=chapters[-1]['count'] + len(group))
             else:
-                chapters.append({'key': leader, 'quarter': quarter, 'start': begin, 'end': finish,
+                chapters.append({'key': leader, 'period': period, 'start': begin, 'end': finish,
                                  'artist': artist_names[leader], 'count': len(group)})
         if len({chapter['key'] for chapter in chapters}) < 2:
             chapters = []
@@ -169,15 +197,21 @@ def build_wrapped(database: Path | None = None) -> dict:
             else:
                 title = 'The Group Curator'
             persona = {'title': title, 'evidence': evidence}
+        timeline = []
+        if start:
+            for index in range(start.year * 12 + start.month - 1, cutoff_date.year * 12 + cutoff_date.month):
+                year, month = divmod(index, 12)
+                key = f'{year}-{month + 1:02d}'
+                timeline.append({'month': key, 'count': months[key]})
         people.append({
-            'year': YEAR, 'person': identities[uid], 'sharedCount': len(posts), 'uniqueTracks': len(tracks),
+            'person': identities[uid], 'sharedCount': len(posts), 'uniqueTracks': len(tracks),
+            'membership': membership, 'firstShare': first_share,
             'artists': [{'name': artist_names[key], 'count': artists[key], 'uniqueTracks': len(artist_tracks[key]),
                          'rank': 1 + sum(n > artists[key] for n in artists.values())} for key in ranked(artists)[:5]],
             'genres': [{'name': name, 'count': genres[name], 'percent': round(genres[name] / known_genres * 100, 1)} for name in ranked(genres)],
             'genreCoverage': round(genre_coverage, 3), 'classifiedShares': known_genres,
             'tracks': crowd, 'biggestHit': hit, 'hitMerged': hit_merged,
-            'months': [{'month': f'{YEAR}-{month:02d}', 'count': months[f'{YEAR}-{month:02d}']}
-                       for month in range(1, int(cutoff[5:7]) + 1)],
+            'months': timeline,
             'chapters': chapters, 'reactions': sum(row['n_reactions'] or 0 for row in posts),
             'reactionPeople': {'received': people_ranking(incoming[uid]), 'given': people_ranking(outgoing[uid]),
                                'givenCount': given[uid], 'givenPosts': len(given_posts[uid]), 'givenPeople': len(outgoing[uid]),
@@ -215,18 +249,18 @@ def build_wrapped(database: Path | None = None) -> dict:
         recurring_key = sorted(recurring, key=lambda key: (-len(recurring[key]), artist_names[key]))[0] if recurring else None
         days = len({datetime.fromtimestamp(row['sent_unix'], TZ).date() for row in posts})
         if exclusive >= 3:
-            person['standout'] = {'value': exclusive, 'label': 'artists only you shared', 'detail': 'Within this group’s archived music shares this year.'}
+            person['standout'] = {'value': exclusive, 'label': 'artists only you shared', 'detail': 'Across the group’s music archive.'}
         elif recurring_key and len(recurring[recurring_key]) >= 3:
             person['standout'] = {'value': len(recurring[recurring_key]), 'label': 'months with the same favorite', 'detail': f'{artist_names[recurring_key]} kept returning to your shares.'}
         else:
             person['standout'] = {'value': days, 'label': 'different days with a music share', 'detail': 'Your contribution, one day at a time.'}
-    return {'year': YEAR, 'timezone': str(TZ), 'cutoff': cutoff,
-            'reactionScope': 'Recorded reactions on music posts shared during the recap period; reaction dates may differ.',
+    return {'timezone': str(TZ), 'cutoff': cutoff,
+            'reactionScope': 'Recorded reactions on archived music posts.',
             'people': people, 'group': group}
 
 
 def main() -> None:
-    output = ROOT / 'web/data/runtime/wrapped-2026.json'
+    output = ROOT / 'web/data/runtime' / FILENAME
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(build_wrapped(), ensure_ascii=False, separators=(',', ':')) + '\n')
 

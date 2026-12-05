@@ -28,6 +28,7 @@ url = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000"
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="chrome")
     page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-US")
+    page.route("**/api/wrapped/preview?id=*", lambda route: route.fulfill(status=404))
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(f"{url}/wrapped", wait_until="networkidle")
@@ -88,7 +89,7 @@ with sync_playwright() as p:
     assert canvas.evaluate(grain_patch) == paper_pixels
     assert canvas.evaluate("el => Math.abs(el.clientWidth - el.closest('section').clientWidth) < 2")
     expect_sequential_reveal(page, ".liner-beat")
-    expect(page.get_by_role("heading", name="One chat. A year of music. Everyone who pressed send.")).to_be_visible()
+    expect(page.get_by_role("heading", name="One chat. Years of music. Everyone who pressed send.")).to_be_visible()
 
     progress = page.get_by_role("navigation", name="Stories").get_by_role("button")
     original_canvas = canvas.element_handle()
@@ -125,7 +126,7 @@ with sync_playwright() as p:
     assert canvas.evaluate(thumb) != frame
     expect(page.locator(".cw-story-wipe")).to_be_hidden()
     progress.nth(1).click()
-    expect(page.get_by_role("heading", name="Our year, in music.")).to_be_visible()
+    expect(page.get_by_role("heading", name="Our story, in music.")).to_be_visible()
     expect_sequential_reveal(page, ".liner-title-line")
     progress.nth(3).click()
     result = f'{group["sharedCount"]:,}'
@@ -145,6 +146,14 @@ with sync_playwright() as p:
     assert all(wheel["start"] == "0" and wheel["duration"] < 650 for wheel in wheels), wheels
     assert any(wheel["moves"] for wheel in wheels) or group["sharedCount"] == 0
     assert "".join(wheel["end"] for wheel in wheels) == result.replace(",", "")
+
+    progress.nth(5).click()
+    expect(page.get_by_role("heading", name="Our first song.")).to_be_visible(timeout=12000)
+    expect(page.locator(".liner-first-share")).to_contain_text(group["firstShare"]["title"])
+    expect(content).to_have_attribute("data-paused", "false")
+    assert canvas.evaluate("(el, original) => el === original", original_canvas)
+    progress.nth(3).click()
+    expect(background).to_have_attribute("data-background", "shares")
 
     for width, height in [(320, 640), (812, 375)]:
         page.set_viewport_size({"width": width, "height": height})
@@ -175,8 +184,13 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Get your wrapped").click()
     page.get_by_role("combobox").fill("kiyarash")
     page.get_by_role("option").first.get_by_role("button").click()
-    expect(page.locator(".liner-lead-welcome")).to_be_visible()
+    expect(page.locator(".liner-lead-welcome")).to_be_visible(timeout=12000)
     progress.nth(3).click()
+    expect(page.locator(".liner-membership")).to_be_visible()
+    expect(page.locator(".liner-membership")).to_contain_text("as of")
+    progress.nth(5).click()
+    expect(page.get_by_role("heading", name="Your first song.")).to_be_visible()
+    progress.nth(7).click()
     expect(reel.locator(".cw-reel-value")).to_have_text(re.compile(r"^\d[\d,]*$"))
     expect(reel.locator(".cw-reel-display")).to_be_hidden()
     assert not errors, errors

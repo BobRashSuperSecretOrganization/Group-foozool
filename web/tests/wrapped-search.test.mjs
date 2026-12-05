@@ -13,7 +13,7 @@ test('member search normalizes names, preserves ambiguity and requires selection
   const people = [person('a', 'Kiyarash NF'), person('b', '𝙰𝙼𝙸𝚁'), person('c', 'علی کیارش'), person('d', 'José • Music'), person('e', 'Kiyarash NF', 0), person('f', 'Amir H'), ...Array.from({ length: 25 }, (_, i) => person(`other-${i}`, `Other Member ${i}`))];
   try {
     await mkdir(path.join(directory, 'data/runtime'), { recursive: true });
-    await writeFile(path.join(directory, 'data/runtime/wrapped-2026.json'), JSON.stringify({ people, cutoff: '2026-11-10' }));
+    await writeFile(path.join(directory, 'data/runtime/wrapped-all-time.json'), JSON.stringify({ people, cutoff: '2026-11-10' }));
     process.chdir(directory);
     assert.equal(normalize('  @𝙰𝙈𝙄𝙍✨ '), 'amir');
     assert.equal(normalize('عَلِي كيارش'), normalize('علی کیارش'));
