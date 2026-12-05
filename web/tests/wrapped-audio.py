@@ -51,6 +51,14 @@ with sync_playwright() as playwright:
     page = browser.new_page(viewport={'width': 390, 'height': 844}, reduced_motion='reduce')
     page.add_init_script("""window.previewVolumes = [];
       window.openingFade = null;
+      // Model browsers that grant playback permission to the specific element used during a gesture.
+      const unlocked = new WeakSet();
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        if (window.event?.isTrusted && ['click', 'submit'].includes(window.event.type)) unlocked.add(this);
+        if (!unlocked.has(this)) return Promise.reject(new DOMException('Gesture required', 'NotAllowedError'));
+        return play.call(this);
+      };
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (keyframes, options) {
         if (this.matches('.cw-person-loading') && keyframes.opacity?.[1] === 0) {
@@ -194,6 +202,25 @@ with sync_playwright() as playwright:
     page.keyboard.press('Escape')
     expect(player).to_have_count(0)
     assert active_player.evaluate("audio => audio.paused && !audio.hasAttribute('src')")
+
+    # A failed speculative preload can recover when playback starts on the same element.
+    page.route('**/api/wrapped/preview?id=103', lambda route: route.fulfill(status=503), times=1)
+    search = page.get_by_role('combobox', name='Name on Telegram')
+    search.press('ArrowDown')
+    search.press('Enter')
+    page.wait_for_function("""() => {
+      const audio = document.querySelector('audio');
+      return audio?.error && audio.currentSrc.endsWith('id=103');
+    }""")
+    expect(stories.first).to_be_visible(timeout=10000)
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    page.wait_for_function("!document.querySelector('audio').paused && document.querySelector('audio').currentTime > .1")
+
+    page.keyboard.press('Escape')
+    page.get_by_role('button', name='Clear search').click()
+    page.get_by_role('button', name='Play the group recap').click()
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    expect(player).to_have_attribute('src', '/api/wrapped/preview?id=101')
     browser.close()
 
 print('Passed soundtrack fades, autoplay, continuous chapters, pill controls, loading, switching, errors, and cleanup.')

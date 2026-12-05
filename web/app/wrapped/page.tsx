@@ -12,7 +12,7 @@ import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import BlurText from "../../components/BlurText";
 import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
 import { createStories, storyTrack } from "./stories";
-import { fadeOutDuration, NowPlaying, StoryAudio } from "./story-audio";
+import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
 import { recapArtwork, storyPoster } from "./story-assets";
 import { PersonalLoading } from "./personal-loading";
 import { playStoryCut, playStoryOutro, storyMotionEnabled, waitForStorySplice } from "./story-transition";
@@ -118,7 +118,7 @@ export default function WrappedPage() {
   const [loading, setLoading] = useState(false);
   const [pendingPerson, setPendingPerson] = useState<Person | null>(null);
   const [openingPreviewId, setOpeningPreviewId] = useState<number>();
-  const startOpeningPreview = useRef<((id: number) => Promise<void>) | null>(null);
+  const storyAudio = useRef<StoryAudioHandle>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
   const [searchError, setSearchError] = useState("");
@@ -367,9 +367,12 @@ export default function WrappedPage() {
     const controller = new AbortController(); selection.current = controller;
     const startedAt = performance.now();
     input.current?.blur();
-    setOpeningPreviewId(undefined);
-    setPendingPerson(person);
-    setLoading(true); setError('');
+    flushSync(() => {
+      setOpeningPreviewId(undefined);
+      setPendingPerson(person);
+      setLoading(true); setError('');
+    });
+    storyAudio.current?.prime();
     let opened = false;
     try {
       const response = await fetch(`/api/wrapped?id=${encodeURIComponent(person.id)}`, { signal: controller.signal });
@@ -382,7 +385,7 @@ export default function WrappedPage() {
         const artwork = await preparePersonalRecap(controller.signal);
         await waitForTimeout(personalLoadingMinimum - (performance.now() - startedAt), controller.signal);
         if (controller.signal.aborted) return;
-        if (previewId) await startOpeningPreview.current?.(previewId);
+        if (previewId) await storyAudio.current?.playOpening(previewId);
         if (controller.signal.aborted) return;
         await enterFromPicker(result.wrapped, controller.signal, artwork);
         opened = true;
@@ -511,7 +514,8 @@ export default function WrappedPage() {
   async function groupWrapped() {
     selection.current?.abort();
     const controller = new AbortController(); selection.current = controller;
-    setLoading(true); setError('');
+    flushSync(() => { setLoading(true); setError(''); });
+    storyAudio.current?.prime();
     try {
       const response = await fetch('/api/wrapped?group=1', { signal: controller.signal });
       if (!response.ok) throw new Error('Couldn’t load the group’s year. Try again.');
@@ -591,8 +595,9 @@ export default function WrappedPage() {
       }}
       aria-label={data ? `${data.person.name}’s Wrapped` : pendingPerson ? 'Preparing your Wrapped' : 'Find your Compusic Wrapped'}
     >
-      <StoryAudio key={data?.person.id ?? pendingPerson?.id} track={data ? storyTrack(data, chapterId) : null}
-        ref={startOpeningPreview} preloadId={pendingPerson ? openingPreviewId : undefined}
+      <StoryAudio key={data?.scope === 'group' ? 'group' : data?.person.id ?? pendingPerson?.id ?? (loading ? 'group' : undefined)}
+        track={data ? storyTrack(data, chapterId) : null} ref={storyAudio}
+        preparing={loading && !data} preloadId={pendingPerson ? openingPreviewId : undefined}
         storyId={story?.id} suspended={entering || leaving}>
       {data && story ? <>
         <div className="liner-background" data-background={story.id} data-leaving={leaving} aria-hidden="true">

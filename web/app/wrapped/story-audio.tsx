@@ -6,6 +6,8 @@ export type StoryTrack = { deezerId: number; title: string };
 type PreviewStatus = 'loading' | 'playing';
 type ActivePreview = { id: number; status: PreviewStatus };
 const previewSource = (id: number) => `/api/wrapped/preview?id=${id}`;
+// Four milliseconds of silent PCM, available before the Wrapped request finishes.
+const silentClip = 'data:audio/wav;base64,UklGRkQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 const storyVolume = .55;
 const fadeInDuration = 440;
 export const fadeOutDuration = 220;
@@ -42,13 +44,19 @@ const Playback = createContext<{
   toggle: (track: StoryTrack) => void;
 } | null>(null);
 
-export function StoryAudio({ track, preloadId, storyId, suspended, children, ref }: {
+export type StoryAudioHandle = {
+  prime: () => void;
+  playOpening: (id: number) => Promise<void>;
+};
+
+export function StoryAudio({ track, preloadId, preparing, storyId, suspended, children, ref }: {
   track: StoryTrack | null;
   preloadId?: number;
+  preparing: boolean;
   storyId?: string;
   suspended: boolean;
   children: ReactNode;
-  ref?: Ref<(id: number) => Promise<void>>;
+  ref?: Ref<StoryAudioHandle>;
 }) {
   const player = useRef<HTMLAudioElement>(null);
   const request = useRef(0);
@@ -103,23 +111,20 @@ export function StoryAudio({ track, preloadId, storyId, suspended, children, ref
     const audio = player.current;
     if (!audio || requestedId.current === id) return;
     const url = previewSource(id);
-    const sameTrack = audio.getAttribute('src') === url;
-    if (opening && sameTrack && audio.error) {
-      setFailedId(id);
-      setPaused(true);
-      return;
-    }
+    const source = audio.getAttribute('src');
+    const sameTrack = source === url;
     const attempt = ++request.current;
     requestedId.current = id;
     setFailedId(null);
     setPreview({ id, status: 'loading' });
     const fadeSupported = supportsVolume.current;
-    if (!sameTrack && fadeSupported && !audio.paused && audio.volume > 0) {
+    if (!sameTrack && source !== silentClip && fadeSupported && !audio.paused && audio.volume > 0) {
       await fade(audio, 0, fadeOutDuration, attempt);
       if (request.current !== attempt) return;
     }
     if (fadeSupported && (!sameTrack || audio.paused)) audio.volume = 0;
-    if (!sameTrack || audio.error) audio.src = url;
+    if (!sameTrack) audio.src = url;
+    else if (audio.error) audio.load();
     const deadline = window.setTimeout(() => {
       if (request.current !== attempt) return;
       void stop(true);
@@ -146,15 +151,27 @@ export function StoryAudio({ track, preloadId, storyId, suspended, children, ref
     }
   }, [fade, stop]);
 
-  useImperativeHandle(ref, () => id => start(id, true), [start]);
+  useImperativeHandle(ref, () => ({
+    prime() {
+      const audio = player.current;
+      if (!audio) return;
+      // WebKit grants playback permission to the element used in the opening gesture.
+      audio.src = silentClip;
+      void audio.play().then(() => {
+        if (audio.getAttribute('src') === silentClip) audio.pause();
+      }, () => {});
+    },
+    playOpening: id => start(id, true),
+  }), [start]);
 
   // Keep the buffered opening clip on the player as the loading screen becomes the first story.
   useEffect(() => {
     if (preloadId && player.current) {
       const url = previewSource(preloadId);
       if (player.current.getAttribute('src') !== url) player.current.src = url;
-    } else if (suspended || !selectedId) void stop(true, suspended);
-    else if (!paused) void start(selectedId);
+    } else if (suspended || !selectedId) {
+      if (player.current?.getAttribute('src') !== silentClip) void stop(true, suspended);
+    } else if (!paused) void start(selectedId);
   }, [preloadId, selectedId, paused, suspended, start, stop]);
 
   function toggle(chosen: StoryTrack) {
@@ -171,7 +188,7 @@ export function StoryAudio({ track, preloadId, storyId, suspended, children, ref
 
   return <Playback.Provider value={{ track: selected, preview, failedId, toggle }}>
     {children}
-    {(selectedId || preloadId) && <audio hidden loop preload="auto" ref={bindPlayer}
+    {(preparing || selectedId || preloadId) && <audio hidden loop preload="auto" ref={bindPlayer}
       onPause={event => {
         if (event.currentTarget.paused && requestedId.current === preview?.id) {
           requestedId.current = null;
