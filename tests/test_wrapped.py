@@ -39,6 +39,19 @@ def post(con, mid, uid, tid, reactions=0, month=1, day=1):
     con.execute('INSERT INTO post VALUES (?, ?, ?, ?, ?)', (mid, uid, stamp(month, day), tid, reactions))
 
 
+def test_wrapped_keeps_known_handles_with_member_search_data(tmp_path):
+    path = database(tmp_path)
+    with sqlite3.connect(path) as con:
+        con.execute('ALTER TABLE account ADD COLUMN username TEXT')
+        con.execute("UPDATE account SET username='@Example_Handle' WHERE id='a'")
+        con.execute("UPDATE account SET username='https://example.test' WHERE id='b'")
+    data = build_wrapped(path)
+    assert data['people'][0]['username'] == 'Example_Handle'
+    assert 'username' not in data['people'][0]['person']
+    assert 'username' not in data['people'][1]
+    assert 'username' not in data['group']
+
+
 def test_wrapped_preview_ids_use_matched_tracks(tmp_path):
     path = database(tmp_path)
     with sqlite3.connect(path) as con:

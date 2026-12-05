@@ -25,7 +25,9 @@ def build_wrapped(database: Path | None = None) -> dict:
     with sqlite3.connect(f'file:{database.resolve()}?mode=ro', uri=True) as connection:
         connection.row_factory = sqlite3.Row
         connection.execute('BEGIN')
-        accounts = connection.execute('SELECT id, display_name FROM account ORDER BY id').fetchall()
+        columns = {row['name'] for row in connection.execute('PRAGMA table_info(account)')}
+        username_column = 'username' if 'username' in columns else 'NULL AS username'
+        accounts = connection.execute(f'SELECT id, display_name, {username_column} FROM account ORDER BY id').fetchall()
         activity = {row['account_id']: row for row in connection.execute("""SELECT account_id,
             min(sent_unix) AS first_seen, max(sent_unix) AS last_seen,
             min(CASE WHEN kind = 'service' AND action IN ('join_group_by_link', 'join_group_via_community')
@@ -84,8 +86,9 @@ def build_wrapped(database: Path | None = None) -> dict:
     group_id = '__compusic_group__'
     identities[group_id] = {'id': 'group', 'name': 'Compusic'}
     posts_by_person[group_id] = rows
-    for account in [*accounts, {'id': group_id}]:
+    for account in [*accounts, {'id': group_id, 'username': None}]:
         uid = account['id']
+        username = (account['username'] or '').strip().removeprefix('@')
         posts = posts_by_person[uid]
         member = activity.get(uid)
         starts = [member['first_seen']] if member else []
@@ -218,6 +221,8 @@ def build_wrapped(database: Path | None = None) -> dict:
                                'attributedReceived': attributed[uid], 'complete': attributed[uid] == sum(row['n_reactions'] or 0 for row in posts)},
             'twin': None, 'standout': None, 'persona': persona, 'cutoff': cutoff,
         })
+        if re.fullmatch(r'[A-Za-z0-9_]{1,32}', username):
+            people[-1]['username'] = username
     group = people.pop()
     group.update(scope='group', memberCount=sum(bool(posts_by_person[a['id']]) for a in accounts))
     by_uid = dict(zip((a['id'] for a in accounts), people))

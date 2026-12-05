@@ -11,6 +11,7 @@ test('member search normalizes names, preserves ambiguity and requires selection
   const directory = await mkdtemp(path.join(tmpdir(), 'wrapped-search-'));
   const person = (id, name, sharedCount = 1) => ({ person: { id, name }, sharedCount, cutoff: '2026-11-10' });
   const people = [person('a', 'Kiyarash NF'), person('b', '𝙰𝙼𝙸𝚁'), person('c', 'علی کیارش'), person('d', 'José • Music'), person('e', 'Kiyarash NF', 0), person('f', 'Amir H'), ...Array.from({ length: 25 }, (_, i) => person(`other-${i}`, `Other Member ${i}`))];
+  people.push({ ...person('g', 'Parsa'), username: 'Example_Handle' }, person('h', 'Parsa'));
   try {
     await mkdir(path.join(directory, 'data/runtime'), { recursive: true });
     await writeFile(path.join(directory, 'data/runtime/wrapped-all-time.json'), JSON.stringify({ people, cutoff: '2026-11-10' }));
@@ -23,6 +24,14 @@ test('member search normalizes names, preserves ambiguity and requires selection
       assert.ok(result.candidates.length > 0, query);
     }
     assert.equal((await findWrapped('José', null, true)).status, 'choose');
+    for (const query of ['@EXAMPLE_HANDLE', 'example_handle', 'Parsa example']) {
+      const { candidates } = await findWrapped(query, null, true);
+      assert.deepEqual(candidates, [{ id: 'g', name: 'Parsa', sharedCount: 1, username: 'Example_Handle' }]);
+    }
+    const parsa = await findWrapped('Parsa', null, true);
+    assert.equal(parsa.total, 2);
+    assert.equal(parsa.candidates[1].username, undefined);
+    assert.equal((await findWrapped('', 'g')).wrapped.username, undefined);
     const duplicate = await findWrapped('Kiyarash NF');
     assert.equal(duplicate.status, 'choose');
     assert.deepEqual(duplicate.candidates.map(p => p.id), ['a', 'e']);

@@ -28,7 +28,7 @@ def is_suspicious_text(value: str) -> bool:
 
 PRIVATE_COLUMNS = {
     "chat": ("name", "source_file"),
-    "account": ("id", "display_name"),
+    "account": ("id", "display_name", "username"),
     "message": ("id", "account_id", "text", "reply_to_id", "forwarded_from", "forwarded_from_id", "via_bot"),
     "post": ("message_id", "account_id", "raw_performer", "raw_title", "file_name", "caption", "links"),
     "reaction": ("message_id", "account_id", "reacted_unix"),

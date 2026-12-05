@@ -58,8 +58,9 @@ async def _sync(con: sqlite3.Connection, chat: str, cfg: dict) -> dict:
             await client.disconnect()
             return {"error": "this chat hides reactor lists (can_see_list = false); only export data is available"}
 
-    added, users_seen = 0, {}
+    added = 0
     for i, mid in enumerate(todo, 1):
+        users_seen = {}
         offset, rows = None, []
         while True:
             try:
@@ -74,7 +75,8 @@ async def _sync(con: sqlite3.Connection, chat: str, cfg: dict) -> dict:
                 break
             for u in res.users:
                 name = " ".join(x for x in (u.first_name, u.last_name) if x) or (u.username or "Deleted Account")
-                users_seen[f"user{u.id}"] = (name, u.username, int(bool(u.deleted)))
+                if f"user{u.id}" not in users_seen or not u.min:
+                    users_seen[f"user{u.id}"] = (name, u.username, int(bool(u.deleted)), bool(u.min))
             for pr in res.reactions:
                 if isinstance(pr.peer_id, PeerUser):
                     rows.append((mid, _emoji_key(pr.reaction), f"user{pr.peer_id.user_id}", int(pr.date.timestamp()), "api"))
@@ -83,9 +85,11 @@ async def _sync(con: sqlite3.Connection, chat: str, cfg: dict) -> dict:
                 break
             await asyncio.sleep(0.4)
 
-        con.executemany("""INSERT INTO account(id, display_name, is_deleted) VALUES (?,?,?)
-                           ON CONFLICT(id) DO NOTHING""",
-                        [(k, v[0], v[2]) for k, v in users_seen.items()])
+        con.executemany("""INSERT INTO account(id, display_name, username, is_deleted) VALUES (?,?,?,?)
+                           ON CONFLICT(id) DO UPDATE SET username=excluded.username
+                           WHERE NOT ? OR excluded.username IS NOT NULL""",
+                        [(uid, name, username, deleted, partial)
+                         for uid, (name, username, deleted, partial) in users_seen.items()])
         # api rows are authoritative: replace export rows for the same (message, emoji, user)
         con.executemany("INSERT OR REPLACE INTO reaction VALUES (?,?,?,?,?)", rows)
         con.execute("INSERT OR REPLACE INTO api_cache(source, key, status, body, fetched_at) VALUES ('tg_reactions', ?, 200, ?, ?)",
@@ -107,4 +111,6 @@ def run(con: sqlite3.Connection, chat: str, config: Path) -> dict:
     if not config.exists():
         raise SystemExit(f"missing {config}; copy config.example.toml and fill in [telegram] api_id/api_hash")
     cfg = tomllib.loads(config.read_text())["telegram"]
+    if "username" not in {row[1] for row in con.execute("PRAGMA table_info(account)")}:
+        con.execute("ALTER TABLE account ADD COLUMN username TEXT")
     return asyncio.run(_sync(con, chat, cfg))
