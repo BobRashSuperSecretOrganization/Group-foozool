@@ -91,7 +91,7 @@ async function preparePersonalRecap(signal: AbortSignal) {
       if (response.ok) return await response.arrayBuffer();
     } catch { /* The story can continue with its built-in background. */ }
   }
-  const [, buffer] = await Promise.all([loadAsset(storyPoster('lead-welcome')), motion ? loadAsset(recapArtwork) : undefined]);
+  const [, buffer] = await Promise.all([loadAsset(storyPoster('welcome')), motion ? loadAsset(recapArtwork) : undefined]);
   return { buffer, fallback: motion && !buffer };
 }
 

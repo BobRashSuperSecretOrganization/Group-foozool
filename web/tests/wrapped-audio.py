@@ -196,7 +196,7 @@ with sync_playwright() as playwright:
     page.emulate_media(reduced_motion='reduce')
     pill.click()
     hit = page.locator('.liner-hit .cw-hit')
-    for step in range(1, stories.count(), 2):
+    for step in range(2, stories.count(), 2):
         stories.nth(step).click()
         expect(stories.nth(step)).to_have_attribute('aria-current', 'step')
         if hit.is_visible():

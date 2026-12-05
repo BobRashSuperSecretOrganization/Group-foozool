@@ -10,7 +10,7 @@ const displayDate = (value: string, day = false) => new Date(`${day ? value : `$
 const archiveEnd = (data: WrappedData) => data.cutoff ? ` Through ${displayDate(data.cutoff, true)}.` : "";
 type ResultStory = { id: string; title: string | ReactElement; body: ReactNode; share: string };
 type LeadStory = { id: string; leadsTo: string; beats: string[] };
-type Chapter = ResultStory & { beats: string[] };
+type Chapter = ResultStory & { beats?: string[] };
 
 export function storyTrack(data: WrappedData, chapter: string | undefined): StoryTrack | null {
   const [top, opener, closer] = data.tracks.filter((track): track is WrappedData['tracks'][number] & StoryTrack => Boolean(track.deezerId));
@@ -80,21 +80,18 @@ function firstShareStory(data: WrappedData): Chapter | null {
 
 export function createStories(data: WrappedData): (LeadStory | ResultStory)[] {
   const chapters = data.scope === 'group' ? createGroupStories(data) : createPersonalStories(data);
-  return chapters.flatMap(({ id, beats, ...result }) => [
-    { id: `lead-${id}`, leadsTo: id, beats },
-    { id, ...result },
-  ]);
+  return chapters.flatMap(({ id, beats, ...result }): (LeadStory | ResultStory)[] =>
+    beats ? [{ id: `lead-${id}`, leadsTo: id, beats }, { id, ...result }] : [{ id, ...result }]);
 }
 
 function createPersonalStories(data: WrappedData): Chapter[] {
   const { person, artists, tracks, reactionPeople: reactions, biggestHit: hit, twin, standout, persona } = data;
   const name = person.name;
   const recap = `${name}’s Compusic Wrapped · All Time: ${count(data.sharedCount)} music shares, ${count(data.uniqueTracks)} different tracks, ${count(data.reactions)} reactions received.${artists[0] ? ` Top artist: ${artists[0].name}.` : ''}${tracks[0] ? ` Most reacted-to song: ${tracks[0].title}.` : ''}${persona ? ` ${persona.title}.` : ''}${standout ? ` ${standout.value} ${standout.label}.` : ''}${archiveEnd(data)}`;
-  const stories: Chapter[] = [];
+  const stories: Chapter[] = [{ id: 'welcome', title: `Welcome, ${name}`, body: null, share: recap }];
   function add(id: string, beats: string[], title: ResultStory["title"], body: ReactNode, share: string) {
     stories.push({ id, beats, title, body, share: `${name} · All Time.${archiveEnd(data)}\n${share}` });
   }
-  add('welcome', ["Let’s go back", "through the music you brought to the chat."], 'Your story,\nin music.', <><p dir="auto">{name}</p>{data.cutoff && <p className="cw-footnote">Through {displayDate(data.cutoff, true)}</p>}</>, recap);
   if (data.membership && data.cutoff) {
     const { date, days, source } = data.membership;
     const joined = source === 'joined';
