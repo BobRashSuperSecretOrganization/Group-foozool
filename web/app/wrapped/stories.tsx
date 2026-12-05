@@ -98,7 +98,7 @@ function createPersonalStories(data: WrappedData): Chapter[] {
     const start = displayDate(date, true);
     const elapsed = `${count(days)} ${days === 1 ? 'day' : 'days'}`;
     const label = joined ? 'since you joined' : 'since your first recorded activity';
-    add('membership', ['Let’s go back to your first days in the chat.'],
+    add('membership', ['Let’s go back', 'to your first days in the chat.'],
       joined ? 'When you joined.' : 'Your first activity.',
       <div className="cw-hit"><h2>{start}</h2><p>{elapsed} {label} as of {displayDate(data.cutoff, true)}.</p></div>,
       `${joined ? 'Joined' : 'First recorded activity'}: ${start}. ${elapsed} ${label}.`);
