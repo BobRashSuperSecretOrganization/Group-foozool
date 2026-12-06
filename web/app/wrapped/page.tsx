@@ -14,6 +14,7 @@ import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse }
 import { createStories, storyTrack } from "./stories";
 import { MembershipCard } from "./membership-card";
 import { FirstShareCard } from "./first-share-card";
+import { RankingCard } from "./ranking-card";
 import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
 import { recapArtwork, storyPoster } from "./story-assets";
 import { PersonalLoading } from "./personal-loading";
@@ -560,6 +561,7 @@ export default function WrappedPage() {
   const chapterId = lead?.leadsTo ?? result?.id;
   const membership = result && 'membership' in result ? result.membership : null;
   const firstShare = result && 'firstShare' in result ? result.firstShare : null;
+  const ranking = result && 'ranking' in result ? result.ranking : null;
   const standardResult = result && 'title' in result ? result : null;
   const storyLines = lead?.beats ?? (typeof standardResult?.title === 'string' ? standardResult.title.split('\n') : null);
   const chapterArtwork = chapterId === 'membership' ? 'chapters' : chapterId === 'first-share' ? 'hit' : chapterId ?? 'welcome';
@@ -567,7 +569,7 @@ export default function WrappedPage() {
   const waitingForBackground = entering || (!reducedMotion && !backgroundFailed && readyBackground !== story?.id);
   const animateStoryText = !waitingForBackground && !reducedMotion;
   const revealPickerTitle = !reducedMotion && pickerEntranceStarted;
-  const feature = chapterId === 'welcome' || chapterId === 'membership' || chapterId === 'shares' || chapterId === 'standout'
+  const feature = Boolean(ranking) || chapterId === 'welcome' || chapterId === 'membership' || chapterId === 'shares' || chapterId === 'standout'
     || (chapterId === 'received' && data?.scope === 'group');
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${pendingPerson ? ' cw-preparing' : ''}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
@@ -629,7 +631,8 @@ export default function WrappedPage() {
         </header>
         <div ref={storyContent} className={`cw-story-content liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={waitingForBackground} aria-live="polite">
           {membership ? <MembershipCard key={`${story.id}-${animateStoryText}`} content={membership} animate={animateStoryText} />
-            : firstShare ? !waitingForBackground && <FirstShareCard key={`${story.id}-${animateStoryText}`} content={firstShare} animate={animateStoryText} /> : <>
+            : firstShare ? !waitingForBackground && <FirstShareCard key={`${story.id}-${animateStoryText}`} content={firstShare} animate={animateStoryText} />
+              : ranking ? !waitingForBackground && <RankingCard key={`${story.id}-${animateStoryText}`} content={ranking} animate={animateStoryText} /> : <>
             <div className="liner-heading" key={'heading-' + story.id}>
               {storyLines ? <StoryHeading lines={storyLines}
                 className={lead ? 'liner-beat' : result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
