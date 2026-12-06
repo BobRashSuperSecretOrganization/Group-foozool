@@ -48,7 +48,8 @@ export function RankingCard({ content, animate }: { content: RankingContent; ani
           const catalogUrl = imageUrl ? undefined : artist
             ? deezerId ? `/api/wrapped/cover?id=${deezerId}` : undefined
             : `/api/wrapped/artist-image?name=${encodeURIComponent(name)}`;
-          const art = <RankArt artist={artist ?? name} title={artist ? name : undefined} imageUrl={imageUrl} catalogUrl={catalogUrl} />;
+          const art = <RankArt artist={artist ?? name} title={artist ? name : undefined}
+            imageUrl={imageUrl} catalogUrl={catalogUrl} blurLoading />;
           const unit = kind === "artists" ? count === 1 ? "share" : "shares" : count === 1 ? "reaction" : "reactions";
           return <li key={step} value={rank} data-rank-ready={ready} data-podium-place={podium ? step : undefined}
             className={podium ? "cw-ranked-podium" : "cw-ranked-row"}>

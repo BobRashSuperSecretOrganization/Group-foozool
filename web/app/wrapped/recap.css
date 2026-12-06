@@ -317,6 +317,30 @@
   object-fit: cover;
 }
 .cw-deck .rank-art:has(img[data-loaded]) > :is(i, b) { visibility: hidden; }
+.cw-deck .rank-art:has(.rank-art-blur) { background: var(--label-ink); }
+.rank-art-blur {
+  position: absolute;
+  inset: -18%;
+  background:
+    radial-gradient(ellipse at 26% 26%, var(--label-paper), transparent 49%),
+    radial-gradient(ellipse at 81% 75%, var(--pink), transparent 46%);
+  filter: blur(clamp(8px, 2vw, 23px));
+  opacity: .58;
+}
+.rank-art:has(.rank-art-blur) img:not([data-loaded]) { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .rank-art:not(:has(img[data-loaded])) .rank-art-blur[data-loading="true"] {
+    animation: rank-art-loading 1.8s ease-in-out infinite alternate;
+  }
+  .rank-art:has(.rank-art-blur) img {
+    transition: opacity .32s ease, filter .48s ease, transform .48s ease;
+  }
+  .rank-art:has(.rank-art-blur) img:not([data-loaded]) {
+    filter: blur(13px);
+    transform: scale(1.07);
+  }
+  @keyframes rank-art-loading { to { opacity: .83; transform: translate(7%, -5%) scale(1.05); } }
+}
 .cw-deck .rank-portrait { border-radius: 50%; }
 .cw-deck .rank-art i { display: block; position: absolute; inset: -18%; transform: rotate(-25deg); }
 .cw-deck .cw-ranking li:nth-child(even) .rank-art i { transform: rotate(65deg); }
