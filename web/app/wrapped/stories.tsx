@@ -4,7 +4,7 @@ import type { MembershipContent } from "./membership-card";
 import type { FirstShareContent } from "./first-share-card";
 import type { RankingContent } from "./ranking-card";
 import { PlayTrack, PreviewCredit, type StoryTrack } from "./story-audio";
-import type { ReactElement, ReactNode } from "react";
+import type { CSSProperties, ReactElement, ReactNode } from "react";
 import type { WrappedData } from "../../lib/wrapped";
 
 const count = (n: number) => n.toLocaleString();
@@ -143,7 +143,18 @@ function createPersonalStories(data: WrappedData): Chapter[] {
     },
     share: `${personalShare}Most reacted-to songs: ${tracks.map(t => `${t.title} by ${t.artist} (${t.reactions} reactions)`).join(', ')}.`,
   });
-  if (data.classifiedShares >= 10 && data.genreCoverage >= .6) add('genres', ["What kind of music", "did you bring to the chat?"], 'Your genre\nmix.', <><ul className="cw-genres">{data.genres.slice(0, 3).map(g => <li key={g.name}><div><strong dir="auto">{g.name}</strong><span><RollingStat value={g.percent} />%</span></div><div className="cw-genre-bar"><i style={{ width: `${g.percent}%` }} /></div></li>)}</ul><p className="cw-footnote">Of <RollingStat value={data.classifiedShares} /> classified shares.</p></>, `Genre recipe: ${data.genres.slice(0, 3).map(g => `${g.name} ${g.percent}%`).join(', ')} of genre-classified shares.`);
+  if (data.classifiedShares >= 10 && data.genreCoverage >= .6) {
+    const genres = data.genres.slice(0, 3);
+    add('genres', ["What kind of music", "did you bring to the chat?"], 'Your genre\nmix.', <>
+      <ul className="cw-genres">
+        {genres.map(({ name, percent }) => <li key={name}>
+          <div><strong dir="auto">{name}</strong><span><RollingStat value={percent} />%</span></div>
+          <div className="cw-genre-bar cw-genre-bar-split" style={{ '--genre-share': `${percent}%` } as CSSProperties} aria-hidden="true"><i /></div>
+        </li>)}
+      </ul>
+      <p className="cw-footnote">Of <RollingStat value={data.classifiedShares} /> classified shares.</p>
+    </>, `Genre recipe: ${genres.map(g => `${g.name} ${g.percent}%`).join(', ')} of genre-classified shares.`);
+  }
   if (data.chapters.length) add('chapters', ["Over time,", "the names in your shares started to change."], 'Your music,\nin chapters.', <ol className="cw-chapters">{data.chapters.map(c => <li key={c.start}><span>{displayDate(c.start)}{c.start !== c.end ? ` – ${displayDate(c.end)}` : ''}</span><strong dir="auto">{c.artist}</strong><small><RollingStat value={c.count} /> shares</small></li>)}</ol>, data.chapters.map(c => `${displayDate(c.start)}–${displayDate(c.end)}: ${c.artist}`).join('; '));
   if (data.sharedCount && (data.months.length > 12 || !data.chapters.length)) {
     const busiest = [...data.months].sort((a, b) => b.count - a.count)[0];
