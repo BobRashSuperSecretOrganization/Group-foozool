@@ -173,11 +173,6 @@
 .cw-hit { width: 100%; padding: 4cqw 0; }
 .cw-hit strong { display: block; font-size: 22cqw; line-height: 1.2; }
 .cw-hit > span { display: block; font-size: 12px; color: #d0c7d8; }
-.cw-people { list-style: none; padding: 0; margin: 0; width: 100%; text-align: start; }
-.cw-people li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 3cqw 0; border-bottom: 1px solid #ffffff25; font-size: 4.6cqw; }
-.cw-people bdi { min-width: 0; overflow-wrap: anywhere; }
-.cw-people strong { color: #ffc3eb; flex-shrink: 0; }
-.cw-story-content .cw-list-label { align-self: flex-start; margin-bottom: 0; font-size: 12px; }
 .cw-tags { list-style: none; padding: 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .cw-tags li { background: #ffffff14; border: 1px solid #ffffff35; border-radius: 20px; padding: 8px 12px; font-size: 14px; overflow-wrap: anywhere; max-width: 100%; }
 .cw-match-name { color: #9dd7f5; overflow-wrap: anywhere; }

@@ -1,5 +1,6 @@
 import { RankArt } from "./recap-art";
 import { RollingStat } from "./rolling-stat";
+import { PersonalMonthChart } from "./personal-month-chart";
 import type { MembershipContent } from "./membership-card";
 import type { FirstShareContent } from "./first-share-card";
 import type { RankingContent } from "./ranking-card";
@@ -159,15 +160,43 @@ function createPersonalStories(data: WrappedData): Chapter[] {
   if (data.sharedCount && (data.months.length > 12 || !data.chapters.length)) {
     const busiest = [...data.months].sort((a, b) => b.count - a.count)[0];
     const peaks = data.months.filter(m => m.count === busiest.count);
-    const annual = data.months.length > 12;
     const peakLabel = peaks.length === 1 ? 'Busiest month' : `Busiest month (one of ${peaks.length} tied)`;
     const peak = `${peakLabel} · ${displayDate(busiest.month)} · ${count(busiest.count)} music shares`;
-    add('month', ['Here’s when you sent the most music.'], annual ? 'Shares by year.' : peaks.length > 1 ? 'Busiest months.' : 'Busiest month.',
-      <><ShareChart months={data.months} annual={annual} /><p className="cw-footnote">{peak}</p></>, peak);
+    add('month', ['Here’s when you sent the most music.'], data.months.length > 12 ? 'Shares by month.' : peaks.length > 1 ? 'Busiest months.' : 'Busiest month.',
+      <PersonalMonthChart months={data.months} busiest={busiest} />, peak);
   }
   if (hit && !data.hitMerged) add('hit', ["A lot of songs got reactions.", "One share stood out."], hit.tied ? 'A tied top hit.' : 'Your biggest hit.', <><div className="cw-hit"><h2 dir="auto">{hit.title}</h2><p dir="auto">{hit.artist}</p><strong><RollingStat value={hit.reactions} /></strong><span>reactions on one share · {displayDate(hit.month)}</span>{hit.deezerId && <><PlayTrack id={hit.deezerId} title={hit.title} /><PreviewCredit /></>}</div></>, `${hit.title} by ${hit.artist}: ${hit.reactions} reactions on one share${hit.tied ? ' (tied biggest hit)' : ''}.`);
-  if (data.reactions) add('received', ["You brought the music.", "The chat had a response."], 'Reactions\nreceived.', <><div className="cw-stat"><RollingStat value={data.reactions} /><span className="cw-stat-label">on your shares</span></div>{reactions.received.length > 0 && <><p className="cw-list-label">Most recorded reactions from</p><ul className="cw-people">{reactions.received.map(p => <li key={p.id}><bdi>{p.name}</bdi><strong><RollingStat value={p.count} /></strong></li>)}</ul></>}{!reactions.complete && reactions.received.length > 0 && <p className="cw-footnote">Some reactor identities are missing.</p>}</>, `${data.reactions} total reactions received.${reactions.received.length ? ` Most recorded reactions from: ${reactions.received.map(p => `${p.name} (${p.count})`).join(', ')}. People rankings may be incomplete.` : ''}`);
-  if (reactions.givenCount) add('given', ["And when someone else hit send,", "you were there to react, too."], 'Reactions\ngiven.', <><div className="cw-stat"><RollingStat value={reactions.givenCount} /><span className="cw-stat-label">recorded across <RollingStat value={reactions.givenPosts} /> posts from <RollingStat value={reactions.givenPeople} /> people</span></div><p className="cw-list-label">Most recorded reactions to</p><ul className="cw-people">{reactions.given.map(p => <li key={p.id}><bdi>{p.name}</bdi><strong><RollingStat value={p.count} /></strong></li>)}</ul></>, `${reactions.givenCount} recorded reactions given. Most recorded reactions to: ${reactions.given.map(p => `${p.name} (${p.count})`).join(', ')}. Records may be incomplete.`);
+  if (data.reactions) {
+    const heading = `You got ${count(data.reactions)} reactions.`;
+    const beats = ["You brought the music.", "The chat had a response."];
+    const share = `${data.reactions} total reactions received.${reactions.received.length ? ` Most recorded reactions from: ${reactions.received.map(p => `${p.name} (${p.count})`).join(', ')}. People rankings may be incomplete.` : ''}`;
+    if (reactions.received.length) stories.push({
+      id: 'received', beats,
+      ranking: {
+        kind: 'people', heading,
+        entries: reactions.received.map((p, i) => ({ name: p.name, count: p.count, rank: i + 1 })),
+        note: reactions.complete ? undefined : 'Some reactor identities are missing.',
+      },
+      share: `${name} · All Time.${archiveEnd(data)}\n${share}`,
+    });
+    else add('received', beats, heading, reactions.complete ? null : <p className="cw-footnote">Some reactor identities are missing.</p>, share);
+  }
+  if (reactions.givenCount) {
+    const heading = `You gave ${count(reactions.givenCount)} reactions.`;
+    const beats = ["And when someone else hit send,", "you were there to react, too."];
+    const note = `Recorded across ${count(reactions.givenPosts)} ${reactions.givenPosts === 1 ? 'post' : 'posts'} from ${count(reactions.givenPeople)} ${reactions.givenPeople === 1 ? 'person' : 'people'}.`;
+    const share = `${reactions.givenCount} recorded reactions given. Most recorded reactions to: ${reactions.given.map(p => `${p.name} (${p.count})`).join(', ')}. Records may be incomplete.`;
+    if (reactions.given.length) stories.push({
+      id: 'given', beats,
+      ranking: {
+        kind: 'people', heading,
+        entries: reactions.given.map((p, i) => ({ name: p.name, count: p.count, rank: i + 1 })),
+        note,
+      },
+      share: `${name} · All Time.${archiveEnd(data)}\n${share}`,
+    });
+    else add('given', beats, heading, <p className="cw-footnote">{note}</p>, share);
+  }
   if (twin) add('twin', ["Somewhere in the chat,", "someone was on your wavelength."], twin.mutual ? 'Your musical\ntwin.' : 'Closest musical\nmatch.', <><h2 className="cw-match-name" dir="auto">{twin.person.name}</h2><p><RollingStat value={twin.sharedArtistCount} /> artists in common{twin.sharedTracks ? <> · <RollingStat value={twin.sharedTracks} /> shared tracks</> : null}.</p><ul className="cw-tags">{twin.sharedArtists.map(a => <li key={a} dir="auto">{a}</li>)}</ul></>, `${twin.mutual ? 'Musical twin' : 'Closest musical match'}: ${twin.person.name}. Shared artists include ${twin.sharedArtists.join(', ')}.`);
   if (standout) add('standout', ["There’s one more thing", "that made your shares stand out."], 'Your standout\nstat.', <><div className="cw-stat"><RollingStat value={standout.value} /><span className="cw-stat-label">{standout.label}</span></div><p>{standout.detail}</p></>, `${standout.value} ${standout.label}. ${standout.detail}`);
   if (persona) add('persona', ["You brought something of your own", "to the group’s mix."], persona.title, <ul className="cw-evidence">{persona.evidence.map(fact => <li key={fact} dir="auto">{fact}</li>)}</ul>, `${persona.title}. ${persona.evidence.join('. ')}.`);

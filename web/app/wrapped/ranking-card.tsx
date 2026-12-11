@@ -19,13 +19,14 @@ type RankedEntry = {
 };
 
 export type RankingContent = {
-  kind: "artists" | "songs";
+  kind: "artists" | "songs" | "people";
+  heading?: string;
   entries: RankedEntry[];
   note?: string;
 };
 
 export function RankingCard({ content, animate }: { content: RankingContent; animate: boolean }) {
-  const { kind, entries, note } = content;
+  const { kind, entries, heading, note } = content;
   const [phase, setPhase] = useState(0);
   const advance = () => setPhase(step => step + 1);
   const reveal = (text: string, step: number, advances = false) => <span className="cw-ranked-text">
@@ -36,7 +37,7 @@ export function RankingCard({ content, animate }: { content: RankingContent; ani
 
   return <>
     <div className="liner-heading cw-ranked-heading">
-      <h1>{reveal(`Your top ${kind}.`, 0, true)}</h1>
+      <h1>{reveal(heading ?? `Your top ${kind}.`, 0, true)}</h1>
     </div>
     <div className="liner-body cw-ranked-card">
       <ol className="cw-ranked-list">
@@ -45,11 +46,12 @@ export function RankingCard({ content, animate }: { content: RankingContent; ani
           const step = index + 1;
           const ready = !animate || phase >= step;
           const podium = index < 3;
+          const people = kind === "people";
           const catalogUrl = imageUrl ? undefined : artist
             ? deezerId ? `/api/wrapped/cover?id=${deezerId}` : undefined
-            : `/api/wrapped/artist-image?name=${encodeURIComponent(name)}`;
+            : people ? undefined : `/api/wrapped/artist-image?name=${encodeURIComponent(name)}`;
           const art = <RankArt artist={artist ?? name} title={artist ? name : undefined}
-            imageUrl={imageUrl} catalogUrl={catalogUrl} blurLoading />;
+            imageUrl={imageUrl} catalogUrl={catalogUrl} blurLoading={!people} />;
           const unit = kind === "artists" ? count === 1 ? "share" : "shares" : count === 1 ? "reaction" : "reactions";
           return <li key={step} value={rank} data-rank-ready={ready} data-podium-place={podium ? step : undefined}
             className={podium ? "cw-ranked-podium" : "cw-ranked-row"}>
