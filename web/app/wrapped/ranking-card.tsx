@@ -23,10 +23,11 @@ export type RankingContent = {
   heading?: string;
   entries: RankedEntry[];
   note?: string;
+  compact?: boolean;
 };
 
 export function RankingCard({ content, animate }: { content: RankingContent; animate: boolean }) {
-  const { kind, entries, heading, note } = content;
+  const { kind, entries, heading, note, compact } = content;
   const [phase, setPhase] = useState(0);
   const advance = () => setPhase(step => step + 1);
   const reveal = (text: string, step: number, advances = false) => <span className="cw-ranked-text">
@@ -55,7 +56,7 @@ export function RankingCard({ content, animate }: { content: RankingContent; ani
           const unit = kind === "artists" ? count === 1 ? "share" : "shares" : count === 1 ? "reaction" : "reactions";
           return <li key={step} value={rank} data-rank-ready={ready} data-podium-place={podium ? step : undefined}
             className={podium ? "cw-ranked-podium" : "cw-ranked-row"}>
-            <span className="cw-ranked-index" aria-hidden="true">{reveal(`#${rank}`, step)}</span>
+            {!compact && <span className="cw-ranked-index" aria-hidden="true">{reveal(`#${rank}`, step)}</span>}
             <div className="cw-ranked-art">
               <span className="cw-ranked-thumb">
                 {deezerId ? <PlayTrack id={deezerId} title={name}>{art}</PlayTrack> : art}
@@ -74,7 +75,7 @@ export function RankingCard({ content, animate }: { content: RankingContent; ani
         })}
       </ol>
       {note && <p className="cw-footnote">{reveal(note, entries.length + 1)}</p>}
-      {kind === "songs" && <PreviewCredit showCredit={false} />}
+      {kind === "songs" && !compact && <PreviewCredit showCredit={false} />}
     </div>
   </>;
 }

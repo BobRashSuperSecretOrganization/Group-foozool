@@ -165,7 +165,17 @@ function createPersonalStories(data: WrappedData): Chapter[] {
     add('month', ['Here’s when you sent the most music.'], data.months.length > 12 ? 'Shares by month.' : peaks.length > 1 ? 'Busiest months.' : 'Busiest month.',
       <PersonalMonthChart months={data.months} busiest={busiest} />, peak);
   }
-  if (hit && !data.hitMerged) add('hit', ["A lot of songs got reactions.", "One share stood out."], hit.tied ? 'A tied top hit.' : 'Your biggest hit.', <><div className="cw-hit"><h2 dir="auto">{hit.title}</h2><p dir="auto">{hit.artist}</p><strong><RollingStat value={hit.reactions} /></strong><span>reactions on one share · {displayDate(hit.month)}</span>{hit.deezerId && <><PlayTrack id={hit.deezerId} title={hit.title} /><PreviewCredit /></>}</div></>, `${hit.title} by ${hit.artist}: ${hit.reactions} reactions on one share${hit.tied ? ' (tied biggest hit)' : ''}.`);
+  if (hit && !data.hitMerged) stories.push({
+    id: 'hit',
+    beats: ["A lot of songs got reactions.", "One share stood out."],
+    ranking: {
+      kind: 'songs',
+      compact: true,
+      heading: hit.tied ? 'A tied top hit.' : 'Your biggest hit.',
+      entries: [{ name: hit.title, artist: hit.artist, deezerId: hit.deezerId, count: hit.reactions, rank: 1 }],
+    },
+    share: `${hit.title} by ${hit.artist}: ${hit.reactions} reactions on one share${hit.tied ? ' (tied biggest hit)' : ''}.`,
+  });
   if (data.reactions) {
     const heading = `You got ${count(data.reactions)} reactions.`;
     const beats = ["You brought the music.", "The chat had a response."];
