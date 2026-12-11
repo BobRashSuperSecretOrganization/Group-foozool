@@ -627,7 +627,9 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
           move(dx < 0 ? 1 : -1);
         } else if (Math.hypot(dx, dy) < 12) {
           const bounds = event.currentTarget.getBoundingClientRect();
-          move(event.clientX < bounds.left + bounds.width / 2 ? -1 : 1);
+          const position = (event.clientX - bounds.left) / bounds.width;
+          if (position < 1 / 3) move(-1);
+          else if (position > 2 / 3) move(1);
         }
       }}
       aria-label={data ? `${data.person.name}’s Wrapped` : pendingPerson ? 'Preparing your Wrapped' : 'Find your Compusic Wrapped'}
