@@ -483,6 +483,11 @@
 .cw-deck .cw-tags { justify-content: start; }
 .cw-deck .cw-match-name, .cw-deck .cw-persona-title { color: var(--pink); }
 .cw-deck .cw-recap { padding: clamp(16px,2.5vw,40px); margin: 0; border-radius: 0; background: var(--pink); color: #191216; }
+.cw-deck .liner-recap .liner-heading { display: none; }
+.cw-deck .liner-recap { overflow-y: auto; overscroll-behavior-y: none; }
+.cw-deck .liner-recap .liner-body { display: grid; place-items: center; width: 100%; min-height: 0; }
+.cw-deck .liner-recap { gap: 0; }
+.cw-deck .cw-recap { width: min(100%, 760px); margin-inline: auto; }
 .cw-deck .cw-recap-name strong, .cw-deck .cw-recap p strong { font-size: clamp(22px,2vw,38px); line-height: 1.1; color: inherit; }
 .cw-deck .cw-recap-stats { gap: 30px; flex-wrap: wrap; margin: 10px 0 22px; }
 .cw-deck .cw-recap-stats b { font-size: clamp(40px,4.2vw,77px); line-height: 1; }
