@@ -16,7 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          sparse-checkout: web
+          sparse-checkout: |
+            web
+            design
           persist-credentials: false
       - uses: actions/setup-node@v5
         with:
