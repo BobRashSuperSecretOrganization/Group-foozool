@@ -584,12 +584,16 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const ranking = result && 'ranking' in result ? result.ranking : null;
   const standardResult = result && 'title' in result ? result : null;
   const storyLines = lead?.beats ?? (typeof standardResult?.title === 'string' ? standardResult.title.split('\n') : null);
-  const chapterArtwork = chapterId === 'membership' ? 'chapters' : chapterId === 'first-share' ? 'hit' : chapterId ?? 'welcome';
+  const chapterArtwork = chapterId === 'membership' ? 'chapters'
+    : chapterId === 'first-share' ? 'hit'
+    : chapterId === 'top-reactors' ? 'given'
+    : chapterId === 'top-receivers' ? 'received'
+    : chapterId ?? 'welcome';
   const artworkId = lead ? `lead-${chapterArtwork}` : chapterArtwork;
   const waitingForBackground = entering || (!reducedMotion && !backgroundFailed && readyBackground !== storyId);
   const animateStoryText = !waitingForBackground && !reducedMotion;
   const revealPickerTitle = !reducedMotion && pickerEntranceStarted;
-  const feature = Boolean(ranking) || chapterId === 'welcome' || chapterId === 'membership' || chapterId === 'shares' || chapterId === 'standout'
+  const feature = Boolean(ranking || membership) || chapterId === 'welcome' || chapterId === 'membership' || chapterId === 'shares' || chapterId === 'standout'
     || (chapterId === 'received' && data?.scope === 'group');
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${pendingPerson ? ' cw-preparing' : ''}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
@@ -660,17 +664,17 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
           {!entering && <NowPlaying />}
           {!preview && result && result.id !== 'welcome' && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
         </header>
-        <div ref={storyContent} className={`cw-story-content liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}`} data-paused={waitingForBackground} aria-live="polite">
+        <div ref={storyContent} className={`cw-story-content liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}${membership && story.id !== 'membership' ? ' liner-membership' : ''}`} data-paused={waitingForBackground} aria-live="polite">
           {membership ? <MembershipCard key={`${storyId}-${animateStoryText}`} content={membership} animate={animateStoryText} />
             : firstShare ? !waitingForBackground && <FirstShareCard key={`${storyId}-${animateStoryText}`} content={firstShare} animate={animateStoryText} />
               : ranking ? !waitingForBackground && <RankingCard key={`${storyId}-${animateStoryText}`} content={ranking} animate={animateStoryText} /> : <>
-            <div className="liner-heading" key={'heading-' + storyId}>
+            {(storyLines || standardResult?.title) && <div className="liner-heading" key={'heading-' + storyId}>
               {storyLines ? <StoryHeading lines={storyLines}
                 className={lead ? 'liner-beat' : result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
                 settings={{ ...defaultHeadingBlur, ...storyHeadingBlur[data.scope ?? 'personal'][story.id] }}
                 animate={animateStoryText} />
                 : <h1 className="liner-stat-heading">{standardResult?.title}</h1>}
-            </div>
+            </div>}
             {standardResult?.body && <div className="liner-body" key={'body-' + storyId}>{standardResult.body}</div>}
           </>}
         </div>

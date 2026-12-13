@@ -47,7 +47,7 @@ with sync_playwright() as p:
     page.wait_for_function(
         """selector => {
           const lines = document.querySelectorAll(selector);
-          if (lines.length !== 3) return false;
+          if (lines.length !== 2) return false;
           const first = getComputedStyle(lines[0]);
           const last = getComputedStyle(lines[lines.length - 1]);
           return Number(first.opacity) > 0 && parseFloat(first.filter.slice(5)) > 0 && last.opacity === '0';
@@ -91,7 +91,7 @@ with sync_playwright() as p:
     assert canvas.evaluate(grain_patch) == paper_pixels
     assert canvas.evaluate("el => Math.abs(el.clientWidth - el.closest('section').clientWidth) < 2")
     expect_sequential_reveal(page, ".liner-beat")
-    expect(page.get_by_role("heading", name="One chat. Years of music. Everyone who pressed send.")).to_be_visible()
+    expect(page.get_by_role("heading", name="One chat. Everyone who pressed send.")).to_be_visible()
 
     progress = page.get_by_role("navigation", name="Stories").get_by_role("button")
     original_canvas = canvas.element_handle()
@@ -122,14 +122,14 @@ with sync_playwright() as p:
     assert incoming[quiet]["exposure"] < min(transition[0]["exposure"], incoming[-1]["exposure"]) * .45, incoming
     assert sum(abs(a - b) for a, b in zip(transition[0]["paper"], incoming[-1]["paper"])) > 8, incoming
     expect(content).to_have_attribute("data-paused", "false")
-    expect(page.get_by_role("heading", name="Group recap.")).to_be_visible()
-    expect(page.locator(".liner-title-line span[aria-hidden='true']")).to_have_count(2)
+    expect(page.get_by_role("heading", name=group["person"]["name"], exact=True)).to_be_visible()
+    expect(page.locator(".liner-heading")).to_have_count(0)
     assert canvas.evaluate("(el, original) => el === original", original_canvas)
     assert canvas.evaluate(thumb) != frame
     expect(page.locator(".cw-story-wipe")).to_be_hidden()
     progress.nth(1).click()
-    expect(page.get_by_role("heading", name="Our story, in music.")).to_be_visible()
-    expect_sequential_reveal(page, ".liner-title-line")
+    expect(page.get_by_role("heading", name=f'Compusic has been here for {group["membership"]["days"]:,} days on record.')).to_be_visible()
+    expect(page.locator(".liner-membership [data-tagline-ready=true]")).to_be_visible(timeout=12000)
     progress.nth(3).click()
     result = f'{group["sharedCount"]:,}'
     reel = page.locator("h1 .cw-reel")
@@ -154,10 +154,11 @@ with sync_playwright() as p:
     progress.nth(5).click()
     expect(page.get_by_role("heading", name="Our first song.")).to_be_visible(timeout=12000)
     expect(page.locator(".liner-first-share")).to_contain_text(group["firstShare"]["title"])
+    expect(page.locator(".cw-first-share-sender strong")).to_have_text(group["firstShare"]["sender"]["name"])
     expect(content).to_have_attribute("data-paused", "false")
     assert canvas.evaluate("(el, original) => el === original", original_canvas)
     progress.nth(4).click()
-    expect(page.locator(pieces)).to_have_count(6)  # Single-line lead-ins still reveal by word.
+    expect_sequential_reveal(page, ".liner-beat")
     progress.nth(3).click()
     expect(background).to_have_attribute("data-background", "shares")
 
@@ -181,8 +182,16 @@ with sync_playwright() as p:
     poster = background.locator(".liner-poster")
     assert "/rive/recap-stories/shares.webp" in poster.evaluate("el => getComputedStyle(el).backgroundImage")
 
+    for offset, story, key in [(-4, "top-reactors", "reactors"), (-3, "top-receivers", "receivers")]:
+        progress.nth(offset).click()
+        podium = page.locator(f".liner-{story} .cw-ranked-podium")
+        expect(podium).to_have_count(3)
+        for card, leader in zip(podium.all(), group["reactionLeaders"][key]):
+            expect(card.locator(".cw-ranked-name")).to_have_text(leader["name"])
+        assert page.locator(".liner-layout").evaluate("el => el.scrollWidth <= el.clientWidth")
+
     progress.last.click()
-    expect(page.get_by_role("heading", name="Group recap.")).to_be_visible()
+    expect(page.get_by_role("heading", name=group["person"]["name"], exact=True)).to_be_visible()
     assert "/rive/recap-stories/recap.webp" in poster.evaluate("el => getComputedStyle(el).backgroundImage")
     assert page.request.get(f"{url}/rive/recap-stories/recap.webp").ok
 

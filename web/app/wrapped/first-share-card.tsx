@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import BlurText from "../../components/BlurText";
+import type { WrappedData } from "../../lib/wrapped";
 import { PlayTrack, PreviewCredit } from "./story-audio";
 
 const CoverMotion = dynamic(() => import("../../components/first-share-cover-motion"), { ssr: false });
@@ -13,6 +14,8 @@ export type FirstShareContent = {
   date: string;
   deezerId?: number;
   coverUrl?: string;
+  heading?: string;
+  sender?: NonNullable<WrappedData['firstShare']>['sender'];
 };
 
 function FirstShareCover({ source, start, animate }: { source: string; start: boolean; animate: boolean }) {
@@ -46,7 +49,8 @@ function FirstShareCover({ source, start, animate }: { source: string; start: bo
 }
 
 export function FirstShareCard({ content, animate }: { content: FirstShareContent; animate: boolean }) {
-  const { title, artist, date, deezerId, coverUrl } = content;
+  const { title, artist, date, deezerId, coverUrl, heading = "Your first song.", sender } = content;
+  const [missingAvatar, setMissingAvatar] = useState(false);
   const [visible, setVisible] = useState(0);
   const advance = () => setVisible(step => step + 1);
   const reveal = (text: string, step: number) => <span className="cw-first-share-reveal">
@@ -54,19 +58,28 @@ export function FirstShareCard({ content, animate }: { content: FirstShareConten
     {animate && visible >= step && <BlurText as="span" className="cw-first-share-blur"
       text={text} trigger="load" animateBy="text" onAnimationComplete={advance} />}
   </span>;
+  const dateStep = artist ? 3 : 2;
   const detailVisible = !animate || visible > 0;
   const coverSource = coverUrl ?? (deezerId ? `/api/wrapped/cover?id=${deezerId}` : null);
 
   return <>
     <div className="liner-heading">
-      <h1>{reveal("Your first song.", 0)}</h1>
+      <h1>{reveal(heading, 0)}</h1>
     </div>
     <div className="liner-body cw-first-share-body">
       {coverSource && <FirstShareCover source={coverSource} animate={animate} start={detailVisible} />}
       <div className="cw-first-share-details">
         <h2 dir="auto">{reveal(title, 1)}</h2>
         {artist && <p dir="auto">{reveal(artist, 2)}</p>}
-        <p className="cw-first-share-date">{reveal(`First archived share · ${date}`, artist ? 3 : 2)}</p>
+        <p className="cw-first-share-date">{reveal(`First archived share · ${date}`, dateStep)}</p>
+        {sender && <p className="cw-first-share-sender" data-sender-visible={!animate || visible > dateStep}>
+          <span className="cw-first-share-avatar" aria-hidden="true">
+            {Array.from(sender.name.trim())[0]?.toLocaleUpperCase() ?? "?"}
+            {sender.avatarUrl && !missingAvatar && <img src={sender.avatarUrl} alt="" referrerPolicy="no-referrer"
+              onError={() => setMissingAvatar(true)} />}
+          </span>
+          <span>Shared by <strong dir="auto">{sender.name}</strong></span>
+        </p>}
         {deezerId && <div className="cw-first-share-play" data-play-visible={detailVisible}>
           <PlayTrack id={deezerId} title={title} iconOnly />
           <PreviewCredit showCredit={false} />
