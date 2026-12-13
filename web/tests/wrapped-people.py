@@ -56,6 +56,19 @@ with sync_playwright() as p:
       return false;
     }""", timeout=1000)
     assert motion.locator('canvas').evaluate('c => c.width * c.height') <= 2_000_000
+    motion.locator('canvas').evaluate("""canvas => {
+      const density = canvas.width / canvas.clientWidth;
+      const observer = new MutationObserver(() => {
+        if (canvas.clientWidth !== canvas.parentElement.clientWidth) return;
+        observer.disconnect();
+        const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        window.portraitHandoff = {
+          densityChange: Math.abs(density - canvas.width / canvas.clientWidth),
+          painted: pixels.some((value, i) => i % 4 === 3 && value > 128),
+        };
+      });
+      observer.observe(canvas, { attributeFilter: ['width', 'height'] });
+    }""")
     title = page.get_by_role('heading', name='Get Your Wrapped.', exact=True)
     expect(title.locator('span[aria-hidden="true"]')).to_have_text(['Get Your', 'Wrapped.'])
     assert not page.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Search must not focus when the portrait entrance starts.'
@@ -63,6 +76,9 @@ with sync_playwright() as p:
     assert not page.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Search must wait through the portrait entrance.'
     page.wait_for_timeout(1800)
     expect(page.get_by_role('combobox', name='Name on Telegram')).to_be_focused()
+    handoff = page.wait_for_function('window.portraitHandoff', timeout=2000).json_value()
+    assert handoff['densityChange'] < .01, handoff
+    assert handoff['painted'], 'The resized buffer must be repainted before the browser presents it.'
     expect(layout).to_have_css('overflow-y', 'auto')
     expect(page.locator(title_lines).last).to_have_css('filter', 'blur(0px)')
     assert page.evaluate('window.sawPickerTitleBlur'), 'The headline must blur in one line at a time.'

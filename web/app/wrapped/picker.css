@@ -172,11 +172,11 @@
   transform: translate(-50%, -50%);
   display: block;
 }
-/* Keep the portrait layout centered while giving the incoming paths room to draw. */
+/* The camera starts zoomed in, so this surface already covers the viewport on arrival. */
 .cw-search-page.cw-entering .cw-people-motion canvas,
 .cw-picker-layout[data-camera-moving] .cw-people-motion canvas {
-  width: max(300%, 100vw);
-  height: max(300%, 100svh);
+  width: max(150%, 72vw);
+  height: max(150%, 72svh);
 }
 .cw-people-poster { object-fit: contain; }
 /* Reveal the incoming Rive scene beneath the departing home canvas. */
