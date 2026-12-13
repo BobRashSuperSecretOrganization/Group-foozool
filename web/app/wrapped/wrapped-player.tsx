@@ -18,6 +18,7 @@ import { RankingCard } from "./ranking-card";
 import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
 import { recapArtwork, storyPoster } from "./story-assets";
 import { PersonalLoading } from "./personal-loading";
+import { PickerCopy } from "./picker-copy";
 import { playStoryCut, playStoryOutro, storyMotionEnabled, waitForStorySplice } from "./story-transition";
 import "./wrapped.css";
 import "./recap.css";
@@ -704,7 +705,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       </div> : <>
         <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a></header>
         <div className="cw-picker-layout">
-          <div className="cw-picker-copy">
+          <PickerCopy entering={entering}>
             <h1 data-waiting={!reducedMotion && !pickerEntranceStarted ? "" : undefined}>
               <RevealText text="Get Your" className="cw-picker-title-prefix" animate={revealPickerTitle} startDelay={0} wholeLine />
               <br />
@@ -717,14 +718,16 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
                   if (e.key === 'Escape') { changeName(''); }
                 }} placeholder="Search by Telegram name or username" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={() => { changeName(''); input.current?.focus(); }}><CloseRounded /></button>}</div>
                 <div className="cw-search-results">
-                  {!name.trim() && <button className="cw-picker-group" type="button" disabled={loading} onClick={() => void groupWrapped()}>{loading ? 'Opening the group recap…' : 'Play the group recap'}<ArrowForwardRounded /></button>}
-                  <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError || (candidates.length ? (matchCount > candidates.length ? `First ${candidates.length} of ${matchCount} matches. Type more to narrow.` : '') : '')}</p>
-                  <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true"><GraphicEqRounded /></span><span className="cw-member-copy"><strong dir="auto" data-has-username={person.username ? "" : undefined}><bdi>{person.name}</bdi>{person.username && <> <bdi dir="ltr">(@{person.username})</bdi></>}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} all time` : 'No music shares'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
-                  {error && <p className="cw-error" role="alert">{error}</p>}
+                  <div className="cw-picker-results-body">
+                    {!name.trim() && <button className="cw-picker-group" type="button" disabled={loading} onClick={() => void groupWrapped()}>{loading ? 'Opening the group recap…' : 'Play the group recap'}<ArrowForwardRounded /></button>}
+                    <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError || (candidates.length ? (matchCount > candidates.length ? `First ${candidates.length} of ${matchCount} matches. Type more to narrow.` : '') : '')}</p>
+                    <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true"><GraphicEqRounded /></span><span className="cw-member-copy"><strong dir="auto" data-has-username={person.username ? "" : undefined}><bdi>{person.name}</bdi>{person.username && <> <bdi dir="ltr">(@{person.username})</bdi></>}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} all time` : 'No music shares'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
+                    {error && <p className="cw-error" role="alert">{error}</p>}
+                  </div>
                 </div>
               </form>
             </div>
-          </div>
+          </PickerCopy>
           <div className="cw-picker-art" aria-hidden="true">
             {reducedMotion
               ? <img className="cw-people-poster" src={process.env.NEXT_PUBLIC_WRAPPED_PEOPLE_POSTER || "/rive/wrapped-people-still.png"} alt="" />
