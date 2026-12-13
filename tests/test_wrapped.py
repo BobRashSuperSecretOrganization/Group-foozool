@@ -259,6 +259,8 @@ def test_group_counts_distinct_tracks_across_members_across_years(tmp_path):
         post(con, 2, 'b', 1, 5)
         post(con, 3, 'b', 2, 2, month=2)
         con.execute('INSERT INTO post VALUES (4, ?, ?, 2, 99)', ('inactive', stamp(year=2025)))
+        con.execute("INSERT INTO message VALUES (1, 'a', ?, 'service', 'migrate_from_group')", (stamp(12, 31, 2024),))
+        con.executemany("INSERT INTO reaction VALUES (?, ?, ?)", [(4, 'b', '👍'), (4, 'a', '👍'), (4, 'b', '❤️'), (4, 'inactive', '👍')])
     result = build_wrapped(path)
     group = result['group']
     assert group['scope'] == 'group'
@@ -267,6 +269,10 @@ def test_group_counts_distinct_tracks_across_members_across_years(tmp_path):
     assert group['uniqueTracks'] == 2  # The same track shared by two people counts once.
     assert group['memberCount'] == 3
     assert group['reactions'] == 109
+    assert group['membership'] == {'date': '2024-12-31', 'source': 'first_activity', 'days': 397}
+    assert group['firstShare']['sender']['name'] == 'Member inactive'
+    assert [(p['name'], p['count']) for p in group['reactionLeaders']['reactors']] == [('Member b', 2), ('Member a', 1)]
+    assert [p['count'] for p in group['reactionLeaders']['receivers']] == [99, 7, 3]
     assert group['artists'][0]['count'] == 4
     assert group['artists'][0]['uniqueTracks'] == 2
     assert group['tracks'][0]['reactions'] == 101

@@ -67,11 +67,16 @@ def build_wrapped(database: Path | None = None) -> dict:
             track_artists[row['track_id']].add(key)
             artist_names[key] = row['display_artist']
     incoming, outgoing, given_posts = defaultdict(Counter), defaultdict(Counter), defaultdict(set)
-    attributed, given = Counter(), Counter()
+    attributed, given, group_reactors, group_receivers = Counter(), Counter(), Counter(), Counter()
+    for row in rows:
+        if row['account_id'] in identities and row['n_reactions']:
+            group_receivers[row['account_id']] += row['n_reactions']
     for reaction in reactions:
         poster = posts_by_message[reaction['message_id']]['account_id']
         reactor = reaction['account_id']
         attributed[poster] += 1
+        if reactor != poster and reactor in identities:
+            group_reactors[reactor] += 1
         if reactor == poster or reactor not in identities or poster not in identities:
             continue
         incoming[poster][reactor] += 1
@@ -86,17 +91,18 @@ def build_wrapped(database: Path | None = None) -> dict:
     group_id = '__compusic_group__'
     identities[group_id] = {'id': 'group', 'name': 'Compusic'}
     posts_by_person[group_id] = rows
+    group_starts = [row['first_seen'] for row in activity.values()]
     for account in [*accounts, {'id': group_id, 'username': None}]:
         uid = account['id']
         username = (account['username'] or '').strip().removeprefix('@')
         posts = posts_by_person[uid]
         member = activity.get(uid)
-        starts = [member['first_seen']] if member else []
+        starts = group_starts.copy() if uid == group_id else [member['first_seen']] if member else []
         if posts:
             starts.append(posts[0]['sent_unix'])
         start = datetime.fromtimestamp(min(starts), TZ).date() if starts else None
         membership = None
-        if start and uid != group_id:
+        if start:
             membership = {
                 'date': start.isoformat(),
                 'source': 'joined' if member and member['joined'] == min(starts) else 'first_activity',
@@ -107,6 +113,8 @@ def build_wrapped(database: Path | None = None) -> dict:
             first = posts[0]
             first_share = {'date': datetime.fromtimestamp(first['sent_unix'], TZ).date().isoformat(),
                            'title': first['title'], 'artist': first['display_artist']}
+            if uid == group_id:
+                first_share['sender'] = identities.get(first['account_id'])
             if first['deezer_id']:
                 first_share['deezerId'] = first['deezer_id']
         artists, genres, months, tracks = Counter(), Counter(), Counter(), {}
@@ -224,7 +232,9 @@ def build_wrapped(database: Path | None = None) -> dict:
         if re.fullmatch(r'[A-Za-z0-9_]{1,32}', username):
             people[-1]['username'] = username
     group = people.pop()
-    group.update(scope='group', memberCount=sum(bool(posts_by_person[a['id']]) for a in accounts))
+    group.update(scope='group', memberCount=sum(bool(posts_by_person[a['id']]) for a in accounts),
+                 reactionLeaders={'reactors': people_ranking(group_reactors),
+                                  'receivers': people_ranking(group_receivers)})
     by_uid = dict(zip((a['id'] for a in accounts), people))
     matches = {}
     for uid, profile in profiles.items():

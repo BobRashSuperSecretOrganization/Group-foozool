@@ -2,11 +2,14 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 export type WrappedPerson = { id: string; name: string; sharedCount?: number; username?: string };
+type ReactionLeader = WrappedPerson & { count: number };
+
 export type WrappedData = {
   scope?: "group";
   memberCount?: number;
+  reactionLeaders?: { reactors: ReactionLeader[]; receivers: ReactionLeader[] };
   membership: { date: string; source: "joined" | "first_activity"; days: number } | null;
-  firstShare: { date: string; title: string | null; artist: string | null; deezerId?: number; coverUrl?: string } | null;
+  firstShare: { date: string; title: string | null; artist: string | null; deezerId?: number; coverUrl?: string; sender?: (WrappedPerson & { avatarUrl?: string }) | null } | null;
   person: WrappedPerson;
   sharedCount: number;
   uniqueTracks: number;
