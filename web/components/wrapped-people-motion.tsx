@@ -13,14 +13,14 @@ export default function WrappedPeopleMotion({ arriving, onEntranceStart, onEntra
 }) {
   const [failed, setFailed] = useState(false);
   const surface = useRef<HTMLDivElement>(null);
-  const { rive, RiveComponent } = useRive({
+  const { rive, setCanvasRef } = useRive({
     src: process.env.NEXT_PUBLIC_WRAPPED_PEOPLE_SRC || "/rive/wrapped-people.riv",
     stateMachine: "Constellation",
     autoplay: false,
     shouldDisableRiveListeners: true,
     layout: new Layout({ fit: Fit.Contain, alignment: Alignment.Center }),
     onLoadError: () => setFailed(true),
-  });
+  }, { shouldResizeCanvasToContainer: false });
 
   useLayoutEffect(() => {
     if ((!rive && !failed) || arriving) return;
@@ -45,6 +45,30 @@ export default function WrappedPeopleMotion({ arriving, onEntranceStart, onEntra
     };
   }, [rive, failed, arriving, onEntranceStart, onEntranceComplete]);
 
+  useLayoutEffect(() => {
+    const anchor = surface.current;
+    const canvas = anchor?.querySelector("canvas");
+    if (!rive || !anchor || !canvas) return;
+
+    const resize = () => {
+      // Measure before the camera and keyboard transforms so they never resize the buffer.
+      const { clientWidth: width, clientHeight: height } = canvas;
+      if (!width || !height) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 4096 / Math.max(width, height));
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      const minX = (canvas.width - anchor.clientWidth * dpr) / 2;
+      const minY = (canvas.height - anchor.clientHeight * dpr) / 2;
+      rive.layout = rive.layout.copyWith({
+        minX, minY, maxX: canvas.width - minX, maxY: canvas.height - minY,
+      });
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [rive, failed, arriving]);
+
   useEffect(() => {
     if (!rive) return;
     const update = () => {
@@ -61,6 +85,6 @@ export default function WrappedPeopleMotion({ arriving, onEntranceStart, onEntra
     data-entrance={!arriving && (rive || failed) ? "started" : "waiting"}
     data-motion={arriving ? "waiting" : failed ? "fallback" : !rive ? "loading" : "playing"}>
     {showPoster && <img className="cw-people-poster" src={process.env.NEXT_PUBLIC_WRAPPED_PEOPLE_POSTER || "/rive/wrapped-people-still.png"} alt="" />}
-    {!failed && <RiveComponent tabIndex={-1} style={{ visibility: arriving || showPoster ? "hidden" : "visible" }} />}
+    {!failed && <canvas ref={setCanvasRef} tabIndex={-1} style={{ visibility: arriving || showPoster ? "hidden" : "visible" }} />}
   </div>;
 }

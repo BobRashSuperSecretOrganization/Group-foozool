@@ -39,6 +39,22 @@ with sync_playwright() as p:
     layout = page.locator('.cw-picker-layout')
     expect(layout).to_have_css('overflow-y', 'visible')
     expect(page.locator('.cw-search-page')).to_have_css('overflow-y', 'clip')
+    page.wait_for_function("""() => {
+      const canvas = document.querySelector('.cw-people-motion canvas');
+      const anchor = canvas.parentElement;
+      const { width, height } = canvas;
+      const left = Math.floor(width * (1 - anchor.clientWidth / canvas.clientWidth) / 2);
+      const top = Math.floor(height * (1 - anchor.clientHeight / canvas.clientHeight) / 2);
+      if (left <= 0 || top <= 0) return false;
+      const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+      for (let y = 0; y < height; y += 4) {
+        for (let x = 0; x < width; x += 4) {
+          if (x >= left && x < width - left && y >= top && y < height - top) continue;
+          if (pixels[(y * width + x) * 4 + 3] > 128) return true;
+        }
+      }
+      return false;
+    }""", timeout=1000)
     title = page.get_by_role('heading', name='Get Your Wrapped.', exact=True)
     expect(title.locator('span[aria-hidden="true"]')).to_have_text(['Get Your', 'Wrapped.'])
     assert not page.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Search must not focus when the portrait entrance starts.'
