@@ -42,6 +42,12 @@ test('member search normalizes names, preserves ambiguity and requires selection
     assert.equal((await findWrapped('unmatched')).status, 'not_found');
     assert.equal((await findWrapped('✨', null, true)).status, 'not_found');
     assert.equal((await findWrapped('x'.repeat(101))).status, 'not_found');
+    for (const query of ['a', '  am  ']) {
+      assert.deepEqual(await findWrapped(query, null, true), {
+        status: 'not_found', message: 'Enter at least 3 characters to search.',
+      });
+    }
+    assert.equal((await findWrapped('ami', null, true)).status, 'choose');
     const many = await findWrapped('Other', null, true);
     assert.equal(many.total, 25);
     assert.equal(many.candidates.length, 20);

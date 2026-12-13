@@ -36,7 +36,8 @@ export function PickerCopy({ entering, children }: { entering: boolean; children
       const aboveResults = results.getBoundingClientRect().top - pane.getBoundingClientRect().top;
       const available = Math.max(68, Math.floor(layout.clientHeight - parseFloat(padding.paddingTop)
         - parseFloat(padding.paddingBottom) - aboveResults));
-      const next = Math.min(available, Math.ceil(body.getBoundingClientRect().height));
+      const borders = results.offsetHeight - results.clientHeight;
+      const next = Math.min(available, Math.ceil(body.getBoundingClientRect().height) + borders);
       if (next === target) return;
 
       target = next;

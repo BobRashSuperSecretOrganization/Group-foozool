@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { canSearchWrapped, wrappedSearchMinimumMessage } from "./wrapped-search.mjs";
 
 export type WrappedPerson = { id: string; name: string; sharedCount?: number; username?: string };
 type ReactionLeader = WrappedPerson & { count: number };
@@ -48,6 +49,7 @@ export const normalize = (value: string) => value.normalize("NFKD").toLowerCase(
   .replace(/[\p{M}\p{Cf}]/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 export async function findWrapped(query: string, id?: string | null, search = false): Promise<WrappedResponse> {
+  if (!id && !canSearchWrapped(query)) return { status: "not_found", message: wrappedSearchMinimumMessage };
   const data = JSON.parse(await readFile(path.join(process.cwd(), "data/runtime/wrapped-all-time.json"), "utf8")) as {
     people: (WrappedData & { username?: string })[]; cutoff: string | null;
   };

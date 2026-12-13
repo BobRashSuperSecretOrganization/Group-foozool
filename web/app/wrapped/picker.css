@@ -83,6 +83,35 @@
 .cw-picker-copy[data-sizing-results] .cw-search-results { scrollbar-gutter: stable; }
 .cw-picker-results-body { display: flow-root; }
 .cw-picker-deck .cw-search-status { color: var(--subtle); }
+.cw-picker-deck .cw-search:has(#cw-members > li) {
+  --cw-search-edge: #ffc4e3a8;
+  border-radius: 22px;
+}
+.cw-picker-deck .cw-search:has(#cw-members > li) .cw-input {
+  border-color: var(--cw-search-edge);
+  border-bottom-color: #ffc4e33d;
+  border-radius: 22px 22px 0 0;
+  box-shadow: none;
+}
+.cw-picker-deck .cw-search-results:has(#cw-members > li) {
+  margin-top: 0;
+  border: 1px solid var(--cw-search-edge);
+  border-top: 0;
+  border-radius: 0 0 22px 22px;
+  background: #191318;
+}
+.cw-picker-deck .cw-search-results:has(#cw-members > li) .cw-picker-results-body { padding: 4px 6px 6px; }
+.cw-picker-deck .cw-search-results:has(#cw-members > li) .cw-search-status:not(:empty) { padding: 6px 10px 0; }
+.cw-picker-deck #cw-members { border-radius: 0; }
+.cw-picker-deck #cw-members li + li { border-top: 1px solid #ffc4e319; }
+.cw-picker-deck #cw-members button {
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+.cw-picker-deck #cw-members button:is(:hover, .is-active) { background: #ffc4e316; }
+.cw-picker-deck #cw-members button:active { background: #ffc4e32b; }
+.cw-picker-deck #cw-members button:focus-visible { outline-offset: -2px; }
 .cw-app.cw-preparing, .cw-preparing .cw-story.cw-person-loading-page { background: #171019; }
 .cw-preparing .cw-story.cw-person-loading-page {
   height: var(--cw-viewport-height, 100dvh);

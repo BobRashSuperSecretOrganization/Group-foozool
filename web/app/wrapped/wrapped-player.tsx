@@ -11,6 +11,7 @@ import IosShareRounded from "@mui/icons-material/IosShareRounded";
 import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import BlurText from "../../components/BlurText";
 import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
+import { canSearchWrapped, wrappedSearchMinimumMessage } from "../../lib/wrapped-search.mjs";
 import { createStories, storyTrack } from "./stories";
 import { MembershipCard } from "./membership-card";
 import { FirstShareCard } from "./first-share-card";
@@ -125,7 +126,6 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const [error, setError] = useState("");
   const [searchError, setSearchError] = useState("");
   const [candidates, setCandidates] = useState<Person[]>([]);
-  const [matchCount, setMatchCount] = useState(0);
   const [active, setActive] = useState(-1);
   const [selectedData, setData] = useState<Wrapped | null>(null);
   const [entering, setEntering] = useState(false);
@@ -245,7 +245,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   useEffect(() => {
     const controller = new AbortController();
     const version = searchVersion.current;
-    if (!name.trim() || data || screen !== 'search') return;
+    if (!canSearchWrapped(name) || data || screen !== 'search') return;
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
@@ -253,7 +253,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
         if (!response.ok) throw new Error('Search is unavailable. Try typing your name again.');
         const result: WrappedResponse = await response.json();
         if (controller.signal.aborted || version !== searchVersion.current) return;
-        if (result.status === 'choose') { setCandidates(result.candidates); setMatchCount(result.total); }
+        if (result.status === 'choose') setCandidates(result.candidates);
         else if (result.status === 'not_found') setSearchError(result.message);
       } catch (e) {
         if (!controller.signal.aborted && version === searchVersion.current) setSearchError(e instanceof Error ? e.message : 'Search is unavailable. Try again.');
@@ -574,8 +574,8 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   function changeName(value: string) {
     searchVersion.current++; selection.current?.abort();
     setPendingPerson(null);
-    setName(value); setCandidates([]); setMatchCount(0); setActive(-1);
-    setError(''); setSearchError(''); setLoading(false); setSearching(Boolean(value.trim()));
+    setName(value); setCandidates([]); setActive(-1);
+    setError(''); setSearchError(''); setLoading(false); setSearching(canSearchWrapped(value));
   }
   async function share() {
     if (!data) return;
@@ -720,7 +720,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
                 <div className="cw-search-results">
                   <div className="cw-picker-results-body">
                     {!name.trim() && <button className="cw-picker-group" type="button" disabled={loading} onClick={() => void groupWrapped()}>{loading ? 'Opening the group recap…' : 'Play the group recap'}<ArrowForwardRounded /></button>}
-                    <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError || (candidates.length ? (matchCount > candidates.length ? `First ${candidates.length} of ${matchCount} matches. Type more to narrow.` : '') : '')}</p>
+                    <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError || (name.trim() && !canSearchWrapped(name) ? wrappedSearchMinimumMessage : '')}</p>
                     <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true"><GraphicEqRounded /></span><span className="cw-member-copy"><strong dir="auto" data-has-username={person.username ? "" : undefined}><bdi>{person.name}</bdi>{person.username && <> <bdi dir="ltr">(@{person.username})</bdi></>}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} all time` : 'No music shares'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
                     {error && <p className="cw-error" role="alert">{error}</p>}
                   </div>

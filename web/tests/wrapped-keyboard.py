@@ -49,7 +49,7 @@ with sync_playwright() as p:
         expect(page.locator('.cw-app > [inert]')).to_have_count(0)
         assert page.locator('.cw-input').evaluate('el => getComputedStyle(el).outlineStyle') == 'none'
         assert field.evaluate('el => getComputedStyle(el).outlineStyle') == 'none'
-        field.fill('a')
+        field.fill('kiy')
         expect(shortcut).to_have_count(0)
         expect(page.get_by_role('option').first).to_be_visible()
         cards = page.get_by_role('option')
