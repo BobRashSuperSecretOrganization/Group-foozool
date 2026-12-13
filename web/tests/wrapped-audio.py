@@ -40,8 +40,8 @@ def add_hit_audio(route, opening_id):
     route.fulfill(response=response, json=payload)
 
 
-def hold_preview(page, track_id, start):
-    pattern = f'**/api/wrapped/preview?id={track_id}'
+def hold_preview(page, track_id, start, retry=False):
+    pattern = f'**/api/wrapped/preview?id={track_id}' + ('&retry=*' if retry else '')
     pending = []
     page.route(pattern, lambda route: pending.append(route), times=1)
     with page.expect_request(pattern):
@@ -109,7 +109,7 @@ with sync_playwright() as playwright:
     assert abs(pill_bounds['x'] + pill_bounds['width'] / 2 - 160) < 1
     share = page.get_by_role('button', name='Share this story').bounding_box()
     assert pill_bounds['x'] + pill_bounds['width'] < share['x']
-    tracks = page.locator('.cw-tracks li')
+    tracks = page.locator('.cw-ranked-list li')
     first, second, unavailable = (tracks.nth(index).get_by_role('button') for index in range(3))
     expect(tracks.nth(3).get_by_role('button')).to_have_count(0)
 
@@ -153,16 +153,21 @@ with sync_playwright() as playwright:
     pending = hold_preview(page, 102, unavailable.click)
     expect(unavailable).to_have_attribute('aria-busy', 'true')
     pending[0].fulfill(status=404)
-    expect(page.get_by_role('status').get_by_role('link', name='Open in Deezer')).to_have_attribute(
-        'href', 'https://www.deezer.com/track/102',
-    )
+    expect(pill).to_have_accessible_name(re.compile(r'^Retry preview'))
+    expect(pill).to_contain_text('Retry')
+    expect(page.get_by_role('link', name='Open in Deezer')).to_have_count(0)
     expect(unavailable).to_have_accessible_name(re.compile(r'^Play '))
+    pending = hold_preview(page, 102, pill.click, retry=True)
+    expect(pill).to_have_attribute('aria-busy', 'true')
+    pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
     first.click()
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
     stories.nth(5).click()
     expect(page.get_by_role('heading', name='Our first song.')).to_be_visible()
     first_share = page.locator('.liner-first-share').get_by_role('button')
-    expect(first_share).to_have_accessible_name(re.compile(r'^Pause '))
+    expect(first_share).to_have_count(0)
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
 
     active_player = player.element_handle()

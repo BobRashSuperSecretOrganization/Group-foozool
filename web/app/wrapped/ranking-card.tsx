@@ -5,7 +5,7 @@ import { useState } from "react";
 import BlurText from "../../components/BlurText";
 import { RankArt } from "./recap-art";
 import { RollingStat } from "./rolling-stat";
-import { PlayTrack, PreviewCredit } from "./story-audio";
+import { PlayTrack } from "./story-audio";
 
 const RankingMotion = dynamic(() => import("../../components/wrapped-ranking-motion"), { ssr: false });
 
@@ -75,7 +75,6 @@ export function RankingCard({ content, animate }: { content: RankingContent; ani
         })}
       </ol>
       {note && <p className="cw-footnote">{reveal(note, entries.length + 1)}</p>}
-      {kind === "songs" && !compact && <PreviewCredit showCredit={false} />}
     </div>
   </>;
 }

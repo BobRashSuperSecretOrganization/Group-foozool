@@ -4,7 +4,6 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import BlurText from "../../components/BlurText";
 import type { WrappedData } from "../../lib/wrapped";
-import { PlayTrack, PreviewCredit } from "./story-audio";
 
 const CoverMotion = dynamic(() => import("../../components/first-share-cover-motion"), { ssr: false });
 
@@ -80,10 +79,6 @@ export function FirstShareCard({ content, animate }: { content: FirstShareConten
           </span>
           <span>Shared by <strong dir="auto">{sender.name}</strong></span>
         </p>}
-        {deezerId && <div className="cw-first-share-play" data-play-visible={detailVisible}>
-          <PlayTrack id={deezerId} title={title} iconOnly />
-          <PreviewCredit showCredit={false} />
-        </div>}
       </div>
     </div>
   </>;
