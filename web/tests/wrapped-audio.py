@@ -248,8 +248,8 @@ with sync_playwright() as playwright:
 
     page.emulate_media(reduced_motion='reduce')
     page.keyboard.press('Escape')
-    page.get_by_role('button', name='Clear search').click()
-    page.get_by_role('button', name='Play the group recap').click()
+    page.get_by_role('link', name='Compusic home').click()
+    page.get_by_role('button', name='Compusic’s Wrapped').click()
     expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
     expect(player).to_have_attribute('src', '/api/wrapped/preview?id=101')
     browser.close()

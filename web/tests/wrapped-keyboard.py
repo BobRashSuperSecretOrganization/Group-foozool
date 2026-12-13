@@ -38,19 +38,12 @@ with sync_playwright() as p:
         field = page.get_by_role('combobox')
         expect(field).to_be_focused()
         expect(page.get_by_role('heading', name='Your story,')).to_be_visible()
-        shortcut = page.get_by_role('button', name='Play the group recap')
-        expect(shortcut).to_be_in_viewport()
-        shortcut.click()
-        expect(page.locator('.cw-story-content')).to_contain_text('Compusic has been here for')
-        page.get_by_role('button', name='Close stories').click()
-        expect(field).to_be_focused()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         expect(page.locator('.cw-home-art')).to_have_count(0)
         expect(page.locator('.cw-app > [inert]')).to_have_count(0)
         assert page.locator('.cw-input').evaluate('el => getComputedStyle(el).outlineStyle') == 'none'
         assert field.evaluate('el => getComputedStyle(el).outlineStyle') == 'none'
         field.fill('kiy')
-        expect(shortcut).to_have_count(0)
         expect(page.get_by_role('option').first).to_be_visible()
         cards = page.get_by_role('option')
         assert cards.first.get_by_role('button').bounding_box()['height'] >= 44
@@ -71,7 +64,6 @@ with sync_playwright() as p:
         page.get_by_role('button', name='Close stories').click()
         expect(field).to_have_value('kiyarash')
         page.get_by_role('button', name='Clear search').click()
-        expect(shortcut).to_be_visible()
         page.get_by_role('link', name='Compusic home').click()
         expect(page.get_by_role('button', name='Get your wrapped')).to_be_enabled()
 

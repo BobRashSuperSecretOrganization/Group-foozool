@@ -20,7 +20,7 @@ import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "
 import { recapArtwork, storyPoster } from "./story-assets";
 import { PersonalLoading } from "./personal-loading";
 import { PickerCopy } from "./picker-copy";
-import { playStoryCut, playStoryOutro, storyMotionEnabled, waitForStorySplice } from "./story-transition";
+import { playStoryOutro, storyMotionEnabled, waitForStorySplice } from "./story-transition";
 import "./wrapped.css";
 import "./recap.css";
 import "./picker.css";
@@ -158,7 +158,6 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const deck = useRef<HTMLElement>(null);
   const storyContent = useRef<HTMLDivElement>(null);
-  const storyWipe = useRef<HTMLDivElement>(null);
   const storyNavigation = useRef<{ controller: AbortController; target: number } | null>(null);
   const closingStory = useRef(false);
   const input = useRef<HTMLInputElement>(null);
@@ -281,7 +280,6 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       storyNavigation.current.target = target;
       return;
     }
-    if (storyWipe.current?.hasAttribute('data-active')) return;
     if (target === step) return;
     if (!storyMotionEnabled() || document.hidden) {
       setStep(target);
@@ -343,23 +341,18 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     }
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
   }, [data, total, entering, step, preview]);
-  async function enterFromPicker(wrapped: Wrapped, signal: AbortSignal, artwork?: { buffer?: ArrayBuffer; fallback: boolean }) {
-    const swap = () => {
+  async function enterFromPicker(wrapped: Wrapped, signal: AbortSignal, artwork: { buffer?: ArrayBuffer; fallback: boolean }) {
+    await fadePersonalLoading(signal);
+    if (signal.aborted) return;
+    flushSync(() => {
       input.current?.blur();
       setPendingPerson(null);
       setPickerEntranceStarted(false);
-      setRecapBuffer(artwork?.buffer);
-      setBackgroundFailed(artwork?.fallback ?? false);
+      setRecapBuffer(artwork.buffer);
+      setBackgroundFailed(artwork.fallback);
       setData(wrapped);
       setStep(0);
-    };
-    if (artwork) {
-      await fadePersonalLoading(signal);
-      if (!signal.aborted) flushSync(swap);
-    } else {
-      const parts = Array.from(deck.current?.querySelectorAll('.cw-picker-copy h1, .cw-search-content, .cw-picker-art') ?? []);
-      await playStoryCut(storyWipe.current, 1, parts, swap, signal);
-    }
+    });
   }
   function focusMember(person: Person) {
     const index = candidates.findIndex(candidate => candidate.id === person.id);
@@ -560,11 +553,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       if (!response.ok) throw new Error('Couldn’t load the group’s Wrapped. Try again.');
       const result: WrappedResponse = await response.json();
       if (!controller.signal.aborted && result.status === 'ok') {
-        if (screen === 'home') {
-          await enterFromHome(result.wrapped, controller);
-        } else {
-          await enterFromPicker(result.wrapped, controller.signal);
-        }
+        await enterFromHome(result.wrapped, controller);
       } else if (!controller.signal.aborted) {
         throw new Error('Couldn’t load the group’s Wrapped. Try again.');
       }
@@ -724,7 +713,6 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
                 }} placeholder="Who are you?" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={clearSearch}><CloseRounded /></button>}</div>
                 <div className="cw-search-results">
                   <div className="cw-picker-results-body">
-                    {!name.trim() && <button className="cw-picker-group" type="button" disabled={loading} onClick={() => void groupWrapped()}>{loading ? 'Opening the group recap…' : 'Play the group recap'}<ArrowForwardRounded /></button>}
                     <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError || (name.trim() && !canSearchWrapped(name) ? wrappedSearchMinimumMessage : '')}</p>
                     <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true"><GraphicEqRounded /></span><span className="cw-member-copy"><strong dir="auto" data-has-username={person.username ? "" : undefined}><bdi>{person.name}</bdi>{person.username && <> <bdi dir="ltr">(@{person.username})</bdi></>}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} all time` : 'No music shares'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
                     {error && <p className="cw-error" role="alert">{error}</p>}
@@ -741,7 +729,6 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
         </div>
       </>}
       </StoryAudio>
-      <div ref={storyWipe} className="cw-story-wipe" aria-hidden="true" />
     </section>
   </main>;
 }

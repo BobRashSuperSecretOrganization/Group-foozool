@@ -126,7 +126,6 @@ with sync_playwright() as p:
     expect(page.locator(".liner-heading")).to_have_count(0)
     assert canvas.evaluate("(el, original) => el === original", original_canvas)
     assert canvas.evaluate(thumb) != frame
-    expect(page.locator(".cw-story-wipe")).to_be_hidden()
     progress.nth(1).click()
     expect(page.get_by_role("heading", name=f'Compusic has been here for {group["membership"]["days"]:,} days on record.')).to_be_visible()
     expect(page.locator(".liner-membership [data-tagline-ready=true]")).to_be_visible(timeout=12000)
@@ -167,7 +166,6 @@ with sync_playwright() as p:
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.locator(".liner-layout").evaluate("el => el.scrollWidth <= el.clientWidth")
 
-    expect(page.locator(".cw-story-wipe")).to_be_hidden()
     page.keyboard.press("ArrowLeft")
     expect(page.locator(".liner-lead-shares")).to_be_visible()
     page.set_viewport_size({"width": 320, "height": 640})

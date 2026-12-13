@@ -60,19 +60,6 @@
   font: inherit;
 }
 .cw-preview-control select:focus-visible { outline: 2px solid var(--pink); }
-.cw-story-wipe {
-  display: none;
-  position: absolute;
-  inset: 0 -45%;
-  z-index: 2;
-  pointer-events: none;
-  background:
-    repeating-linear-gradient(90deg, #eac1d212 0 1px, transparent 1px 5px) left / 14% 100% no-repeat,
-    repeating-linear-gradient(90deg, #eac1d212 0 1px, transparent 1px 5px) right / 14% 100% no-repeat,
-    linear-gradient(90deg, #f8c6df 0 2px, #8e597a 2px 6px, #261a2a 6px, #171019 18% 82%, #301f31 calc(100% - 6px), #8e597a calc(100% - 6px) calc(100% - 2px), #f8c6df calc(100% - 2px));
-}
-.cw-story-wipe[data-active] { display: block; }
-
 .cw-deck:not(.cw-picker-deck) .cw-story {
   touch-action: pan-y pinch-zoom;
 }
