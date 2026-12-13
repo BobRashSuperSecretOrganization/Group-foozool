@@ -583,6 +583,18 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const lead = story && "leadsTo" in story ? story : null;
   const result = story && "share" in story ? story : null;
   const chapterId = lead?.leadsTo ?? result?.id;
+  const currentTrack = data ? storyTrack(data, chapterId) : null;
+  let nextTrackId: number | undefined;
+  if (data) {
+    for (let index = step - progressStart + 1; index < progressStories.length; index++) {
+      const upcoming = progressStories[index];
+      const upcomingTrack = storyTrack(data, 'leadsTo' in upcoming ? upcoming.leadsTo : upcoming.id);
+      if (upcomingTrack && upcomingTrack.deezerId !== currentTrack?.deezerId) {
+        nextTrackId = upcomingTrack.deezerId;
+        break;
+      }
+    }
+  }
   const membership = result && 'membership' in result ? result.membership : null;
   const firstShare = result && 'firstShare' in result ? result.firstShare : null;
   const ranking = result && 'ranking' in result ? result.ranking : null;
@@ -643,7 +655,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       aria-label={data ? `${data.person.name}’s Wrapped` : pendingPerson ? 'Preparing your Wrapped' : 'Find your Compusic Wrapped'}
     >
       <StoryAudio key={data?.scope === 'group' ? 'group' : data?.person.id ?? pendingPerson?.id ?? (loading ? 'group' : undefined)}
-        track={data ? storyTrack(data, chapterId) : null} ref={storyAudio}
+        track={currentTrack} nextTrackId={nextTrackId} ref={storyAudio}
         preparing={loading && !data} preloadId={pendingPerson ? openingPreviewId : undefined}
         storyId={storyId} suspended={entering || leaving}>
       {data && story ? <>

@@ -51,8 +51,9 @@ export type StoryAudioHandle = {
   playOpening: (id: number) => Promise<void>;
 };
 
-export function StoryAudio({ track, preloadId, preparing, storyId, suspended, children, ref }: {
+export function StoryAudio({ track, nextTrackId, preloadId, preparing, storyId, suspended, children, ref }: {
   track: StoryTrack | null;
+  nextTrackId?: number;
   preloadId?: number;
   preparing: boolean;
   storyId?: string;
@@ -61,6 +62,8 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
   ref?: Ref<StoryAudioHandle>;
 }) {
   const player = useRef<HTMLAudioElement>(null);
+  const prefetched = useRef<{ id: number; blob: Blob } | null>(null);
+  const bufferedSource = useRef<{ id: number; url: string } | null>(null);
   const request = useRef(0);
   const requestedId = useRef<number | null>(null);
   const supportsVolume = useRef(false);
@@ -85,6 +88,10 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
         audio.pause();
         audio.removeAttribute('src');
         audio.load();
+        if (bufferedSource.current) {
+          URL.revokeObjectURL(bufferedSource.current.url);
+          bufferedSource.current = null;
+        }
       });
     };
   }, []);
@@ -114,7 +121,8 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
     if (!audio || requestedId.current === id) return;
     const url = previewSource(id);
     const source = audio.getAttribute('src');
-    const sameTrack = mode !== 'retry' && source?.split('&retry=')[0] === url;
+    const sameTrack = mode !== 'retry' && (source?.split('&retry=')[0] === url ||
+      (bufferedSource.current?.id === id && bufferedSource.current.url === source));
     const attempt = ++request.current;
     const freshSource = `${url}&retry=${attempt}`;
     requestedId.current = id;
@@ -126,13 +134,18 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
       if (request.current !== attempt) return;
     }
     if (fadeSupported && (!sameTrack || audio.paused)) audio.volume = 0;
-    if (!sameTrack) audio.src = mode === 'retry' ? freshSource : url;
-    else if (audio.error) audio.load();
+    if (!sameTrack) {
+      const previous = bufferedSource.current;
+      const cached = mode !== 'retry' && prefetched.current?.id === id ? prefetched.current : null;
+      bufferedSource.current = cached ? { id, url: URL.createObjectURL(cached.blob) } : null;
+      if (cached) prefetched.current = null;
+      audio.src = bufferedSource.current?.url ?? (mode === 'retry' ? freshSource : url);
+      if (previous) URL.revokeObjectURL(previous.url);
+    } else if (audio.error) audio.load();
     const deadline = window.setTimeout(() => {
       if (request.current !== attempt) return;
       void stop(true);
       setFailedId(id);
-      if (mode === 'opening') setPaused(true);
     }, 12000);
     try {
       try {
@@ -158,7 +171,6 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
       if (error instanceof DOMException && error.name === 'NotAllowedError') setPaused(true);
       else {
         setFailedId(id);
-        if (mode === 'opening') setPaused(true);
       }
     } finally {
       window.clearTimeout(deadline);
@@ -185,8 +197,22 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
       if (player.current.getAttribute('src') !== url) player.current.src = url;
     } else if (suspended || !selectedId) {
       if (player.current?.getAttribute('src') !== silentClip) void stop(true, suspended);
-    } else if (!paused) void start(selectedId, 'automatic');
-  }, [preloadId, selectedId, paused, suspended, start, stop]);
+    } else if (!paused && failedId !== selectedId) void start(selectedId, 'automatic');
+  }, [preloadId, selectedId, failedId, paused, suspended, start, stop]);
+
+  useEffect(() => {
+    if (!nextTrackId || suspended || preview?.status !== 'playing' ||
+      preview.id === nextTrackId || prefetched.current?.id === nextTrackId) return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
+    void fetch(previewSource(nextTrackId), { signal, priority: 'low' })
+      .then(response => response.ok ? response.blob() : null)
+      .then(blob => {
+        if (blob?.size && !signal.aborted) prefetched.current = { id: nextTrackId, blob };
+      })
+      .catch(() => { /* Playback can fetch the preview normally if prefetch fails. */ });
+    return () => controller.abort();
+  }, [nextTrackId, preview, suspended]);
 
   function toggle(chosen: StoryTrack) {
     if (suspended) return;
