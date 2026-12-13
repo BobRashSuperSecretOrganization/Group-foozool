@@ -577,6 +577,11 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     setName(value); setCandidates([]); setActive(-1);
     setError(''); setSearchError(''); setLoading(false); setSearching(canSearchWrapped(value));
   }
+  function clearSearch() {
+    if (matchMedia('(width <= 700px), (pointer: coarse)').matches) input.current?.blur();
+    else input.current?.focus();
+    changeName('');
+  }
   async function share() {
     if (!data) return;
     const text = story && "share" in story ? story.share : undefined;
@@ -716,7 +721,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
                 <div className="cw-input"><SearchRounded /><input ref={input} id="telegram-name" aria-label="Name on Telegram" type="text" role="combobox" aria-autocomplete="list" aria-expanded={candidates.length > 0} aria-controls="cw-members" aria-activedescendant={active >= 0 ? `cw-member-${active}` : undefined} aria-describedby="cw-search-status" autoComplete="off" autoCapitalize="none" spellCheck={false} value={name} onChange={e => changeName(e.target.value)} onKeyDown={e => {
                   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(0, Math.min(candidates.length - 1, a + (e.key === 'ArrowDown' ? 1 : -1)))); }
                   if (e.key === 'Escape') { changeName(''); }
-                }} placeholder="Search by Telegram name or username" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={() => { changeName(''); input.current?.focus(); }}><CloseRounded /></button>}</div>
+                }} placeholder="Who are you?" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={clearSearch}><CloseRounded /></button>}</div>
                 <div className="cw-search-results">
                   <div className="cw-picker-results-body">
                     {!name.trim() && <button className="cw-picker-group" type="button" disabled={loading} onClick={() => void groupWrapped()}>{loading ? 'Opening the group recap…' : 'Play the group recap'}<ArrowForwardRounded /></button>}

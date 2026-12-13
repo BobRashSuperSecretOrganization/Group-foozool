@@ -159,6 +159,34 @@ with sync_playwright() as p:
     assert phone.get_by_role('combobox').bounding_box()['y'] + phone.get_by_role('combobox').bounding_box()['height'] < 430
     assert phone.locator('.cw-picker-copy h1').evaluate("e => e.getAnimations().every(a => a.playState === 'finished')"), 'Keyboard opening must not replay the entrance.'
     phone.screenshot(path='/tmp/wrapped-search-mobile-keyboard.png')
+    phone.route('**/api/wrapped?search=1&*', lambda route: route.fulfill(json={
+        'status': 'choose', 'total': 5,
+        'candidates': [{'id': str(i), 'name': f'Amir {i}', 'sharedCount': 1} for i in range(5)],
+    }))
+    phone.evaluate("""() => {
+      window.resultHeightAnimations = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function(frames, options) {
+        if (this.matches('.cw-search-results')) {
+          resultHeightAnimations.push([parseFloat(frames[0].height), parseFloat(frames.at(-1).height)]);
+        }
+        return animate.call(this, frames, options);
+      };
+    }""")
+    field = phone.get_by_role('combobox')
+    field.fill('ami')
+    expect(phone.get_by_role('option')).to_have_count(5)
+    phone.wait_for_function('resultHeightAnimations.some(([from, to]) => to > from + 40)')
+    results = phone.locator('.cw-search-results')
+    phone.wait_for_function("""document.querySelector('.cw-search-results').getAnimations().length === 0""")
+    assert results.evaluate('e => e.scrollHeight > e.clientHeight'), 'Long results must scroll with the keyboard open.'
+    phone.evaluate('resultHeightAnimations = []')
+    field.fill('am')
+    expect(phone.get_by_role('option')).to_have_count(0)
+    phone.wait_for_function('resultHeightAnimations.some(([from, to]) => from > to + 40)')
+    phone.get_by_role('button', name='Clear search').tap()
+    expect(field).to_have_value('')
+    expect(field).not_to_be_focused()
     phone.evaluate('window.keyboardHeight=844;visualViewport.dispatchEvent(new Event("resize"))')
     phone.wait_for_timeout(500)
     assert not phone.locator('.cw-app').evaluate('e => e.hasAttribute("data-keyboard")')

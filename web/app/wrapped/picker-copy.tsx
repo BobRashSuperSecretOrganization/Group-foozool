@@ -8,11 +8,13 @@ export function PickerCopy({ entering, children }: { entering: boolean; children
   useLayoutEffect(() => {
     const pane = ref.current;
     const layout = pane?.parentElement;
-    const results = pane?.querySelector<HTMLDivElement>(".cw-search-results");
+    const search = pane?.querySelector<HTMLDivElement>(".cw-search-content");
+    const results = search?.querySelector<HTMLDivElement>(".cw-search-results");
     const body = results?.firstElementChild;
-    if (!pane || !layout || !results || !body || entering) return;
+    if (!pane || !layout || !search || !results || !body || entering) return;
 
-    const motion = matchMedia("(width > 700px) and (prefers-reduced-motion: no-preference)");
+    const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+    const desktop = matchMedia("(width > 700px)");
     let target: number | undefined;
     let animation: Animation | undefined;
 
@@ -32,10 +34,13 @@ export function PickerCopy({ entering, children }: { entering: boolean; children
 
       // Reserve room for the heading and input. On short screens, keep a row
       // reachable through the picker's inner scroll area.
+      const resultsTop = results.getBoundingClientRect().top;
       const padding = getComputedStyle(layout);
-      const aboveResults = results.getBoundingClientRect().top - pane.getBoundingClientRect().top;
-      const available = Math.max(68, Math.floor(layout.clientHeight - parseFloat(padding.paddingTop)
-        - parseFloat(padding.paddingBottom) - aboveResults));
+      const room = desktop.matches
+        ? layout.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom)
+          - (resultsTop - pane.getBoundingClientRect().top)
+        : search.clientHeight - (resultsTop - search.getBoundingClientRect().top);
+      const available = Math.max(desktop.matches ? 68 : 0, Math.floor(room));
       const borders = results.offsetHeight - results.clientHeight;
       const next = Math.min(available, Math.ceil(body.getBoundingClientRect().height) + borders);
       if (next === target) return;
@@ -54,18 +59,23 @@ export function PickerCopy({ entering, children }: { entering: boolean; children
       ], { duration: Math.min(500, 280 + Math.abs(next - from)) });
     };
 
-    const updatePreference = () => {
-      reset();
-      resize();
-    };
-    resize();
     const observer = new ResizeObserver(resize);
     observer.observe(body);
     observer.observe(layout);
+    const updatePreference = () => {
+      // On mobile this area is flex-sized beneath the artwork and heading.
+      if (desktop.matches || !motion.matches) observer.unobserve(search);
+      else observer.observe(search);
+      reset();
+      resize();
+    };
+    updatePreference();
     motion.addEventListener("change", updatePreference);
+    desktop.addEventListener("change", updatePreference);
     return () => {
       observer.disconnect();
       motion.removeEventListener("change", updatePreference);
+      desktop.removeEventListener("change", updatePreference);
       reset();
     };
   }, [entering]);

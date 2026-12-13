@@ -77,9 +77,11 @@
 .cw-picker-deck .cw-input input::placeholder { color: #dac6d2; }
 .cw-picker-deck .cw-input .cw-icon-button { border: 0; }
 .cw-picker-deck .cw-search-results { flex: 0 1 auto; max-height: none; margin-top: 8px; }
-.cw-picker-copy[data-sizing-results] .cw-search-content,
-.cw-picker-copy[data-sizing-results] .cw-search-results { flex-shrink: 0; }
-.cw-picker-copy[data-sizing-results] .cw-search-content:has(#cw-members > li) { min-height: 0; }
+@media (width > 700px) {
+  .cw-picker-copy[data-sizing-results] .cw-search-content,
+  .cw-picker-copy[data-sizing-results] .cw-search-results { flex-shrink: 0; }
+  .cw-picker-copy[data-sizing-results] .cw-search-content:has(#cw-members > li) { min-height: 0; }
+}
 .cw-picker-copy[data-sizing-results] .cw-search-results { scrollbar-gutter: stable; }
 .cw-picker-results-body { display: flow-root; }
 .cw-picker-deck .cw-search-status { color: var(--subtle); }
