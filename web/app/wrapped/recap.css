@@ -142,7 +142,7 @@
   gap: clamp(18px, 3.2vw, 52px);
   width: min(100%, 1360px);
   margin-inline: auto;
-  padding: clamp(18px, 4vh, 58px) 2px;
+  padding: 0 2px;
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior-y: contain;
