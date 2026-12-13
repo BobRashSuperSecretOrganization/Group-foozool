@@ -168,7 +168,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const [reducedMotion, setReducedMotion] = useState(false);
   const [homeDeparting, setHomeDeparting] = useState(false);
   const [artworkVersion, setArtworkVersion] = useState(0);
-  const [transitionFrame, setTransitionFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [transitionFrame, setTransitionFrame] = useState<{ width: number; height: number } | null>(null);
   const [fontState, setFontState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [motionState, setMotionState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [posterSettled, setPosterSettled] = useState(false);
@@ -470,20 +470,29 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     const brand = ['.cw-logo', '.cw-brand-title'].map(selector => snapshot(app.current!.querySelector<HTMLElement>(selector)!));
     const supporting = ['.cw-home-description', '.cw-home-actions'].map(selector => snapshot(app.current!.querySelector<HTMLElement>(selector)!));
     const rect = artwork.current!.getBoundingClientRect();
+    const frame = { width: window.innerWidth, height: window.innerHeight };
     const animations: Animation[] = [];
     const cancel = () => animations.forEach(animation => animation.cancel());
     controller.signal.addEventListener('abort', cancel, { once: true });
     try {
       // Keep the same Rive instance mounted while the destination is prepared behind it.
       flushSync(() => {
-        setTransitionFrame({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+        setTransitionFrame(frame);
         setHomeDeparting(true); setEntering(true); reveal();
       });
       const timing = { duration: 1280, easing: 'cubic-bezier(.65, 0, .2, 1)', fill: 'forwards' as const };
+      // Size the canvas once. The transform moves its centered composition without reallocating the backing buffer.
+      const scale = Math.min(rect.width, rect.height) / Math.min(frame.width, frame.height);
+      const x = rect.left + rect.width / 2 - frame.width / 2;
+      const y = rect.top + rect.height / 2 - frame.height / 2;
+      const clipX = Math.max(0, (frame.width - rect.width / scale) / 2);
+      const clipY = Math.max(0, (frame.height - rect.height / scale) / 2);
       animations.push(artwork.current!.animate([
-        { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, opacity: 1 },
-        ...(!wrapped ? [{ offset: .48, opacity: 1 }] : []),
-        { left: '0px', top: '0px', width: `${window.innerWidth}px`, height: `${window.innerHeight}px`, opacity: wrapped ? 1 : 0 },
+        { transform: `translate(${x}px, ${y}px) scale(${scale})`, clipPath: `inset(${clipY}px ${clipX}px)` },
+        { transform: 'translate(0, 0) scale(1)', clipPath: 'inset(0px)' },
+      ], timing));
+      if (!wrapped) animations.push(artwork.current!.animate([
+        { opacity: 1 }, { offset: .48, opacity: 1 }, { opacity: 0 },
       ], timing));
       brand.forEach(({ ghost, rect: source }, index) => {
         const target = app.current!.querySelector<HTMLElement>(`.cw-story-toolbar ${index === 0 ? '.cw-logo' : '.cw-brand-title'}`)!;
@@ -598,7 +607,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${pendingPerson ? ' cw-preparing' : ''}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     {!preview && <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />}
-    {((!data && screen === 'home') || entering) && <div ref={artwork} className="cw-home-art" aria-hidden="true" style={transitionFrame ? { position: 'fixed', ...transitionFrame, right: 'auto', transform: 'none', zIndex: 40, pointerEvents: 'none' } : undefined}>
+    {((!data && screen === 'home') || entering) && <div ref={artwork} className="cw-home-art" aria-hidden="true" style={transitionFrame ? { position: 'fixed', ...transitionFrame, left: 0, top: 0, right: 'auto', transform: 'none', zIndex: 40, pointerEvents: 'none' } : undefined}>
       <Image src="/rive/wrapped-covers-still.png" alt="" width={950} height={950} priority className="cw-home-poster" onLoad={() => setPosterSettled(true)} onError={() => setPosterSettled(true)} />
       {!reducedMotion && <HomeMotion key={artworkVersion} departing={homeDeparting} start={openingComplete} onReady={motionPrepared} onError={motionFailed} />}
     </div>}

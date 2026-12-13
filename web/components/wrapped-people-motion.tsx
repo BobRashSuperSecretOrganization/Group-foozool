@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alignment, Fit, Layout, RuntimeLoader, useRive } from "@rive-app/react-webgl2";
+import { useWrappedRiveSurface } from "./use-wrapped-rive-surface";
 
 RuntimeLoader.setWasmUrl("/rive/rive.wasm");
 RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm");
@@ -13,7 +14,8 @@ export default function WrappedPeopleMotion({ arriving, onEntranceStart, onEntra
 }) {
   const [failed, setFailed] = useState(false);
   const surface = useRef<HTMLDivElement>(null);
-  const { rive, setCanvasRef } = useRive({
+  const camera = useRef<Animation | null>(null);
+  const { rive, canvas, setCanvasRef } = useRive({
     src: process.env.NEXT_PUBLIC_WRAPPED_PEOPLE_SRC || "/rive/wrapped-people.riv",
     stateMachine: "Constellation",
     autoplay: false,
@@ -34,46 +36,28 @@ export default function WrappedPeopleMotion({ arriving, onEntranceStart, onEntra
     const animation = incoming.animate([{ transform: from }, { transform: 'translate(0, 0) scale(1)' }], {
       duration: 1200, easing: 'cubic-bezier(.22,.6,.22,1)',
     });
+    camera.current = animation;
+    if (document.hidden) animation.pause();
     const restoreOverflow = () => layout.removeAttribute("data-camera-moving");
     void animation.finished.then(() => {
       restoreOverflow();
       onEntranceComplete();
     }, () => {});
     return () => {
+      camera.current = null;
       animation.cancel();
       restoreOverflow();
     };
   }, [rive, failed, arriving, onEntranceStart, onEntranceComplete]);
 
-  useLayoutEffect(() => {
-    const anchor = surface.current;
-    const canvas = anchor?.querySelector("canvas");
-    if (!rive || !anchor || !canvas) return;
-
-    const resize = () => {
-      // Measure before the camera and keyboard transforms so they never resize the buffer.
-      const { clientWidth: width, clientHeight: height } = canvas;
-      if (!width || !height) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 4096 / Math.max(width, height));
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      const minX = (canvas.width - anchor.clientWidth * dpr) / 2;
-      const minY = (canvas.height - anchor.clientHeight * dpr) / 2;
-      rive.layout = rive.layout.copyWith({
-        minX, minY, maxX: canvas.width - minX, maxY: canvas.height - minY,
-      });
-    };
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
-    return () => observer.disconnect();
-  }, [rive, failed, arriving]);
+  useWrappedRiveSurface(rive, canvas, surface);
 
   useEffect(() => {
-    if (!rive) return;
     const update = () => {
-      if (arriving || document.hidden) rive.pause();
-      else rive.play("Constellation");
+      if (arriving || document.hidden) rive?.pause();
+      else rive?.play("Constellation");
+      if (document.hidden && camera.current?.playState === "running") camera.current.pause();
+      if (!document.hidden && camera.current?.playState === "paused") camera.current.play();
     };
     update();
     document.addEventListener("visibilitychange", update);

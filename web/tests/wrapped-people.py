@@ -5,7 +5,7 @@ from playwright.sync_api import expect, sync_playwright
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:3000/wrapped'
 with sync_playwright() as p:
     browser = p.chromium.launch(channel='chrome')
-    page = browser.new_page(viewport={'width': 1440, 'height': 1000})
+    page = browser.new_page(viewport={'width': 1440, 'height': 1000}, device_scale_factor=3)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(url, wait_until='networkidle')
@@ -55,6 +55,7 @@ with sync_playwright() as p:
       }
       return false;
     }""", timeout=1000)
+    assert motion.locator('canvas').evaluate('c => c.width * c.height') <= 2_000_000
     title = page.get_by_role('heading', name='Get Your Wrapped.', exact=True)
     expect(title.locator('span[aria-hidden="true"]')).to_have_text(['Get Your', 'Wrapped.'])
     assert not page.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Search must not focus when the portrait entrance starts.'

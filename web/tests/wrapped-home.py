@@ -81,9 +81,11 @@ with sync_playwright() as p:
     expect(motion).to_have_attribute('data-motion', 'playing')
     before = frame()
     page.evaluate('''() => {
-      window.widthSamples = []; window.watchWidth = true;
+      window.widthSamples = []; window.homeBufferSizes = new Set(); window.watchWidth = true;
       const sample = () => {
         widthSamples.push([innerWidth, document.documentElement.scrollWidth]);
+        const gathering = document.querySelector('.cw-home-animation[data-motion="gathering"] canvas');
+        if (gathering) homeBufferSizes.add(gathering.width + 'x' + gathering.height);
         if (watchWidth) requestAnimationFrame(sample);
       };
       sample();
@@ -94,6 +96,7 @@ with sync_playwright() as p:
     assert before != frame(), 'The main button must animate the collection before navigation.'
     expect(page.get_by_role('combobox')).to_be_focused()
     assert page.evaluate('() => { watchWidth = false; return widthSamples.every(([viewport, width]) => width <= viewport); }'), 'No frame of the cinematic transition may widen the page.'
+    assert 1 <= page.evaluate('homeBufferSizes.size') <= 2, 'The home exit must keep a stable backing buffer after switching to the viewport size.'
     page.get_by_role('link', name='Compusic home').click()
     expect(motion).to_have_attribute('data-motion', 'playing')
     page.get_by_role('button', name='Get your wrapped').click()

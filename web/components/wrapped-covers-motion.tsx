@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Alignment, Fit, Layout, RuntimeLoader, useRive, useViewModelInstanceNumber } from "@rive-app/react-webgl2";
+import { useWrappedRiveSurface } from "./use-wrapped-rive-surface";
 
 RuntimeLoader.setWasmUrl("/rive/rive.wasm");
 RuntimeLoader.setWasmFallbackUrl("/rive/rive_fallback.wasm");
@@ -21,15 +22,17 @@ const artworkLabels = [
 
 export default function WrappedCoversMotion({ departing, start, onReady, onError }: { departing: boolean; start: boolean; onReady: () => void; onError: () => void }) {
   const [ready, setReady] = useState(false);
-  const { rive, RiveComponent } = useRive({
+  const { rive, canvas, setCanvasRef } = useRive({
     src: "/rive/wrapped-covers.riv",
     stateMachine: "Collection",
     autoBind: true,
     autoplay: false,
+    enableSettling: true,
     layout: new Layout({ fit: Fit.Contain, alignment: Alignment.Center }),
     onRiveReady: () => setReady(true),
     onLoadError: () => { setReady(false); onError(); },
-  });
+  }, { shouldResizeCanvasToContainer: false });
+  useWrappedRiveSurface(rive, canvas);
   const { value: hoveredCover } = useViewModelInstanceNumber("hoveredCover", rive?.viewModelInstance);
   const label = !departing && hoveredCover !== null && hoveredCover !== undefined ? artworkLabels[hoveredCover] : undefined;
 
@@ -65,7 +68,7 @@ export default function WrappedCoversMotion({ departing, start, onReady, onError
   }, [rive, departing]);
 
   return <div className={`cw-home-animation${ready && start ? " is-ready" : ""}`} data-hovered={hoveredCover ?? -1} data-motion={ready ? start ? departing ? "gathering" : "playing" : "ready" : "loading"}>
-    <RiveComponent aria-hidden="true" tabIndex={-1} />
+    <canvas ref={setCanvasRef} aria-hidden="true" tabIndex={-1} />
     {label && <div className="cw-cover-caption"><strong>{label[0]}</strong><span>{label[1]}</span></div>}
   </div>;
 }
