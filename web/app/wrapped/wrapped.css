@@ -317,3 +317,10 @@
   .cw-home .cw-home-actions button { min-height: 46px; padding: 10px 14px; font-size: 13px; }
   .cw-home .cw-home-actions .cw-error { position: absolute; bottom: 0; }
 }
+
+/* Match native text selection to the home and search screens' soft pink accent. */
+.cw-home ::selection,
+.cw-search-page ::selection {
+  color: #251020;
+  background: #ffc3eb;
+}
