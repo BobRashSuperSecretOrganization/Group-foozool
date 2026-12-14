@@ -1,0 +1,38 @@
+<Rive version="1" kind="fragment">
+  <Artboard width="400" height="400" clip="true" name="Ranking spotlight" id="0:2" styleId="0:3" defaultStateMachineId="0:4">
+    <LayoutComponentStyle id="0:3"/>
+    <Shape x="-130" y="200" rotation=".35" name="Foil reflection" id="0:21">
+      <Rectangle width="150" height="650"/>
+      <Fill>
+        <LinearGradient startX="-75" endX="75">
+          <GradientStop colorValue="00FFD9ED" position="0"/>
+          <GradientStop colorValue="20E5CCFF" position=".27"/>
+          <GradientStop colorValue="64FFF1DC" position=".53"/>
+          <GradientStop colorValue="15FFD9ED" position=".72"/>
+          <GradientStop colorValue="00FFD9ED" position="1"/>
+        </LinearGradient>
+      </Fill>
+    </Shape>
+    <StateMachine name="Spotlight entrance" id="0:4">
+      <StateMachineLayer name="Entrance">
+        <AnyState x="160" y="-110"/><ExitState x="400" y="-110"/>
+        <EntryState><StateTransition stateToId="0:5"/></EntryState>
+        <AnimationState x="220" animationId="0:30" id="0:5"/>
+      </StateMachineLayer>
+    </StateMachine>
+    <LinearAnimation name="Artwork catches the light" id="0:30" duration="55">
+      <KeyedObject objectId="0:21">
+        <KeyedProperty propertyKey="13">
+          <KeyFrameDouble frame="0" value="-130" interpolationType="cubic"><CubicEaseInterpolator x1=".35" y1="0" x2=".62" y2="1"/></KeyFrameDouble>
+          <KeyFrameDouble frame="55" value="530"/>
+        </KeyedProperty>
+        <KeyedProperty propertyKey="18">
+          <KeyFrameDouble frame="0" value="0"/>
+          <KeyFrameDouble frame="14" value="1"/>
+          <KeyFrameDouble frame="39" value="1"/>
+          <KeyFrameDouble frame="55" value="0"/>
+        </KeyedProperty>
+      </KeyedObject>
+    </LinearAnimation>
+  </Artboard>
+</Rive>

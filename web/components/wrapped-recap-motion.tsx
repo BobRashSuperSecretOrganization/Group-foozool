@@ -27,11 +27,12 @@ const papers: Record<string, number> = {
 };
 const blackPaper = 0xff14101b;
 
-export default function WrappedRecapMotion({ buffer, paused, leaving, storyId, onIntroComplete, onError }: {
+export default function WrappedRecapMotion({ buffer, paused, leaving, storyId, artworkId, onIntroComplete, onError }: {
   buffer?: ArrayBuffer;
   paused: boolean;
   leaving: boolean;
   storyId: string;
+  artworkId: string;
   onIntroComplete: (storyId: string) => void;
   onError: () => void;
 }) {
@@ -46,7 +47,7 @@ export default function WrappedRecapMotion({ buffer, paused, leaving, storyId, o
     onLoadError: onError,
   });
   const artboards = useRef(new Map<string, NonNullable<ReturnType<NonNullable<typeof rive>["getBindableArtboard"]>>>());
-  const current = useRef<{ storyId: string; slot: "A" | "B" } | null>(null);
+  const current = useRef<{ storyId: string; slot: "A" | "B"; artworkId: string } | null>(null);
 
   useLayoutEffect(() => {
     const cache = artboards.current;
@@ -62,7 +63,7 @@ export default function WrappedRecapMotion({ buffer, paused, leaving, storyId, o
     };
     introComplete.on(complete);
     return () => introComplete.off(complete);
-  }, [rive, paused, leaving, storyId, onIntroComplete, onError]);
+  }, [rive, paused, leaving, storyId, artworkId, onIntroComplete, onError]);
 
   useLayoutEffect(() => {
     if (!rive || paused) return;
@@ -75,7 +76,7 @@ export default function WrappedRecapMotion({ buffer, paused, leaving, storyId, o
     const previous = current.current;
     if (previous?.storyId === storyId) return;
     const slot = previous?.slot === "A" ? "B" : "A";
-    const artwork = artboards.current.get(storyId) ?? rive.getBindableArtboard(storyId);
+    const artwork = artboards.current.get(artworkId) ?? rive.getBindableArtboard(artworkId);
     const incoming = model.artboard(`art${slot}`);
     const reveal = model.trigger(previous ? "splice" : "arrive");
     if (!artwork || !incoming || !reveal) { onError(); return; }
@@ -85,13 +86,13 @@ export default function WrappedRecapMotion({ buffer, paused, leaving, storyId, o
     const previousPaper = model.color("previousPaper");
     if (showA) showA.value = slot === "A";
     if (showB) showB.value = slot === "B";
-    if (previousPaper) previousPaper.value = previous ? papers[previous.storyId] ?? blackPaper : blackPaper;
-    if (paper) paper.value = papers[storyId] ?? blackPaper;
-    artboards.current.set(storyId, artwork);
+    if (previousPaper) previousPaper.value = previous ? papers[previous.artworkId] ?? blackPaper : blackPaper;
+    if (paper) paper.value = papers[artworkId] ?? blackPaper;
+    artboards.current.set(artworkId, artwork);
     incoming.value = artwork;
-    current.current = { storyId, slot };
+    current.current = { storyId, slot, artworkId };
     reveal.trigger();
-  }, [rive, paused, leaving, storyId, onError]);
+  }, [rive, paused, leaving, storyId, artworkId, onError]);
 
   useEffect(() => {
     if (!rive) return;

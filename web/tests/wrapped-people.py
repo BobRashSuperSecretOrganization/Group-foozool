@@ -5,25 +5,25 @@ from playwright.sync_api import expect, sync_playwright
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:3000/wrapped'
 with sync_playwright() as p:
     browser = p.chromium.launch(channel='chrome')
-    page = browser.new_page(viewport={'width': 1440, 'height': 1000})
+    page = browser.new_page(viewport={'width': 1440, 'height': 1000}, device_scale_factor=3)
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(url, wait_until='networkidle')
     page.wait_for_function("document.querySelector('.cw-app')?.dataset.ready === 'true'", timeout=60000)
     page.wait_for_timeout(1200)
-    title_words = '.cw-picker-copy h1 span[aria-hidden="true"]'
+    title_lines = '.cw-picker-copy h1 span[aria-hidden="true"]'
     page.evaluate("""selector => {
       const sample = () => {
-        const words = [...document.querySelectorAll(selector)].map(e => getComputedStyle(e));
-        if (words.length === 3 && Number(words[0].opacity) > 0 && words[2].opacity === '0'
-          && words[0].filter !== 'blur(0px)') {
+        const [first, second] = [...document.querySelectorAll(selector)].map(e => getComputedStyle(e));
+        if (second && Number(first.opacity) > 0 && second.opacity === '0'
+          && first.filter !== 'blur(0px)') {
           window.sawPickerTitleBlur = true;
         } else {
           requestAnimationFrame(sample);
         }
       };
       requestAnimationFrame(sample);
-    }""", title_words)
+    }""", title_lines)
     page.get_by_role('button', name='Get your wrapped', exact=True).click()
     page.wait_for_timeout(850)
     # The incoming scene is prepared but cannot play over the departing home.
@@ -39,16 +39,49 @@ with sync_playwright() as p:
     layout = page.locator('.cw-picker-layout')
     expect(layout).to_have_css('overflow-y', 'visible')
     expect(page.locator('.cw-search-page')).to_have_css('overflow-y', 'clip')
+    page.wait_for_function("""() => {
+      const canvas = document.querySelector('.cw-people-motion canvas');
+      const anchor = canvas.parentElement;
+      const { width, height } = canvas;
+      const left = Math.floor(width * (1 - anchor.clientWidth / canvas.clientWidth) / 2);
+      const top = Math.floor(height * (1 - anchor.clientHeight / canvas.clientHeight) / 2);
+      if (left <= 0 || top <= 0) return false;
+      const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+      for (let y = 0; y < height; y += 4) {
+        for (let x = 0; x < width; x += 4) {
+          if (x >= left && x < width - left && y >= top && y < height - top) continue;
+          if (pixels[(y * width + x) * 4 + 3] > 128) return true;
+        }
+      }
+      return false;
+    }""", timeout=1000)
+    assert motion.locator('canvas').evaluate('c => c.width * c.height') <= 2_000_000
+    motion.locator('canvas').evaluate("""canvas => {
+      const density = canvas.width / canvas.clientWidth;
+      const observer = new MutationObserver(() => {
+        if (canvas.clientWidth !== canvas.parentElement.clientWidth) return;
+        observer.disconnect();
+        const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+        window.portraitHandoff = {
+          densityChange: Math.abs(density - canvas.width / canvas.clientWidth),
+          painted: pixels.some((value, i) => i % 4 === 3 && value > 128),
+        };
+      });
+      observer.observe(canvas, { attributeFilter: ['width', 'height'] });
+    }""")
     title = page.get_by_role('heading', name='Get Your Wrapped.', exact=True)
-    expect(title.locator('span[aria-hidden="true"]')).to_have_count(3)
+    expect(title.locator('span[aria-hidden="true"]')).to_have_text(['Get Your', 'Wrapped.'])
     assert not page.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Search must not focus when the portrait entrance starts.'
     page.wait_for_timeout(500)
     assert not page.get_by_role('combobox').evaluate('e => e === document.activeElement'), 'Search must wait through the portrait entrance.'
     page.wait_for_timeout(1800)
     expect(page.get_by_role('combobox', name='Name on Telegram')).to_be_focused()
+    handoff = page.wait_for_function('window.portraitHandoff', timeout=2000).json_value()
+    assert handoff['densityChange'] < .01, handoff
+    assert handoff['painted'], 'The resized buffer must be repainted before the browser presents it.'
     expect(layout).to_have_css('overflow-y', 'auto')
-    expect(page.locator(title_words).last).to_have_css('filter', 'blur(0px)')
-    assert page.evaluate('window.sawPickerTitleBlur'), 'The headline must blur in one word at a time.'
+    expect(page.locator(title_lines).last).to_have_css('filter', 'blur(0px)')
+    assert page.evaluate('window.sawPickerTitleBlur'), 'The headline must blur in one line at a time.'
     assert page.locator('.cw-search-content').evaluate("e => Number(getComputedStyle(e).opacity)") == 1
     canvas = motion.locator('canvas')
     pixels = canvas.evaluate('''c => {
@@ -79,7 +112,7 @@ with sync_playwright() as p:
     poster = page.locator('.cw-picker-art .cw-people-poster')
     expect(poster).to_be_visible()
     expect(title).to_be_visible()
-    expect(page.locator(title_words)).to_have_count(0)
+    expect(page.locator(title_lines)).to_have_count(0)
     page.wait_for_function("document.querySelector('.cw-picker-art .cw-people-poster')?.naturalWidth > 0")
     page.emulate_media(reduced_motion='no-preference')
     page.get_by_role('link', name='Compusic home').click()
@@ -142,6 +175,34 @@ with sync_playwright() as p:
     assert phone.get_by_role('combobox').bounding_box()['y'] + phone.get_by_role('combobox').bounding_box()['height'] < 430
     assert phone.locator('.cw-picker-copy h1').evaluate("e => e.getAnimations().every(a => a.playState === 'finished')"), 'Keyboard opening must not replay the entrance.'
     phone.screenshot(path='/tmp/wrapped-search-mobile-keyboard.png')
+    phone.route('**/api/wrapped?search=1&*', lambda route: route.fulfill(json={
+        'status': 'choose', 'total': 5,
+        'candidates': [{'id': str(i), 'name': f'Amir {i}', 'sharedCount': 1} for i in range(5)],
+    }))
+    phone.evaluate("""() => {
+      window.resultHeightAnimations = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function(frames, options) {
+        if (this.matches('.cw-search-results')) {
+          resultHeightAnimations.push([parseFloat(frames[0].height), parseFloat(frames.at(-1).height)]);
+        }
+        return animate.call(this, frames, options);
+      };
+    }""")
+    field = phone.get_by_role('combobox')
+    field.fill('ami')
+    expect(phone.get_by_role('option')).to_have_count(5)
+    phone.wait_for_function('resultHeightAnimations.some(([from, to]) => to > from + 40)')
+    results = phone.locator('.cw-search-results')
+    phone.wait_for_function("""document.querySelector('.cw-search-results').getAnimations().length === 0""")
+    assert results.evaluate('e => e.scrollHeight > e.clientHeight'), 'Long results must scroll with the keyboard open.'
+    phone.evaluate('resultHeightAnimations = []')
+    field.fill('am')
+    expect(phone.get_by_role('option')).to_have_count(0)
+    phone.wait_for_function('resultHeightAnimations.some(([from, to]) => from > to + 40)')
+    phone.get_by_role('button', name='Clear search').tap()
+    expect(field).to_have_value('')
+    expect(field).not_to_be_focused()
     phone.evaluate('window.keyboardHeight=844;visualViewport.dispatchEvent(new Event("resize"))')
     phone.wait_for_timeout(500)
     assert not phone.locator('.cw-app').evaluate('e => e.hasAttribute("data-keyboard")')

@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import PauseRounded from "@mui/icons-material/PauseRounded";
 import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
+import ReplayRounded from "@mui/icons-material/ReplayRounded";
 
 export type StoryTrack = { deezerId: number; title: string };
 type PreviewStatus = 'loading' | 'playing';
 type ActivePreview = { id: number; status: PreviewStatus };
+type PreviewStart = 'automatic' | 'opening' | 'manual' | 'retry';
 const previewSource = (id: number) => `/api/wrapped/preview?id=${id}`;
 // Four milliseconds of silent PCM, available before the Wrapped request finishes.
 const silentClip = 'data:audio/wav;base64,UklGRkQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
@@ -49,8 +51,9 @@ export type StoryAudioHandle = {
   playOpening: (id: number) => Promise<void>;
 };
 
-export function StoryAudio({ track, preloadId, preparing, storyId, suspended, children, ref }: {
+export function StoryAudio({ track, nextTrackId, preloadId, preparing, storyId, suspended, children, ref }: {
   track: StoryTrack | null;
+  nextTrackId?: number;
   preloadId?: number;
   preparing: boolean;
   storyId?: string;
@@ -59,6 +62,8 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
   ref?: Ref<StoryAudioHandle>;
 }) {
   const player = useRef<HTMLAudioElement>(null);
+  const prefetched = useRef<{ id: number; blob: Blob } | null>(null);
+  const bufferedSource = useRef<{ id: number; url: string } | null>(null);
   const request = useRef(0);
   const requestedId = useRef<number | null>(null);
   const supportsVolume = useRef(false);
@@ -83,6 +88,10 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
         audio.pause();
         audio.removeAttribute('src');
         audio.load();
+        if (bufferedSource.current) {
+          URL.revokeObjectURL(bufferedSource.current.url);
+          bufferedSource.current = null;
+        }
       });
     };
   }, []);
@@ -107,13 +116,15 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
     }
   }, [fade]);
 
-  const start = useCallback(async (id: number, opening = false) => {
+  const start = useCallback(async (id: number, mode: PreviewStart) => {
     const audio = player.current;
     if (!audio || requestedId.current === id) return;
     const url = previewSource(id);
     const source = audio.getAttribute('src');
-    const sameTrack = source === url;
+    const sameTrack = mode !== 'retry' && (source?.split('&retry=')[0] === url ||
+      (bufferedSource.current?.id === id && bufferedSource.current.url === source));
     const attempt = ++request.current;
+    const freshSource = `${url}&retry=${attempt}`;
     requestedId.current = id;
     setFailedId(null);
     setPreview({ id, status: 'loading' });
@@ -123,16 +134,32 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
       if (request.current !== attempt) return;
     }
     if (fadeSupported && (!sameTrack || audio.paused)) audio.volume = 0;
-    if (!sameTrack) audio.src = url;
-    else if (audio.error) audio.load();
+    if (!sameTrack) {
+      const previous = bufferedSource.current;
+      const cached = mode !== 'retry' && prefetched.current?.id === id ? prefetched.current : null;
+      bufferedSource.current = cached ? { id, url: URL.createObjectURL(cached.blob) } : null;
+      if (cached) prefetched.current = null;
+      audio.src = bufferedSource.current?.url ?? (mode === 'retry' ? freshSource : url);
+      if (previous) URL.revokeObjectURL(previous.url);
+    } else if (audio.error) audio.load();
     const deadline = window.setTimeout(() => {
       if (request.current !== attempt) return;
       void stop(true);
       setFailedId(id);
-      if (opening) setPaused(true);
     }, 12000);
     try {
-      await audio.play();
+      try {
+        await audio.play();
+      } catch (error) {
+        const automatic = mode === 'automatic' || mode === 'opening';
+        const blocked = error instanceof DOMException && error.name === 'NotAllowedError';
+        if (!automatic || blocked || request.current !== attempt || player.current !== audio) throw error;
+
+        // A preloaded or redirected source can fail before the story is visible.
+        // Give automatic playback one fresh request without flashing Retry.
+        audio.src = freshSource;
+        await audio.play();
+      }
       if (request.current === attempt && !audio.paused) {
         setPreview({ id, status: 'playing' });
         if (fadeSupported) void fade(audio, storyVolume, fadeInDuration, attempt);
@@ -144,7 +171,6 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
       if (error instanceof DOMException && error.name === 'NotAllowedError') setPaused(true);
       else {
         setFailedId(id);
-        if (opening) setPaused(true);
       }
     } finally {
       window.clearTimeout(deadline);
@@ -161,7 +187,7 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
         if (audio.getAttribute('src') === silentClip) audio.pause();
       }, () => {});
     },
-    playOpening: id => start(id, true),
+    playOpening: id => start(id, 'opening'),
   }), [start]);
 
   // Keep the buffered opening clip on the player as the loading screen becomes the first story.
@@ -171,8 +197,22 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
       if (player.current.getAttribute('src') !== url) player.current.src = url;
     } else if (suspended || !selectedId) {
       if (player.current?.getAttribute('src') !== silentClip) void stop(true, suspended);
-    } else if (!paused) void start(selectedId);
-  }, [preloadId, selectedId, paused, suspended, start, stop]);
+    } else if (!paused && failedId !== selectedId) void start(selectedId, 'automatic');
+  }, [preloadId, selectedId, failedId, paused, suspended, start, stop]);
+
+  useEffect(() => {
+    if (!nextTrackId || suspended || preview?.status !== 'playing' ||
+      preview.id === nextTrackId || prefetched.current?.id === nextTrackId) return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
+    void fetch(previewSource(nextTrackId), { signal, priority: 'low' })
+      .then(response => response.ok ? response.blob() : null)
+      .then(blob => {
+        if (blob?.size && !signal.aborted) prefetched.current = { id: nextTrackId, blob };
+      })
+      .catch(() => { /* Playback can fetch the preview normally if prefetch fails. */ });
+    return () => controller.abort();
+  }, [nextTrackId, preview, suspended]);
 
   function toggle(chosen: StoryTrack) {
     if (suspended) return;
@@ -183,32 +223,28 @@ export function StoryAudio({ track, preloadId, preparing, storyId, suspended, ch
     }
     if (chosen.deezerId !== selectedId) setOverride({ storyId, track: chosen });
     setPaused(false);
-    void start(chosen.deezerId);
+    void start(chosen.deezerId, failedId === chosen.deezerId ? 'retry' : 'manual');
   }
 
   return <Playback.Provider value={{ track: selected, preview, failedId, toggle }}>
     {children}
     {(preparing || selectedId || preloadId) && <audio hidden loop preload="auto" ref={bindPlayer}
       onPause={event => {
-        if (event.currentTarget.paused && requestedId.current === preview?.id) {
+        if (event.currentTarget.paused && !event.currentTarget.error &&
+          preview?.status === 'playing' && requestedId.current === preview.id) {
           requestedId.current = null;
           setPreview(null);
         }
       }}
       onError={event => {
-        if (event.currentTarget.error && preview) {
+        // play() or the deadline handles errors while a source is still loading.
+        if (event.currentTarget.error && preview?.status === 'playing' && requestedId.current === preview.id) {
           requestedId.current = null;
           setFailedId(preview.id);
           setPreview(null);
         }
       }} />}
   </Playback.Provider>;
-}
-
-export function PreviewCredit() {
-  const failedId = useContext(Playback)?.failedId;
-  return failedId ? <p className="cw-footnote" role="status">Preview unavailable. <a href={`https://www.deezer.com/track/${failedId}`} target="_blank" rel="noreferrer">Open in Deezer</a></p>
-    : <p className="cw-footnote">30-second previews from Deezer</p>;
 }
 
 export function NowPlaying() {
@@ -228,15 +264,16 @@ export function PlayTrack({ id, title, children, pill = false }: {
   const status = playback?.preview?.id === id ? playback.preview.status : 'idle';
   const loading = status === 'loading';
   const playing = status === 'playing';
-  const action = playing ? 'Pause' : pill && playback?.failedId === id ? 'Retry' : 'Play';
+  const retry = pill && playback?.failedId === id;
+  const action = playing ? 'Pause' : retry ? 'Retry' : 'Play';
   return <button type="button" className={pill ? 'cw-now-playing' : `cw-play-track${children ? ' cw-play-cover' : ''}`}
     aria-busy={loading || undefined}
     aria-label={loading ? `Loading preview of ${title}. Cancel playback` : `${action} preview of ${title}`}
     onClick={() => playback?.toggle({ deezerId: id, title })}>
     {children}
     <span className="cw-play-icon" aria-hidden="true">
-      {loading ? <span className="cw-play-spinner" /> : playing ? <PauseRounded /> : <PlayArrowRounded />}
+      {loading ? <span className="cw-play-spinner" /> : playing ? <PauseRounded /> : retry ? <ReplayRounded /> : <PlayArrowRounded />}
     </span>
-    {pill ? <bdi title={title}>{title}</bdi> : !children && (loading ? 'Loading preview…' : playing ? 'Pause' : 'Play preview')}
+    {pill ? <bdi title={title}>{retry ? 'Retry · ' : ''}{title}</bdi> : !children && (loading ? 'Loading preview…' : playing ? 'Pause' : 'Play preview')}
   </button>;
 }

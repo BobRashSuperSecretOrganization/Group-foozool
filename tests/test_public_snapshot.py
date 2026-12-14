@@ -12,7 +12,7 @@ from foozool.redaction import audit_database, audit_json
 def private_db(path):
     con = dbm.connect(path)
     con.executescript("""
-        INSERT INTO account(id, display_name, n_posts) VALUES ('user42', 'Ada Example', 1);
+        INSERT INTO account(id, display_name, username, n_posts) VALUES ('user42', 'Ada Example', 'Ada_Handle', 1);
         INSERT INTO message(id, account_id, sent_unix, kind, text) VALUES (99, 'user42', 1700000000, 'message', 'secret');
         INSERT INTO track(id, norm_key, title, display_artist, n_posts, n_posters) VALUES (7, 'artist|song', 'Song', 'Artist', 1, 1);
         INSERT INTO artist(id, name, norm_name) VALUES (1, 'Telegram', 'telegram');
@@ -40,7 +40,7 @@ def test_publish_is_repeatable_and_redacts(tmp_path):
     assert m1["listener_count"] == 1
     assert audit_database(first) == []
     with sqlite3.connect(first) as con:
-        assert con.execute("SELECT id, display_name FROM account").fetchone() == ("listener-001", "Listener 001")
+        assert con.execute("SELECT id, display_name, username FROM account").fetchone() == ("listener-001", "Listener 001", None)
         assert con.execute("SELECT raw_title, caption FROM post").fetchone() == (None, None)
         assert con.execute("SELECT reacted_unix FROM reaction").fetchone()[0] is None
         assert con.execute("SELECT count(*) FROM reaction_count").fetchone()[0] == 1

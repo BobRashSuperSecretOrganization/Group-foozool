@@ -1,11 +1,16 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { canSearchWrapped, wrappedSearchMinimumMessage } from "./wrapped-search.mjs";
 
-export type WrappedPerson = { id: string; name: string; sharedCount?: number };
+export type WrappedPerson = { id: string; name: string; sharedCount?: number; username?: string };
+type ReactionLeader = WrappedPerson & { count: number };
+
 export type WrappedData = {
   scope?: "group";
   memberCount?: number;
-  year: number;
+  reactionLeaders?: { reactors: ReactionLeader[]; receivers: ReactionLeader[] };
+  membership: { date: string; source: "joined" | "first_activity"; days: number } | null;
+  firstShare: { date: string; title: string | null; artist: string | null; deezerId?: number; coverUrl?: string; sender?: (WrappedPerson & { avatarUrl?: string }) | null } | null;
   person: WrappedPerson;
   sharedCount: number;
   uniqueTracks: number;
@@ -31,12 +36,12 @@ export type WrappedData = {
   persona: { title: string; evidence: string[] } | null;
   months: { month: string; count: number }[];
   reactions: number;
-  cutoff: string;
+  cutoff: string | null;
 };
 export type WrappedResponse =
   | { status: "ok"; wrapped: WrappedData }
   | { status: "choose"; candidates: WrappedPerson[]; total: number }
-  | { status: "empty"; person: WrappedPerson; cutoff: string; message: string }
+  | { status: "empty"; person: WrappedPerson; cutoff: string | null; message: string }
   | { status: "not_found"; message: string };
 
 export const normalize = (value: string) => value.normalize("NFKD").toLowerCase()
@@ -44,24 +49,37 @@ export const normalize = (value: string) => value.normalize("NFKD").toLowerCase(
   .replace(/[\p{M}\p{Cf}]/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 export async function findWrapped(query: string, id?: string | null, search = false): Promise<WrappedResponse> {
-  const data = JSON.parse(await readFile(path.join(process.cwd(), "data/runtime/wrapped-2026.json"), "utf8")) as { people: WrappedData[]; cutoff: string };
+  if (!id && !canSearchWrapped(query)) return { status: "not_found", message: wrappedSearchMinimumMessage };
+  const data = JSON.parse(await readFile(path.join(process.cwd(), "data/runtime/wrapped-all-time.json"), "utf8")) as {
+    people: (WrappedData & { username?: string })[]; cutoff: string | null;
+  };
   const value = normalize(query);
-  if (!id && (!value || value.length > 100)) return { status: "not_found", message: "Enter part of your Telegram display name (up to 100 characters)." };
+  if (!id && (!value || value.length > 100)) return { status: "not_found", message: "Enter your Telegram name or username (up to 100 characters)." };
   const tokens = value.split(/\s+/);
-  const matches = data.people.filter(item => id ? item.person.id === id : tokens.every(token => normalize(item.person.name).includes(token)))
+  const byHandle = query.trimStart().startsWith("@");
+  const matches = data.people.map(item => ({ item, name: normalize(item.person.name), username: normalize(item.username ?? "") }))
+    .filter(({ item, name, username }) => id ? item.person.id === id : tokens.every(token => name.includes(token) || username.includes(token)))
     .sort((a, b) => {
-      const rank = (item: WrappedData) => normalize(item.person.name) === value ? 0 : normalize(item.person.name).startsWith(value) ? 1 : 2;
-      return rank(a) - rank(b) || Number(b.sharedCount > 0) - Number(a.sharedCount > 0) || a.person.name.localeCompare(b.person.name) || a.person.id.localeCompare(b.person.id);
-    });
-  if (!matches.length) return { status: "not_found", message: "No matching members. Try part of your Telegram display name, in English or Persian. Separate usernames aren’t in this archive." };
-  if (!id && (search || matches.length > 1)) return { status: "choose", total: matches.length, candidates: matches.slice(0, 20).map(item => ({ ...item.person, sharedCount: item.sharedCount })) };
-  const wrapped = matches[0];
-  if (!wrapped.sharedCount) return { status: "empty", person: wrapped.person, cutoff: data.cutoff, message: `No music shares found for you in 2026 through ${data.cutoff}. Try another name.` };
+      const rank = ({ name, username }: typeof a) => {
+        if (byHandle && username === value) return 0;
+        if (name === value || username === value) return 1;
+        return name.startsWith(value) || username.startsWith(value) ? 2 : 3;
+      };
+      return rank(a) - rank(b) || Number(b.item.sharedCount > 0) - Number(a.item.sharedCount > 0)
+        || a.item.person.name.localeCompare(b.item.person.name) || a.item.person.id.localeCompare(b.item.person.id);
+    }).map(({ item }) => item);
+  if (!matches.length) return { status: "not_found", message: "No matching members. Try part of your Telegram name or username." };
+  if (!id && (search || matches.length > 1)) return {
+    status: "choose", total: matches.length,
+    candidates: matches.slice(0, 20).map(({ person, sharedCount, username }) => ({ ...person, sharedCount, username })),
+  };
+  const { username: _username, ...wrapped } = matches[0];
+  if (!wrapped.sharedCount && !wrapped.membership && !wrapped.reactionPeople?.givenCount) return { status: "empty", person: wrapped.person, cutoff: data.cutoff, message: "No activity found for you in the music archive. Try another name." };
   return { status: "ok", wrapped };
 }
 
 export async function findGroupWrapped(): Promise<WrappedResponse> {
-  const data = JSON.parse(await readFile(path.join(process.cwd(), "data/runtime/wrapped-2026.json"), "utf8")) as { group?: WrappedData };
+  const data = JSON.parse(await readFile(path.join(process.cwd(), "data/runtime/wrapped-all-time.json"), "utf8")) as { group?: WrappedData };
   if (!data.group) throw new Error('Group Wrapped artifact is missing');
   return { status: "ok", wrapped: data.group };
 }

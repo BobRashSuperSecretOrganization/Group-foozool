@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
 
 base = (sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:3000').rstrip('/')
-runtime = Path(__file__).resolve().parents[1] / 'data/runtime/wrapped-2026.json'
+runtime = Path(__file__).resolve().parents[1] / 'data/runtime/wrapped-all-time.json'
 person = next(entry['person'] for entry in json.loads(runtime.read_text())['people'] if entry['sharedCount'])
 recap_api = f'**/api/wrapped?id={person["id"]}'
 artwork = '/rive/recap-stories.riv'
@@ -21,12 +21,14 @@ with sync_playwright() as playwright:
     page.route('**/api/wrapped?search=1&*', lambda route: route.fulfill(
         json={'status': 'choose', 'candidates': [person], 'total': 1},
     ))
+    page.route('**/api/wrapped/preview?id=*', lambda route: route.fulfill(status=404))
     page.goto(f'{base}/wrapped', wait_until='networkidle')
     page.get_by_role('button', name='Get your wrapped', exact=True).click()
     page.get_by_role('combobox').fill(person['name'])
     member = page.get_by_role('option').get_by_role('button')
     loader = page.get_by_role('region', name='Preparing your Wrapped')
     stories = page.get_by_role('navigation', name='Stories')
+    welcome = page.get_by_role('heading', name=f'Welcome, {person["name"]}', exact=True)
 
     held = []
     page.route(recap_api, lambda route: held.append(route), times=1)
@@ -76,13 +78,13 @@ with sync_playwright() as playwright:
     expect(loader).to_have_count(0, timeout=10000)
     assert monotonic() - selected_at >= 4
     expect(page.locator('.cw-recap-motion')).to_have_attribute('data-motion', 'playing', timeout=20000)
-    expect(page.locator('.liner-lead-welcome')).to_be_visible(timeout=20000)
+    expect(welcome).to_be_visible(timeout=20000)
     assert requests.count(artwork) == 1, 'The opening story should use the preloaded artwork bytes.'
 
     page.keyboard.press('Escape')
     page.route(f'**{artwork}', lambda route: route.fulfill(status=503), times=1)
     member.click()
-    expect(page.locator('.liner-lead-welcome')).to_be_visible(timeout=10000)
+    expect(welcome).to_be_visible(timeout=10000)
     expect(page.locator('.cw-recap-motion')).to_have_count(0)
     expect(loader).to_have_count(0)
 

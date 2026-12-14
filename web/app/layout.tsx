@@ -22,8 +22,8 @@ const alloItalic = localFont({
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#1c1a1e" };
 
 export const metadata: Metadata = {
-  title: "Compusic Wrapped 2026",
-  description: "Your group. Your soundtrack. Relive the music you shared in 2026.",
+  title: "Compusic Wrapped · All Time",
+  description: "Your group. Your soundtrack. Relive the music you’ve shared over the years.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

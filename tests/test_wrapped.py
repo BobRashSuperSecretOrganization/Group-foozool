@@ -1,4 +1,4 @@
-"""Regression checks for year-scoped Wrapped stories and incomplete reactions."""
+"""Regression checks for all-time Wrapped stories and incomplete reactions."""
 import json
 import sqlite3
 import sys
@@ -19,6 +19,7 @@ def database(tmp_path, members=('a', 'b')):
     with sqlite3.connect(path) as con:
         con.executescript('''
             CREATE TABLE account(id TEXT, display_name TEXT);
+            CREATE TABLE message(id INTEGER, account_id TEXT, sent_unix INTEGER, kind TEXT, action TEXT);
             CREATE TABLE track(id INTEGER, title TEXT, display_artist TEXT, genre TEXT, deezer_id INTEGER, match_status TEXT);
             CREATE TABLE post(message_id INTEGER PRIMARY KEY, account_id TEXT, sent_unix INTEGER, track_id INTEGER, n_reactions INTEGER);
             CREATE TABLE artist(id INTEGER, name TEXT);
@@ -38,6 +39,19 @@ def post(con, mid, uid, tid, reactions=0, month=1, day=1):
     con.execute('INSERT INTO post VALUES (?, ?, ?, ?, ?)', (mid, uid, stamp(month, day), tid, reactions))
 
 
+def test_wrapped_keeps_known_handles_with_member_search_data(tmp_path):
+    path = database(tmp_path)
+    with sqlite3.connect(path) as con:
+        con.execute('ALTER TABLE account ADD COLUMN username TEXT')
+        con.execute("UPDATE account SET username='@Example_Handle' WHERE id='a'")
+        con.execute("UPDATE account SET username='https://example.test' WHERE id='b'")
+    data = build_wrapped(path)
+    assert data['people'][0]['username'] == 'Example_Handle'
+    assert 'username' not in data['people'][0]['person']
+    assert 'username' not in data['people'][1]
+    assert 'username' not in data['group']
+
+
 def test_wrapped_preview_ids_use_matched_tracks(tmp_path):
     path = database(tmp_path)
     with sqlite3.connect(path) as con:
@@ -50,27 +64,53 @@ def test_wrapped_preview_ids_use_matched_tracks(tmp_path):
     data = build_wrapped(path)
     personal = data['people'][0]
     assert personal['tracks'][0]['deezerId'] == personal['biggestHit']['deezerId'] == 37734411
+    assert personal['firstShare']['deezerId'] == data['group']['firstShare']['deezerId'] == 37734411
     assert data['group']['tracks'][0]['deezerId'] == 37734411
     assert 'deezerId' not in personal['tracks'][1]
     assert '71001' not in json.dumps(data)
 
 
-def test_year_scope(tmp_path):
+def test_all_time_scope_and_first_share(tmp_path):
     path = database(tmp_path, ('private-user',))
     with sqlite3.connect(path) as con:
         con.execute("UPDATE account SET display_name='Test'")
         con.execute("INSERT INTO track(id, title, display_artist, genre) VALUES (1, 'Song', 'Artist', 'Rock')")
         con.executemany('INSERT INTO post VALUES (?, ?, ?, 1, 2)',
-                        [(i, 'private-user', when) for i, when in enumerate([stamp()-1, stamp(), stamp(year=2027)-1, stamp(year=2027)], 1)])
+                        [(3, 'private-user', stamp()), (2, 'private-user', stamp() - 1)])
+        con.executemany('INSERT INTO message VALUES (?, ?, ?, ?, ?)', [
+            (1, 'private-user', stamp(12, 1, 2025), 'service', 'join_group_by_link'),
+            (4, 'private-user', stamp(2), 'message', None),
+        ])
     data = build_wrapped(path)
     person = data['people'][0]
     assert person['person']['id'] == 'listener-001'
     assert person['sharedCount'] == 2 and person['uniqueTracks'] == 1
     assert person['reactions'] == 4
-    assert person['months'][0]['count'] == person['months'][-1]['count'] == 1
-    assert person['artists'][0] == {'name': 'Artist', 'count': 2, 'uniqueTracks': 1, 'rank': 1}
+    assert person['membership'] == {'date': '2025-12-01', 'source': 'joined', 'days': 62}
+    assert person['firstShare'] == {'date': '2025-12-31', 'title': 'Song', 'artist': 'Artist'}
+    assert data['cutoff'] == '2026-02-01'
+    assert person['months'] == [
+        {'month': '2025-12', 'count': 1}, {'month': '2026-01', 'count': 1}, {'month': '2026-02', 'count': 0},
+    ]
     assert person['tracks'][0]['reactions'] == 4
     assert 'private-user' not in json.dumps(data)
+
+
+def test_tenure_fallback_and_first_unidentified_track(tmp_path):
+    path = database(tmp_path)
+    with sqlite3.connect(path) as con:
+        con.executemany('INSERT INTO message VALUES (?, ?, ?, ?, ?)', [
+            (1, 'a', stamp(year=2025), 'service', 'invite_members'),
+            (2, 'a', stamp(2), 'service', 'join_group_via_community'),
+        ])
+        track(con, 1)
+        post(con, 3, 'a', None, day=2)
+        post(con, 4, 'a', 1, day=2)
+    a, b = build_wrapped(path)['people']
+    assert a['membership']['source'] == 'first_activity'
+    assert a['membership']['date'] == '2025-01-01'
+    assert a['firstShare'] == {'date': '2026-01-02', 'title': None, 'artist': None}
+    assert b['membership'] is b['firstShare'] is None
 
 
 def test_artists_credit_collaborations_and_songs_rank_by_reactions(tmp_path):
@@ -118,13 +158,13 @@ def test_reactions_keep_totals_separate_from_people_and_exclude_self(tmp_path):
         con.execute('INSERT INTO post VALUES (3, ?, ?, 1, 99)', ('a', stamp(year=2025)))
         con.executemany('INSERT INTO reaction VALUES (?, ?, ?)', [(1, 'b', '❤️'), (1, 'b', '🔥'), (1, 'a', '❤️'), (2, 'a', '❤️'), (3, 'b', '❤️')])
     a, b = build_wrapped(path)['people']
-    assert a['reactions'] == 10
-    assert a['reactionPeople']['attributedReceived'] == 3
+    assert a['reactions'] == 109
+    assert a['reactionPeople']['attributedReceived'] == 4
     assert not a['reactionPeople']['complete']
-    assert a['reactionPeople']['received'] == [{'id': 'listener-002', 'name': 'Member b', 'count': 2}]
+    assert a['reactionPeople']['received'] == [{'id': 'listener-002', 'name': 'Member b', 'count': 3}]
     assert a['reactionPeople']['givenCount'] == 1
-    assert b['reactionPeople']['givenCount'] == 2
-    assert b['reactionPeople']['givenPosts'] == b['reactionPeople']['givenPeople'] == 1
+    assert b['reactionPeople']['givenCount'] == 3
+    assert b['reactionPeople']['givenPosts'] == 2 and b['reactionPeople']['givenPeople'] == 1
 
 
 def test_genre_denominator_and_sparse_members(tmp_path):
@@ -151,6 +191,8 @@ def test_chapters_merge_adjacent_periods_and_preserve_gaps(tmp_path):
         con.executemany('INSERT INTO artist VALUES (?, ?)', [(1, 'One'), (2, 'Two'), (3, 'Three')])
         for tid in (1, 2, 3):
             track(con, tid, tid)
+        for offset in range(5):
+            con.execute('INSERT INTO post VALUES (?, ?, ?, 1, 0)', (100 + offset, 'a', stamp(11, year=2025)))
         for quarter, artist in enumerate([1, 1, 2, 3]):
             for offset in range(5):
                 post(con, quarter * 5 + offset + 1, 'a', artist, month=quarter * 3 + 1)
@@ -158,8 +200,8 @@ def test_chapters_merge_adjacent_periods_and_preserve_gaps(tmp_path):
             post(con, 30+offset, 'b', 1, month=1)
             post(con, 40+offset, 'b', 1, month=7)
     a, b = build_wrapped(path)['people']
-    assert [(c['start'], c['end'], c['artist']) for c in a['chapters']] == [('2026-01', '2026-06', 'One'), ('2026-07', '2026-09', 'Two'), ('2026-10', '2026-10', 'Three')]
-    assert a['chapters'][0]['count'] == 10
+    assert [(c['start'], c['end'], c['artist']) for c in a['chapters']] == [('2025-11', '2026-06', 'One'), ('2026-07', '2026-09', 'Two'), ('2026-10', '2026-10', 'Three')]
+    assert a['chapters'][0]['count'] == 15
     assert not b['chapters']
 
 
@@ -207,7 +249,7 @@ def test_standout_and_persona_are_backed_by_facts(tmp_path):
     assert person['standout']['label'] == 'artists only you shared'
 
 
-def test_group_counts_distinct_tracks_across_members_and_scopes_to_year(tmp_path):
+def test_group_counts_distinct_tracks_across_members_across_years(tmp_path):
     path = database(tmp_path, ('a', 'b', 'inactive'))
     with sqlite3.connect(path) as con:
         con.execute("INSERT INTO artist VALUES (1, 'One')")
@@ -217,17 +259,23 @@ def test_group_counts_distinct_tracks_across_members_and_scopes_to_year(tmp_path
         post(con, 2, 'b', 1, 5)
         post(con, 3, 'b', 2, 2, month=2)
         con.execute('INSERT INTO post VALUES (4, ?, ?, 2, 99)', ('inactive', stamp(year=2025)))
+        con.execute("INSERT INTO message VALUES (1, 'a', ?, 'service', 'migrate_from_group')", (stamp(12, 31, 2024),))
+        con.executemany("INSERT INTO reaction VALUES (?, ?, ?)", [(4, 'b', '👍'), (4, 'a', '👍'), (4, 'b', '❤️'), (4, 'inactive', '👍')])
     result = build_wrapped(path)
     group = result['group']
     assert group['scope'] == 'group'
     assert group['person'] == {'id': 'group', 'name': 'Compusic'}
-    assert group['sharedCount'] == 3
+    assert group['sharedCount'] == 4
     assert group['uniqueTracks'] == 2  # The same track shared by two people counts once.
-    assert group['memberCount'] == 2
-    assert group['reactions'] == 10
-    assert group['artists'][0]['count'] == 3
+    assert group['memberCount'] == 3
+    assert group['reactions'] == 109
+    assert group['membership'] == {'date': '2024-12-31', 'source': 'first_activity', 'days': 397}
+    assert group['firstShare']['sender']['name'] == 'Member inactive'
+    assert [(p['name'], p['count']) for p in group['reactionLeaders']['reactors']] == [('Member b', 2), ('Member a', 1)]
+    assert [p['count'] for p in group['reactionLeaders']['receivers']] == [99, 7, 3]
+    assert group['artists'][0]['count'] == 4
     assert group['artists'][0]['uniqueTracks'] == 2
-    assert group['tracks'][0]['reactions'] == 8
-    assert sum(m['count'] for m in group['months']) == 3
+    assert group['tracks'][0]['reactions'] == 101
+    assert sum(m['count'] for m in group['months']) == 4
     assert len(result['people']) == 3
     assert all(p['twin'] is None or p['twin']['person']['id'] != 'group' for p in result['people'])

@@ -41,21 +41,29 @@ function artistInitials(name: string) {
   return name.trim().split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('');
 }
 
-function Artwork({ artist, title, imageUrl, size }: { artist: string; title?: string; imageUrl?: string | null; size: number }) {
-  const image = matchArtwork(artist, title, imageUrl);
+function Artwork({ artist, title, imageUrl, catalogUrl, size, blurLoading }: {
+  artist: string; title?: string; imageUrl?: string | null; catalogUrl?: string; size: number; blurLoading: boolean;
+}) {
+  const [failedSources, setFailedSources] = useState<string[]>([]);
+  const image = [catalogUrl, matchArtwork(artist, title, imageUrl)].find(candidate => {
+    const source = typeof candidate === 'string' ? candidate : candidate?.src;
+    return source && !failedSources.includes(source);
+  });
   const src = typeof image === 'string' ? image : image?.src;
-  const [failedSrc, setFailedSrc] = useState<string>();
   return <>
-    <i /><b className="rank-monogram" dir="auto">{artistInitials(title || artist)}</b>
-    {image && src !== failedSrc && <Image key={src} src={image} alt=""
+    {blurLoading ? <span className="rank-art-blur" data-loading={Boolean(src)} />
+      : <><i /><b className="rank-monogram" dir="auto">{artistInitials(title || artist)}</b></>}
+    {image && src && <Image key={src} src={image} alt=""
       width={size} height={size} unoptimized
       onLoad={event => { event.currentTarget.dataset.loaded = ''; }}
-      onError={() => setFailedSrc(src)} />}
+      onError={() => setFailedSources(sources => [...sources, src])} />}
   </>;
 }
 
-export function RankArt({ artist, title, imageUrl }: { artist: string; title?: string; imageUrl?: string | null }) {
+export function RankArt({ artist, title, imageUrl, catalogUrl, blurLoading = false }: {
+  artist: string; title?: string; imageUrl?: string | null; catalogUrl?: string; blurLoading?: boolean;
+}) {
   return <span aria-hidden="true" className={'rank-art ' + (title === undefined ? 'rank-portrait' : 'rank-cover') + ' ' + printColor(artist)}>
-    <Artwork artist={artist} title={title} imageUrl={imageUrl} size={66} />
+    <Artwork artist={artist} title={title} imageUrl={imageUrl} catalogUrl={catalogUrl} size={66} blurLoading={blurLoading} />
   </span>;
 }

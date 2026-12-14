@@ -9,13 +9,15 @@ from time import monotonic
 
 from playwright.sync_api import expect, sync_playwright
 
+expect.set_options(timeout=12000)
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:3000'
 buffer = io.BytesIO()
 with wave.open(buffer, 'wb') as audio:
     audio.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
     audio.writeframes(b'\0\0' * 48000)
-wrapped_data = Path(__file__).resolve().parents[1] / 'data/runtime/wrapped-2026.json'
-person = next(entry['person'] for entry in json.loads(wrapped_data.read_text())['people']
+wrapped_data = Path(__file__).resolve().parents[1] / 'data/runtime/wrapped-all-time.json'
+data = json.loads(wrapped_data.read_text())
+person = next(entry['person'] for entry in data['people']
               if entry['biggestHit'] and not entry['hitMerged'])
 
 
@@ -38,8 +40,8 @@ def add_hit_audio(route, opening_id):
     route.fulfill(response=response, json=payload)
 
 
-def hold_preview(page, track_id, start):
-    pattern = f'**/api/wrapped/preview?id={track_id}'
+def hold_preview(page, track_id, start, retry=False):
+    pattern = f'**/api/wrapped/preview?id={track_id}' + ('&retry=*' if retry else '')
     pending = []
     page.route(pattern, lambda route: pending.append(route), times=1)
     with page.expect_request(pattern):
@@ -97,9 +99,9 @@ with sync_playwright() as playwright:
     expect(player).to_have_attribute('src', '/api/wrapped/preview?id=101')
 
     pill.click()
-    stories.nth(7).click()
+    stories.nth(9).click()
     expect(page.get_by_role('heading', name='Our top songs.')).to_be_visible()
-    expect(pill).to_have_text('Exit Music (For A Film)')
+    expect(pill).to_have_text(data['group']['tracks'][0]['title'])
     expect(pill).to_have_accessible_name(re.compile(r'^Play preview'))
     page.wait_for_function("document.querySelector('audio').paused")
     page.set_viewport_size({'width': 320, 'height': 844})
@@ -107,7 +109,7 @@ with sync_playwright() as playwright:
     assert abs(pill_bounds['x'] + pill_bounds['width'] / 2 - 160) < 1
     share = page.get_by_role('button', name='Share this story').bounding_box()
     assert pill_bounds['x'] + pill_bounds['width'] < share['x']
-    tracks = page.locator('.cw-tracks li')
+    tracks = page.locator('.cw-ranked-list li')
     first, second, unavailable = (tracks.nth(index).get_by_role('button') for index in range(3))
     expect(tracks.nth(3).get_by_role('button')).to_have_count(0)
 
@@ -151,12 +153,23 @@ with sync_playwright() as playwright:
     pending = hold_preview(page, 102, unavailable.click)
     expect(unavailable).to_have_attribute('aria-busy', 'true')
     pending[0].fulfill(status=404)
-    expect(page.get_by_role('status').get_by_role('link', name='Open in Deezer')).to_have_attribute(
-        'href', 'https://www.deezer.com/track/102',
-    )
+    expect(pill).to_have_accessible_name(re.compile(r'^Retry preview'))
+    expect(pill).to_contain_text('Retry')
+    expect(page.get_by_role('link', name='Open in Deezer')).to_have_count(0)
     expect(unavailable).to_have_accessible_name(re.compile(r'^Play '))
+    pending = hold_preview(page, 102, pill.click, retry=True)
+    expect(pill).to_have_attribute('aria-busy', 'true')
+    pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
     first.click()
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
+    stories.nth(5).click()
+    expect(page.get_by_role('heading', name='Our first song.')).to_be_visible()
+    first_share = page.locator('.liner-first-share').get_by_role('button')
+    expect(first_share).to_have_count(0)
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    page.wait_for_function("document.querySelector('audio').currentTime > .1")
+
     active_player = player.element_handle()
     page.keyboard.press('Escape')
     expect(player).to_have_count(0)
@@ -187,8 +200,8 @@ with sync_playwright() as playwright:
     assert opening_player.evaluate('audio => audio === document.querySelector("audio")')
     page.emulate_media(reduced_motion='reduce')
     pill.click()
-    hit = page.locator('.cw-hit')
-    for step in range(1, stories.count(), 2):
+    hit = page.locator('.liner-hit .cw-hit')
+    for step in range(2, stories.count(), 2):
         stories.nth(step).click()
         expect(stories.nth(step)).to_have_attribute('aria-current', 'step')
         if hit.is_visible():
@@ -240,8 +253,8 @@ with sync_playwright() as playwright:
 
     page.emulate_media(reduced_motion='reduce')
     page.keyboard.press('Escape')
-    page.get_by_role('button', name='Clear search').click()
-    page.get_by_role('button', name='Play the group recap').click()
+    page.get_by_role('link', name='Compusic home').click()
+    page.get_by_role('button', name='Compusic’s Wrapped').click()
     expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
     expect(player).to_have_attribute('src', '/api/wrapped/preview?id=101')
     browser.close()

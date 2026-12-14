@@ -9,6 +9,6 @@ const DashboardShell = dynamic(() => import("../app/dashboard").then(module => m
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/" || pathname === "/wrapped") return <>{children}</>;
+  if (pathname === "/" || pathname === "/wrapped" || pathname === "/wrapped/preview") return <>{children}</>;
   return <DashboardShell>{children}</DashboardShell>;
 }
