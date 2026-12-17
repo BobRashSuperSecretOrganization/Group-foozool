@@ -104,11 +104,14 @@ with sync_playwright() as playwright:
     expect(pill).to_have_text(data['group']['tracks'][0]['title'])
     expect(pill).to_have_accessible_name(re.compile(r'^Play preview'))
     page.wait_for_function("document.querySelector('audio').paused")
-    page.set_viewport_size({'width': 320, 'height': 844})
-    pill_bounds = pill.bounding_box()
-    assert abs(pill_bounds['x'] + pill_bounds['width'] / 2 - 160) < 1
-    share = page.get_by_role('button', name='Share this story').bounding_box()
-    assert pill_bounds['x'] + pill_bounds['width'] < share['x']
+    for width in (1440, 521, 320):
+        page.set_viewport_size({'width': width, 'height': 844})
+        pill_bounds = pill.bounding_box()
+        assert abs(pill_bounds['x'] + pill_bounds['width'] / 2 - width / 2) < 1
+        brand = page.get_by_role('link', name='Compusic home').bounding_box()
+        share = page.get_by_role('button', name='Share this story').bounding_box()
+        assert brand['x'] + brand['width'] < pill_bounds['x']
+        assert pill_bounds['x'] + pill_bounds['width'] < share['x']
     tracks = page.locator('.cw-ranked-list li')
     first, second, unavailable = (tracks.nth(index).get_by_role('button') for index in range(3))
     expect(tracks.nth(3).get_by_role('button')).to_have_count(0)

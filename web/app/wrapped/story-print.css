@@ -33,10 +33,13 @@
   -webkit-text-fill-color: transparent;
 }
 
-/* Leave room for descenders below the clipped ink. */
+/* Give the textured ink room for glyphs that extend past their advance width. */
+.cw-deck .liner-heading :is(.liner-beat, .liner-title-line):last-child span[aria-hidden],
+.cw-deck .liner-heading :is(.liner-beat, .liner-title-line):last-child:not(:has(span)),
 .cw-deck .liner-heading :is(.cw-ranked-text, .cw-first-share-reveal) span[aria-hidden],
-.cw-deck .liner-heading h1.cw-ranked-text:not(:has(span)) {
-  padding-block: .12em;
+.cw-deck .liner-heading h1.cw-ranked-text:not(:has(span)),
+.cw-deck .liner-heading .cw-first-share-reveal:only-child > span:only-child {
+  padding: .12em .14em;
   margin-block: -.12em;
 }
 

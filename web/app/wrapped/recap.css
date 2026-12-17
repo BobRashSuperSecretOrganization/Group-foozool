@@ -71,15 +71,19 @@
   color: var(--ink);
 }
 .cw-deck .cw-story-toolbar > button { margin-inline-start: auto; }
+.cw-deck .cw-story-toolbar:has(.cw-now-playing) {
+  --toolbar-side: 172px;
+  display: grid;
+  grid-template-columns: minmax(var(--toolbar-side), 1fr) minmax(0, 340px) minmax(var(--toolbar-side), 1fr);
+  padding-block: 4px;
+}
+.cw-deck .cw-story-toolbar:has(.cw-now-playing) > .cw-brand { justify-self: start; }
 .cw-deck .cw-story-toolbar > .cw-now-playing {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  justify-self: center;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  max-width: min(42%, 340px);
+  max-width: min(100%, 340px);
   min-height: 44px;
   padding: 4px 14px 4px 7px;
   margin: 0;
@@ -91,7 +95,7 @@
 }
 .cw-deck .cw-now-playing:hover { background: #39283a; }
 .cw-deck .cw-now-playing .cw-play-icon { width: 26px; height: 26px; flex: none; }
-.cw-deck .cw-now-playing bdi { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cw-deck .cw-now-playing bdi { min-width: 0; overflow-wrap: anywhere; }
 .cw-deck .cw-brand { gap: 6px; }
 .cw-deck .cw-brand-title { font-size: 24px; font-weight: 800; letter-spacing: -.055em; }
 .cw-deck .cw-icon-button { border: 1px solid var(--rule); background: transparent; color: var(--ink); }
@@ -142,7 +146,7 @@
   gap: clamp(18px, 3.2vw, 52px);
   width: min(100%, 1360px);
   margin-inline: auto;
-  padding: 0 2px;
+  padding: 8px clamp(4px, 1vw, 14px);
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior-y: contain;
@@ -159,7 +163,7 @@
   overflow-wrap: anywhere;
 }
 .cw-deck .cw-number { font-size: clamp(56px, 14vw, 210px); line-height: .95; color: var(--pink); }
-.liner-body { grid-area: body; min-width: 0; }
+.liner-body { grid-area: body; min-width: 0; overflow-wrap: anywhere; }
 .cw-deck .liner-body h2 { font-size: clamp(29px, 3.6vw, 68px); font-weight: 700; margin: 0 0 8px; line-height: 1; letter-spacing: -.055em; }
 .cw-deck .liner-body p { margin: 10px 0; font-size: clamp(16px, 1.45vw, 24px); color: var(--subtle); line-height: 1.4; }
 .cw-deck .liner-body .cw-footnote { font: 12px/1.5 var(--font-allo), Arial, sans-serif; color: var(--subtle); margin: 16px 0 0; max-width: 65ch; }
@@ -615,6 +619,7 @@
 @media (max-width: 740px) {
   .cw-app.cw-deck { --gutter: clamp(16px, 5vw, 30px); }
   .cw-deck .cw-story-toolbar { min-height: 54px; gap: 6px; }
+  .cw-deck .cw-story-toolbar:has(.cw-now-playing) { --toolbar-side: 128px; }
   .cw-deck .cw-brand { gap: 1px; }
   .cw-deck .cw-brand .cw-logo { width: 37px; height: 37px; }
   .cw-deck .cw-brand-title { font-size: 18px; }
@@ -628,8 +633,9 @@
 }
 
 @media (max-width: 520px) {
+  .cw-deck .cw-story-toolbar:has(.cw-now-playing) { --toolbar-side: 44px; }
   .cw-deck .cw-story-toolbar:has(.cw-now-playing) .cw-brand-title { display: none; }
-  .cw-deck .cw-story-toolbar > .cw-now-playing { max-width: calc(100% - 108px); font-size: 13px; }
+  .cw-deck .cw-story-toolbar > .cw-now-playing { font-size: 13px; }
 }
 
 /* Small-run record labels for selections without a matching photo or sleeve. */
