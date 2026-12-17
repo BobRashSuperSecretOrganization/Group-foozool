@@ -213,6 +213,24 @@ with sync_playwright() as playwright:
     pill.click()
     wheel.press('ArrowUp')
     wheel.blur()
+    # Grab the left edge, follow a quarter turn across the angle seam, then release.
+    rect = wheel.bounding_box()
+    x, y = rect['x'] + rect['width']/2, rect['y'] + rect['height']/2
+    radius = rect['width'] * .39
+    rotor = wheel.locator('.mix-rotor')
+    initial = rotor.get_attribute('style')
+    page.mouse.move(x - radius, y)
+    page.mouse.down()
+    page.mouse.move(x, y + radius, steps=12)
+    assert rotor.get_attribute('style') != initial
+    expect(wheel).to_have_attribute('data-held', 'true')
+    expect(heading).to_have_text(genres[0]['name'])
+    expect(wheel).to_have_attribute('aria-valuenow', '2')
+    page.mouse.up()
+    expect(wheel).to_have_attribute('data-held', 'false')
+    expect(heading).to_have_text(genres[1]['name'])
+    wheel.press('ArrowUp')
+    wheel.blur()
     expect(pill).to_have_accessible_name('Play preview of ' + genres[0]['topSongs'][0]['title'])
     page.keyboard.press('ArrowRight')
     expect(page.locator('.liner-lead-month')).to_be_visible()

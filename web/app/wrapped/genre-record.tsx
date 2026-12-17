@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { genrePrint, patterns, sparkle } from "./genre-print";
 import type { WrappedData } from "../../lib/wrapped";
 
@@ -58,10 +58,25 @@ export function recordSlices(genres: WrappedData["genres"]) {
 
 type Slices = ReturnType<typeof recordSlices>;
 
-export function GenreRecord({ slices, index, rotation, select }: {
-  slices: Slices; index: number; rotation: number; select: (index: number) => void;
+function atNeedle(slices: Slices, angle: number) {
+  const position = ((-angle % 360) + 360) % 360;
+  return slices.findIndex(slice => position < slice.center + slice.angle / 2);
+}
+
+type Drag = {
+  id: number; slice?: string; x: number; y: number; cx: number; cy: number; radius: number;
+  start: number; angle: number; last: number; time: number; speed: number;
+  axis?: "x" | "y"; moved: boolean;
+};
+
+export function GenreRecord({ slices, index, rotation, select, onHold }: {
+  slices: Slices; index: number; rotation: number; select: (index: number, from?: number) => void;
+  onHold: (held: boolean) => void;
 }) {
-  const active = slices[index];
+  const drag = useRef<Drag | null>(null);
+  const [angle, setAngle] = useState<number | null>(null);
+  const preview = angle === null ? index : Math.max(0, atNeedle(slices, angle));
+  const active = slices[preview];
   const record = useRef<HTMLDivElement>(null);
   const step = useEffectEvent((direction: number) => select(index + direction));
   useEffect(() => {
@@ -72,7 +87,7 @@ export function GenreRecord({ slices, index, rotation, select }: {
     let stepped = false;
     function wheel(event: WheelEvent) {
       // A page scroll may have already moved the record under the pointer.
-      if (!event.cancelable || event.ctrlKey || event.metaKey) return;
+      if (drag.current || !event.cancelable || event.ctrlKey || event.metaKey) return;
       event.preventDefault();
       const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
       // Trackpads emit a long tail of inertial events after a single flick.
@@ -91,10 +106,16 @@ export function GenreRecord({ slices, index, rotation, select }: {
     element.addEventListener("wheel", wheel, { passive: false });
     return () => element.removeEventListener("wheel", wheel);
   }, [slices.length]);
-  const drag = useRef<{ id: number; x: number; y: number; slice?: string } | null>(null);
+  function release(id: number) {
+    if (drag.current?.id !== id) return;
+    drag.current = null;
+    setAngle(null);
+    onHold(false);
+  }
+
   return <div className="mix-turntable"><div className="mix-record" ref={record}
     role="slider" aria-orientation="vertical" tabIndex={0} aria-label="Genre" aria-valuemin={1} aria-valuemax={slices.length}
-    aria-valuenow={index + 1} aria-valuetext={`${active.name}, ${active.percent}%`}
+    data-held={angle !== null} aria-valuenow={preview + 1} aria-valuetext={`${active.name}, ${active.percent}%`}
     onKeyDown={event => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       event.stopPropagation();
@@ -104,23 +125,69 @@ export function GenreRecord({ slices, index, rotation, select }: {
       else select(index + (event.key === "ArrowDown" ? 1 : -1));
     }}
     onPointerDown={event => {
-      if (!event.isPrimary || event.button !== 0) return;
+      if (!event.isPrimary || event.button !== 0 || drag.current || slices.length < 2) return;
       event.stopPropagation();
       const slice = (event.target as Element).closest<SVGGElement>("[data-slice]")?.dataset.slice;
-      drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, slice };
+      const { left, top, width, height } = event.currentTarget.getBoundingClientRect();
+      const cx = left + width / 2, cy = top + height / 2;
+      const { clientX: x, clientY: y } = event;
+      // Catch a spinning record exactly where the finger lands.
+      const rotor = event.currentTarget.querySelector(".mix-rotor")!;
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(rotor).transform);
+      const visible = Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
+      const start = visible + 360 * Math.round((rotation - visible) / 360);
+      drag.current = {
+        id: event.pointerId, x, y, slice, cx, cy, radius: width / 2, angle: start, start,
+        last: Math.atan2(y - cy, x - cx), time: event.timeStamp, speed: 0,
+        moved: false,
+      };
       event.currentTarget.setPointerCapture(event.pointerId);
+      setAngle(start);
+      onHold(true);
     }}
-    onPointerCancel={() => { drag.current = null; }}
-    onPointerUp={event => {
-      const start = drag.current;
-      if (!start || start.id !== event.pointerId) return;
+    onPointerMove={event => {
+      const d = drag.current;
+      if (!d || d.id !== event.pointerId) return;
       event.stopPropagation();
-      drag.current = null;
-      const dx = start.x - event.clientX;
-      const dy = start.y - event.clientY;
-      const delta = Math.abs(dx) > Math.abs(dy) ? dx : dy;
-      if (Math.abs(delta) > 30) select(index + Math.sign(delta));
-      else if (Math.abs(delta) < 12 && start.slice !== undefined) select(Number(start.slice));
+      const dx = event.clientX - d.x, dy = event.clientY - d.y;
+      if (!d.moved && Math.hypot(dx, dy) < 4) return;
+      const x = event.clientX - d.cx, y = event.clientY - d.cy;
+      const next = Math.atan2(y, x);
+      // Near the spindle there is no useful polar angle. Follow a straight swipe there.
+      if (!d.axis && ((!d.moved && Math.hypot(d.x - d.cx, d.y - d.cy) < d.radius * .32)
+        || Math.hypot(x, y) < d.radius * .15)) {
+        d.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      }
+      d.moved = true;
+      const difference = next - d.last;
+      const turn = Math.atan2(Math.sin(difference), Math.cos(difference)) * 180 / Math.PI;
+      const angle = d.axis ? d.start + (d.axis === "x" ? dx : dy) * 90 / d.radius : d.angle + turn;
+      d.speed = (angle - d.angle) / Math.max(8, event.timeStamp - d.time);
+      d.last = next;
+      d.angle = angle;
+      d.time = event.timeStamp;
+      setAngle(angle);
+    }}
+    onPointerCancel={event => release(event.pointerId)}
+    onLostPointerCapture={event => release(event.pointerId)}
+    onPointerUp={event => {
+      const d = drag.current;
+      if (!d || d.id !== event.pointerId) return;
+      event.stopPropagation();
+      release(event.pointerId);
+      const dx = event.clientX - d.x, dy = event.clientY - d.y;
+      const distance = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+      if (!d.moved && Math.abs(distance) < 12) {
+        if (d.slice !== undefined) select(Number(d.slice), d.angle);
+        return;
+      }
+      const turn = d.angle - d.start;
+      const flick = event.timeStamp - d.time < 75 && Math.abs(d.speed) > .25;
+      let target = atNeedle(slices, d.angle);
+      // Preserve short flicks even when the current wedge spans most of the disc.
+      if (Math.abs(distance) > 30 && Math.abs(turn) < 6) target = index - Math.sign(distance);
+      else if (target === index && flick && Math.abs(turn) > 9 && Math.abs(turn) < 180) target -= Math.sign(turn);
+      select(target, d.angle);
     }}>
     <svg className="mix-disc" viewBox="-306 -306 612 612" aria-hidden="true">
       <defs>
@@ -138,9 +205,9 @@ export function GenreRecord({ slices, index, rotation, select }: {
       </defs>
       <circle r="301" fill="#121016" stroke="#fef4df" strokeOpacity=".36" strokeWidth="2" />
       <circle r="293" fill="none" stroke={cream} strokeOpacity=".7" strokeWidth="7" strokeDasharray="1.5 8.09" />
-      <g className="mix-rotor" style={{ transform: `rotate(${rotation}deg)` }}>
+      <g className="mix-rotor" style={{ transform: `rotate(${angle ?? rotation}deg)` }}>
         {slices.map(({ name, path, center, angle, paper }, i) => <g key={name}
-          className="mix-slice" transform={`rotate(${center})`} data-genre={name} data-active={index === i}
+          className="mix-slice" transform={`rotate(${center})`} data-genre={name} data-active={preview === i}
           data-slice={i}>
           <path d={path} fill={paper} />
           <path d={path} fill={`url(#mix-print-${i})`} stroke={ink} strokeWidth={Math.min(3, angle * .35)} />

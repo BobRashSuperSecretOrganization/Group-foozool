@@ -109,7 +109,10 @@
 .mix-slice { cursor: pointer; transition: opacity .4s; }
 .mix-slice[data-active="false"] { opacity: .84; }
 .mix-slice:hover { opacity: 1; }
-.mix-rotor { transition: transform 950ms cubic-bezier(.27,.03,.13,1.08); }
+.mix-record { cursor: grab; -webkit-touch-callout: none; }
+.mix-record[data-held="true"] .mix-slice, .mix-record[data-held="true"] { cursor: grabbing; }
+.mix-record[data-held="false"] .mix-rotor { transition: transform 380ms cubic-bezier(.18,.78,.26,1); }
+@media (prefers-reduced-motion: reduce) { .mix-record[data-held="false"] .mix-rotor { transition: none; } }
 
 @media (prefers-reduced-motion: no-preference) {
   .mix-record { animation: mix-drop .85s cubic-bezier(.16,.76,.22,1) both; }

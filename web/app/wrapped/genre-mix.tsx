@@ -34,17 +34,18 @@ export function GenreMix({ data, animate, index, onChange }: {
 }) {
   const slices = useMemo(() => recordSlices(data.genres), [data.genres]);
   const [rotation, setRotation] = useState(-slices[index].center);
+  const [held, setHeld] = useState(false);
   const playback = useStoryPlayback();
   const active = slices[index];
   const firstPreview = active.topSongs?.find(song => song.deezerId);
-  const rotating = animate && slices.length > 1 && !playback?.paused
+  const rotating = animate && !held && slices.length > 1 && !playback?.paused
     && playback?.track?.deezerId === firstPreview?.deezerId;
 
-  function select(next: number) {
+  function select(next: number, from = rotation) {
     const target = (next + slices.length) % slices.length;
     // Keep an unwrapped angle so the last-to-first transition crosses the seam.
-    const delta = (slices[index].center - slices[target].center + 540) % 360 - 180;
-    setRotation(rotation + delta);
+    const center = slices[target].center;
+    setRotation(360 * Math.round((from + center) / 360) - center);
     onChange(target);
   }
 
@@ -64,7 +65,7 @@ export function GenreMix({ data, animate, index, onChange }: {
         <span className="mix-sr">{active.percent}%</span>
       </div>
     </div>
-    <GenreRecord slices={slices} index={index} rotation={rotation} select={select} />
+    <GenreRecord slices={slices} index={index} rotation={rotation} select={select} onHold={setHeld} />
     {!!active.topSongs?.length && <GenreSongs key={active.name} songs={active.topSongs} />}
   </div>;
 }
