@@ -731,7 +731,6 @@
     height: 1.12em;
     align-items: flex-start;
     line-height: 1.12;
-    vertical-align: -.16em;
     mask: linear-gradient(transparent, #000 10%, #000 90%, transparent)
       center / calc(100% + .24em) 100% no-repeat no-clip;
   }
