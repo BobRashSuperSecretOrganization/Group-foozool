@@ -295,19 +295,20 @@ with sync_playwright() as p:
     for _ in range(4):
         stage.click()
     expect(stage).to_have_accessible_name("Rotate figure")
-    page.get_by_label("Remix figure by genre").select_option("Rock")
+    expect(page.locator(".cg-card select")).to_have_count(0)
     stage.focus()
     page.keyboard.press("Enter")
     before = stage.locator("canvas").evaluate("canvas => canvas.toDataURL()")
     page.get_by_role("button", name="Make my card").click()
     assert page.locator(".cg-ticket img").get_attribute("src") == before
-    expect(page.locator(".cg-ticket")).to_contain_text("Rock remix")
+    expect(page.locator(".cg-ticket .cg-stats")).to_contain_text("Tracks")
+    expect(page.locator(".cg-ticket .cg-stats")).to_contain_text("Reactions")
     page.get_by_role("button", name="Share card").click()
     expect(page.get_by_alt_text("Preview of the story image")).to_be_visible(timeout=12000)
     page.get_by_role("button", name="Close share sheet").click()
     page.get_by_role("button", name="Change pose").click()
     expect(stage).to_have_accessible_name("Rotate figure")
-    expect(page.get_by_label("Remix figure by genre")).to_have_value("Rock")
+    expect(page.locator(".cg-card select")).to_have_count(0)
     assert not errors, errors
     browser.close()
     print("Passed group and personal stories, BlurText reveals, Rive transitions, rolling numbers, and reduced motion.")

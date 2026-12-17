@@ -3,6 +3,7 @@ import { carton, W, H, D } from "./carton.js";
 const mix = T.MathUtils.lerp;
 const smooth = (t, a = 0, b = 1) => T.MathUtils.smoothstep(t, a, b);
 const tau = 2 * Math.PI;
+const startingYaw = 1.415;
 const facing = -0.475;
 const turnRate = 0.53;
 
@@ -36,7 +37,7 @@ export function packageFigure(view, model, name, color, finish) {
     pitch = 0.215;
   figure.visible = false;
   root.position.y = focus;
-  root.rotation.y = reduced ? -0.89 : -0.98;
+  root.rotation.y = startingYaw;
   function render() {
     const c = view.renderer.domElement;
     const minHalf = (1.78 * c.height) / c.width;
@@ -69,7 +70,8 @@ export function packageFigure(view, model, name, color, finish) {
           return;
         }
         lastSpin = now;
-        root.rotation.y = -0.98 - turnRate * ((now - start) / 1000);
+        // Start after the first visible frame, independent of GPU warm-up.
+        root.rotation.y = startingYaw - turnRate * Math.max(0, now - spinStart) / 1000;
         moving = true;
       }
     } else if (step === 1) {
@@ -163,6 +165,8 @@ export function packageFigure(view, model, name, color, finish) {
     }
     tick(at);
   }
-  tick(start);
+  render();
+  const spinStart = performance.now() + 450;
+  if (!reduced) frame = requestAnimationFrame(tick);
   return { tap, close, render };
 }

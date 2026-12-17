@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { WrappedData } from "../../../lib/wrapped";
 import { create, genres, traits } from "./traits";
 import { musicLook } from "./music";
-import { GenrePrint, genrePrint } from "../genre-print";
+import { genrePrint } from "../genre-print";
+import { Concert, Disc, Spark } from "./concert";
 import { Portrait } from "./portrait";
 
 type Stage = ReturnType<typeof import("./stage").mount>;
@@ -24,7 +25,7 @@ function topGenres(person: ReturnType<typeof profile>) {
   return traits(person).order.slice(0, 3).map((i: number) => genres[i]);
 }
 
-export type Pose = { data: WrappedData; image: string; remix: string; yaw: number; pitch: number };
+export type Pose = { data: WrappedData; image: string; origin?: DOMRect; yaw: number; pitch: number };
 
 export function FigureCard({ data, previous, onPose }: {
   data: WrappedData;
@@ -32,19 +33,12 @@ export function FigureCard({ data, previous, onPose }: {
   onPose: (pose: Pose) => void;
 }) {
   const [opened, setOpened] = useState(Boolean(previous));
-  const [remix, onRemix] = useState(previous?.remix ?? "");
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const [step, setStep] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "flat">("loading");
-  const original = useMemo(() => profile(data), [data]);
-  const person = useMemo(() => {
-    if (!remix) return original;
-    const weights = [...original.weights];
-    weights[genres.indexOf(remix)] = Math.max(1, original.shares * 2);
-    return { ...original, weights };
-  }, [original, remix]);
+  const person = useMemo(() => profile(data), [data]);
   const look = traits(person);
   const kit = musicLook(person).kit;
   const top = topGenres(person);
@@ -63,25 +57,20 @@ export function FigureCard({ data, previous, onPose }: {
       if (stopped) return;
       cleanup();
       setStatus("flat");
-      onRemix("");
     }
     node.addEventListener("webglcontextlost", fallback);
     const font = getComputedStyle(document.documentElement).getPropertyValue("--font-anton");
     void Promise.all([import("./stage"), document.fonts.load("40px " + font).catch(() => {})])
       .then(([{ mount }]) => {
         if (stopped) return;
-        stage.current = mount(node, original, traits(original).main[0], previous, () => setOpened(true));
+        stage.current = mount(node, person, traits(person).main[0], previous, () => setOpened(true));
         setStatus("ready");
       }).catch(fallback);
     return () => {
       node.removeEventListener("webglcontextlost", fallback);
       cleanup();
     };
-  }, [original, previous]);
-
-  useEffect(() => {
-    if (status === "ready" && opened) stage.current?.remix(person);
-  }, [person, opened, status]);
+  }, [person, previous]);
 
   function tap() {
     if (status === "flat") setOpened(true);
@@ -94,7 +83,7 @@ export function FigureCard({ data, previous, onPose }: {
 
   return <article className="cg-card" style={{ "--cg-ink": look.main[0] } as CSSProperties}>
     <header className="cg-heading">
-      <span>{remix ? "Remix" : "All time"} · Nº {String(slot + 1).padStart(3, "0")}</span>
+      <span>All time · Nº {String(slot + 1).padStart(3, "0")}</span>
       <h1 dir="auto">{opened ? data.person.name : "Your Comp Guy."}</h1>
     </header>
     <div className="cg-scene">
@@ -119,18 +108,16 @@ export function FigureCard({ data, previous, onPose }: {
         </button>}
     </div>
     {opened ? <div className="cg-details">
-      <strong>{remix ? remix + " remix" : top.join(" · ") || "Listener edition"}</strong>
+      <strong>{top.join(" · ") || "Listener edition"}</strong>
       <span>{kit && kit + " · "}{data.sharedCount.toLocaleString()} {data.sharedCount === 1 ? "share" : "shares"}
         {data.artists[0] && <> · <bdi>{data.artists[0].name}</bdi></>}</span>
-      {status === "ready" && <div className="cg-controls">
-        <span>Drag to turn</span>
-        <select value={remix} onChange={e => onRemix(e.target.value)} aria-label="Remix figure by genre">
-          <option value="">{remix ? "Original mix" : "Remix genre"}</option>
-          {genres.map(name => <option key={name}>{name}</option>)}
-        </select>
-      </div>}
+      {status === "ready" && <span className="cg-drag">
+        <svg width="26" height="16" viewBox="0 0 26 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M8 3C-3 5.5 0 12 13 12S29 5.5 18 3M5 6l3-3-4-2m10 8 3 3-3 3" />
+        </svg>Drag to pose
+      </span>}
       <button type="button" className="cg-action" disabled={status === "loading"} onClick={() => onPose({
-        data, remix, image: canvas.current?.toDataURL() ?? "", yaw: stage.current?.yaw ?? -0.32, pitch: stage.current?.pitch ?? 0.08,
+        data, origin: canvas.current?.getBoundingClientRect(), image: canvas.current?.toDataURL() ?? "", yaw: stage.current?.yaw ?? -0.32, pitch: stage.current?.pitch ?? 0.08,
       })}>Make my card</button>
     </div> : <div className="cg-controls">
       <button type="button" className="cg-action" disabled={status === "loading" || (status === "ready" && step === 4)} onClick={tap}>
@@ -139,41 +126,6 @@ export function FigureCard({ data, previous, onPose }: {
       {status === "ready" && <button type="button" onClick={() => stage.current?.skip()}>Skip</button>}
     </div>}
   </article>;
-}
-
-export function PersonalCard({ pose, edit, share }: { pose: Pose; edit?: () => void; share?: () => void }) {
-  const { data, image, remix } = pose;
-  const top = topGenres(profile(data));
-  const genre = remix || top[0];
-  const color = genrePrint(genre).paper;
-  return <div className="cg-finish">
-    <article className="cg-ticket" style={{ "--cg-ink": color } as CSSProperties}>
-      <header>
-        <span>Compusic · All time</span><span>Nº {String(data.figure!.slot + 1).padStart(3, "0")}</span>
-      </header>
-      <div className="cg-print">
-        <GenrePrint genre={genre} />
-        <div className="cg-scene">{image ? <img src={image} alt="" /> : <Portrait slot={data.figure!.slot} full />}</div>
-      </div>
-      <section>
-        <h1 dir="auto">{data.person.name}</h1>
-        {data.persona && <strong>{data.persona.title}</strong>}
-        {remix ? <span>{remix} remix</span> : <span>{top.join(" · ")}</span>}
-      </section>
-      <div className="cg-stats">
-        <span><b>{data.sharedCount.toLocaleString()}</b>music shares</span>
-        <span><b>{data.reactions.toLocaleString()}</b>reactions</span>
-      </div>
-      {(data.artists[0] || data.tracks[0]) && <dl>
-        {data.artists[0] && <div><dt>Top artist</dt><dd dir="auto">{data.artists[0].name}</dd></div>}
-        {data.tracks[0] && <div><dt>Most reacted-to song</dt><dd dir="auto">{data.tracks[0].title}</dd></div>}
-      </dl>}
-    </article>
-    {edit && <div className="cg-controls">
-      {image && <button type="button" onClick={edit}>Change pose</button>}
-      <button type="button" className="cg-action" onClick={share}>Share card</button>
-    </div>}
-  </div>;
 }
 
 export function Crowd() {
@@ -192,5 +144,81 @@ export function Crowd() {
       }} aria-label={zoom ? "Zoom out" : "Zoom in"}>{poster}</button>
     </div>
     <span>{zoom ? "Scroll to explore · Tap to zoom out" : "Tap to zoom in"}</span>
+  </article>;
+}
+
+export function PersonalCard({ pose, edit, share }: {
+  pose: Pose; edit?: () => void; share?: () => void;
+}) {
+  const { data, image, origin } = pose;
+  const toy = useRef<HTMLImageElement>(null);
+  const interactive = !!edit;
+  const top = topGenres(profile(data));
+  const color = genrePrint(top[0]).paper;
+  const second = genrePrint(top[1] ?? "Indie / Alternative").paper;
+  const artist = data.artists[0];
+  const song = data.tracks[0];
+  const name = data.person.name;
+  const stats = data.sharedCount ? [
+    [data.sharedCount, "Shares"], [data.uniqueTracks, "Tracks"], [data.reactions, "Reactions"],
+  ] : [
+    [data.reactionPeople.givenCount, "Reactions"], [data.reactionPeople.givenPosts, "Posts"], [data.reactionPeople.givenPeople, "People"],
+  ];
+
+  useLayoutEffect(() => {
+    const node = toy.current;
+    if (!interactive || !node || !origin || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const dest = node.getBoundingClientRect();
+    if (!dest.width || !origin.width) return;
+    // The story viewport can itself be scaled on short screens.
+    const unit = node.offsetWidth / dest.width;
+    const x = (origin.x - dest.x + (origin.width - dest.width) / 2) * unit;
+    const y = (origin.y - dest.y + (origin.height - dest.height) / 2) * unit;
+    const motion = node.animate([
+      { transform: `translate(${x}px,${y}px) scale(${origin.width / dest.width})` },
+      { transform: "translateY(-5%) scale(1.07)", offset: .68 },
+      { transform: "translateY(1%) scale(.99)", offset: .9 },
+      { transform: "none" },
+    ], { duration: 770, easing: "cubic-bezier(.22,.62,.22,1)" });
+    return () => motion.cancel();
+  }, [origin, interactive]);
+
+  return <article className="cg-finish">
+    <div className="cg-ticket" data-enter={interactive} style={{ "--cg-ink": color } as CSSProperties}>
+      <div className="cg-foil">
+        <div className="cg-print">
+          <Concert color={color} second={second} />
+          <div className="cg-billing">
+            <div>
+              <strong dir="auto" style={{ fontSize: Math.min(9.4, 116 / name.length) + "cqi" }}>{name}</strong>
+              <span>{data.persona?.title || "Listener edition"}</span>
+            </div>
+            {data.membership && <div className="cg-days">
+              <b>{data.membership.days.toLocaleString("en")}</b>Days
+            </div>}
+          </div>
+          <div className="cg-podium">
+            <div className="cg-vinyl" aria-hidden="true" />
+            <div className="cg-stats">
+              {stats.map(([value, label]) => <div key={label}><b>{value.toLocaleString("en")}</b>{label}</div>)}
+            </div>
+          </div>
+          <div className="cg-favorites">
+            {top.length > 0 && <div className="cg-sounds">
+              {top.map((genre: string) => <span key={genre}><i style={{ color: genrePrint(genre).paper }}><Spark /></i>{genre}</span>)}
+            </div>}
+            {artist && <div className="cg-credit"><Disc /><div>Top artist<strong dir="auto">{artist.name}</strong></div><b>{artist.count}×</b></div>}
+            {song && <div className="cg-credit"><Disc /><div>Most reacted-to song<strong dir="auto">{song.title}</strong></div><b>♥ {song.reactions}</b></div>}
+            {!artist && !song && <div className="cg-credit"><Disc /><div>First recorded activity<strong>{data.membership?.date || "All time"}</strong></div></div>}
+          </div>
+          <div className="cg-serial">Compusic <Spark /> All time <b>Nº {String(data.figure!.slot + 1).padStart(3, "0")}</b></div>
+        </div>
+      </div>
+      {image ? <img ref={toy} className="cg-toy" src={image} alt="" /> : <Portrait slot={data.figure!.slot} full />}
+    </div>
+    {edit && <div className="cg-controls">
+      {image && <button type="button" onClick={edit}>Change pose</button>}
+      <button type="button" className="cg-action" onClick={share}>Share card</button>
+    </div>}
   </article>;
 }

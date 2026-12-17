@@ -10,7 +10,7 @@ export function mount(canvas, person, color, previous, onOpen) {
     else view.draw({ yaw, pitch, zoom: 0.915 });
   }
   function resize() {
-    const size = Math.max(1, Math.min(1080, Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2.5))));
+    const size = Math.max(1, Math.min(1080, Math.round(canvas.clientWidth * Math.min(Math.max(devicePixelRatio, 2), 3))));
     view.resize(size, size);
     draw();
   }
@@ -45,12 +45,6 @@ export function mount(canvas, person, color, previous, onOpen) {
     rotate(delta, tilt = 0) {
       yaw += delta;
       pitch = Math.max(-0.25, Math.min(0.42, pitch + tilt));
-      draw();
-    },
-    remix(next) {
-      if (next === person) return;
-      person = next;
-      view.show(next);
       draw();
     },
     dispose,
