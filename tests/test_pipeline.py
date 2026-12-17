@@ -37,6 +37,7 @@ def con(tmp_path):
                 {"from": "User 1", "from_id": "user1", "date": "2024-01-01T14:00:00"}]}]),   # 4 anonymous
         _msg(5, 1, base + 240, "Googoosh", "Gole Bi Goldoun"),                  # spelling variant of 4
         _msg(6, 3, base + 300, text="hello"),
+        {"id": 7, "type": "unsupported"},
     ]
     p = tmp_path / "result.json"
     p.write_text(json.dumps({"name": "t", "type": "public_supergroup", "id": 1, "messages": msgs}))

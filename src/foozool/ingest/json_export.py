@@ -26,7 +26,8 @@ def _links(m: dict) -> list[str]:
 
 def ingest(con: sqlite3.Connection, path: Path) -> dict:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    msgs = data["messages"]
+    # Desktop can emit ID-only placeholders for unsupported messages.
+    msgs = [m for m in data["messages"] if not (m["type"] == "unsupported" and "date_unixtime" not in m)]
 
     con.execute(
         "INSERT OR REPLACE INTO chat(id, name, type, source_file, imported_at) VALUES (?,?,?,?,?)",
