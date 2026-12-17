@@ -149,11 +149,17 @@
 .cw-share-artwork .cw-first-share-body { justify-items: center; text-align: center; }
 .cw-share-artwork .cw-first-share-body .cw-first-cover { width: 320px; }
 .cw-deck .cw-share-artwork .liner-first-share { text-align: center; }
-.cw-share-artwork .cw-year-stack[data-swipeable="true"] { padding-bottom: 0; }
-.cw-share-artwork .cw-year-card[aria-hidden="true"] { display: none; }
+.cw-share-artwork .card-swap-sizer,
+.cw-share-artwork .card-swap-slot[aria-hidden="true"] { display: none; }
+.cw-share-artwork .card-swap-stage,
+.cw-share-artwork .card-swap-slot {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  transform: none !important;
+}
 .cw-share-artwork .cw-first-share-sender { justify-content: center; }
-.cw-share-artwork .cw-year-motion,
-.cw-share-artwork .cw-year-controls,
 .cw-share-artwork .cw-play-icon,
 .cw-share-artwork .cw-play-track:not(.cw-play-cover) { display: none; }
 .cw-share-artwork :is(*, *::before, *::after) { animation: none !important; transition: none !important; }
