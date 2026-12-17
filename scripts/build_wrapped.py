@@ -113,11 +113,14 @@ def build_wrapped(database: Path | None = None) -> dict:
             first = posts[0]
             first_share = {'date': datetime.fromtimestamp(first['sent_unix'], TZ).date().isoformat(),
                            'title': first['title'], 'artist': first['display_artist']}
+            if first['genre']:
+                first_share['genre'] = first['genre']
             if uid == group_id:
                 first_share['sender'] = identities.get(first['account_id'])
             if first['deezer_id']:
                 first_share['deezerId'] = first['deezer_id']
         artists, genres, months, tracks = Counter(), Counter(), Counter(), {}
+        artist_genres = defaultdict(Counter)
         artist_tracks, artist_months = defaultdict(set), defaultdict(set)
         periods = defaultdict(list)
         for row in posts:
@@ -129,6 +132,8 @@ def build_wrapped(database: Path | None = None) -> dict:
                 genres[row['genre']] += 1
             for key in track_artists[row['track_id']]:
                 artists[key] += 1
+                if row['genre']:
+                    artist_genres[key][row['genre']] += 1
                 artist_tracks[key].add(row['track_id'])
                 artist_months[key].add(month)
                 if uid != group_id:
@@ -138,6 +143,8 @@ def build_wrapped(database: Path | None = None) -> dict:
                 if tid not in tracks:
                     tracks[tid] = {'title': row['title'] or 'Untitled track',
                                    'artist': row['display_artist'] or 'Unknown artist', 'count': 0, 'reactions': 0}
+                    if row['genre']:
+                        tracks[tid]['genre'] = row['genre']
                     if row['deezer_id']:
                         tracks[tid]['deezerId'] = row['deezer_id']
                 track = tracks[tid]
@@ -192,6 +199,13 @@ def build_wrapped(database: Path | None = None) -> dict:
                         for c in sorted(strongest, key=lambda c: c['start'])]
         known_genres = sum(genres.values())
         genre_coverage = known_genres / len(posts) if posts else 0
+        # Reuse the song ranking, including repeat shares, within each genre.
+        genre_songs = defaultdict(list)
+        if known_genres >= 10 and round(genre_coverage, 3) >= .6:
+            for tid in order:
+                genre = tracks[tid].get('genre')
+                if genre and len(genre_songs[genre]) < 3:
+                    genre_songs[genre].append(tracks[tid])
         active_months = len(months)
         persona = None
         if len(posts) >= 5:
@@ -218,8 +232,10 @@ def build_wrapped(database: Path | None = None) -> dict:
             'person': identities[uid], 'sharedCount': len(posts), 'uniqueTracks': len(tracks),
             'membership': membership, 'firstShare': first_share,
             'artists': [{'name': artist_names[key], 'count': artists[key], 'uniqueTracks': len(artist_tracks[key]),
+                         'genre': ranked(artist_genres[key])[0] if artist_genres[key] else None,
                          'rank': 1 + sum(n > artists[key] for n in artists.values())} for key in ranked(artists)[:5]],
-            'genres': [{'name': name, 'count': genres[name], 'percent': round(genres[name] / known_genres * 100, 1)} for name in ranked(genres)],
+            'genres': [{'name': name, 'count': genres[name], 'percent': round(genres[name] / known_genres * 100, 1),
+                        'topSongs': genre_songs[name]} for name in ranked(genres)],
             'genreCoverage': round(genre_coverage, 3), 'classifiedShares': known_genres,
             'tracks': crowd, 'biggestHit': hit, 'hitMerged': hit_merged,
             'months': timeline,

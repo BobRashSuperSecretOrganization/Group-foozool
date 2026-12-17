@@ -87,7 +87,7 @@ def test_all_time_scope_and_first_share(tmp_path):
     assert person['sharedCount'] == 2 and person['uniqueTracks'] == 1
     assert person['reactions'] == 4
     assert person['membership'] == {'date': '2025-12-01', 'source': 'joined', 'days': 62}
-    assert person['firstShare'] == {'date': '2025-12-31', 'title': 'Song', 'artist': 'Artist'}
+    assert person['firstShare'] == {'date': '2025-12-31', 'title': 'Song', 'artist': 'Artist', 'genre': 'Rock'}
     assert data['cutoff'] == '2026-02-01'
     assert person['months'] == [
         {'month': '2025-12', 'count': 1}, {'month': '2026-01', 'count': 1}, {'month': '2026-02', 'count': 0},
@@ -165,6 +165,26 @@ def test_reactions_keep_totals_separate_from_people_and_exclude_self(tmp_path):
     assert a['reactionPeople']['givenCount'] == 1
     assert b['reactionPeople']['givenCount'] == 3
     assert b['reactionPeople']['givenPosts'] == 2 and b['reactionPeople']['givenPeople'] == 1
+
+
+def test_genre_songs_rank_repeated_tracks_within_scope(tmp_path):
+    path = database(tmp_path)
+    with sqlite3.connect(path) as con:
+        for tid in range(1, 6):
+            track(con, tid, genre='Rock' if tid < 5 else 'Pop')
+        for mid, tid in enumerate([1, 1, 2, 3, 4, 5, 5, 5, 5, 5], 1):
+            post(con, mid, 'a', tid, [0, 4, 6, 5, 1, 0][tid])
+        post(con, 11, 'b', 4, 20)
+    data = build_wrapped(path)
+    assert data['people'][0]['tracks'][0]['genre'] == 'Rock'
+    assert data['people'][0]['biggestHit']['genre'] == 'Rock'
+    assert data['people'][0]['artists'][0]['genre'] == 'Pop'  # 5 each, alphabetical tie-break
+    assert data['group']['artists'][0]['genre'] == 'Rock'
+    personal = {genre['name']: genre['topSongs'] for genre in data['people'][0]['genres']}
+    assert [(t['title'], t['reactions']) for t in personal['Rock']] == [
+        ('Song 1', 8), ('Song 2', 6), ('Song 3', 5)]
+    assert [t['title'] for t in personal['Pop']] == ['Song 5']
+    assert data['group']['genres'][0]['topSongs'][0]['title'] == 'Song 4'
 
 
 def test_genre_denominator_and_sparse_members(tmp_path):

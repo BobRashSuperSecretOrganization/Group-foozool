@@ -5,21 +5,23 @@ import { canSearchWrapped, wrappedSearchMinimumMessage } from "./wrapped-search.
 export type WrappedPerson = { id: string; name: string; sharedCount?: number; username?: string };
 type ReactionLeader = WrappedPerson & { count: number };
 
+export type GenreSong = { genre?: string; title: string; artist: string; count: number; reactions: number; deezerId?: number };
+
 export type WrappedData = {
   scope?: "group";
   memberCount?: number;
   reactionLeaders?: { reactors: ReactionLeader[]; receivers: ReactionLeader[] };
   membership: { date: string; source: "joined" | "first_activity"; days: number } | null;
-  firstShare: { date: string; title: string | null; artist: string | null; deezerId?: number; coverUrl?: string; sender?: (WrappedPerson & { avatarUrl?: string }) | null } | null;
+  firstShare: { genre?: string; date: string; title: string | null; artist: string | null; deezerId?: number; coverUrl?: string; sender?: (WrappedPerson & { avatarUrl?: string }) | null } | null;
   person: WrappedPerson;
   sharedCount: number;
   uniqueTracks: number;
-  artists: { name: string; count: number; uniqueTracks: number; rank: number; imageUrl?: string | null }[];
-  genres: { name: string; count: number; percent: number }[];
+  artists: { genre?: string | null; name: string; count: number; uniqueTracks: number; rank: number; imageUrl?: string | null }[];
+  genres: { name: string; count: number; percent: number; topSongs?: GenreSong[] }[];
   genreCoverage: number;
   classifiedShares: number;
-  tracks: { title: string; artist: string; count: number; reactions: number; rank: number; coverUrl?: string | null; deezerId?: number }[];
-  biggestHit: { title: string; artist: string; reactions: number; month: string; tied: boolean; coverUrl?: string | null; deezerId?: number } | null;
+  tracks: (GenreSong & { rank: number; coverUrl?: string | null })[];
+  biggestHit: { genre?: string; title: string; artist: string; reactions: number; month: string; tied: boolean; coverUrl?: string | null; deezerId?: number } | null;
   hitMerged: boolean;
   chapters: { start: string; end: string; artist: string; count: number }[];
   reactionPeople: {
