@@ -1,5 +1,3 @@
-@import "@fontsource/anton/latin-400.css";
-
 /* Screen-printed lettering, shared by the paper calendar, stats, and year cards. */
 .cw-deck .liner-layout {
   --lemon: #ffda53;
@@ -7,7 +5,7 @@
   --aqua: #53e1c0;
   --iris: #be9afa;
   --dots: radial-gradient(circle, #40102d38 .012em, transparent .015em) 0 0 / .055em .055em;
-  --poster-face: Anton, Impact, "Arial Narrow", sans-serif;
+  --poster-face: var(--font-anton), Impact, "Arial Narrow", sans-serif;
 }
 .cw-deck .liner-heading h1:not(.cw-calendar, .liner-stat-heading),
 .cw-deck :is(.liner-shares, .liner-received) .liner-body h2 {

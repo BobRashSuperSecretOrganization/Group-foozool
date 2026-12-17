@@ -177,11 +177,12 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const [artworkVersion, setArtworkVersion] = useState(0);
   const [transitionFrame, setTransitionFrame] = useState<{ width: number; height: number } | null>(null);
   const [fontState, setFontState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [storyFontsSettled, setStoryFontsSettled] = useState(false);
   const [motionState, setMotionState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [posterSettled, setPosterSettled] = useState(false);
   const [openingComplete, setOpeningComplete] = useState(Boolean(preview));
   const [openingExpired, setOpeningExpired] = useState(false);
-  const [fallbackFont, setFallbackFont] = useState(false);
+  const fallbackFont = !preview && openingComplete && fontState !== 'ready';
   const motionPrepared = useCallback(() => setMotionState('ready'), []);
   const motionFailed = useCallback(() => setMotionState('failed'), []);
   const recapFailed = useCallback(() => setBackgroundFailed(true), []);
@@ -196,10 +197,19 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   useEffect(() => {
     if (preview) return;
     let active = true;
-    const family = getComputedStyle(document.documentElement).getPropertyValue('--font-allo');
-    Promise.all([document.fonts.load(`400 24px ${family}`, 'Compusic'), document.fonts.load(`850 32px ${family}`, 'Wrapped')])
-      .then(() => { if (active) setFontState('ready'); })
+    const styles = getComputedStyle(document.documentElement);
+    const allo = styles.getPropertyValue('--font-allo');
+    const alloItalic = styles.getPropertyValue('--font-allo-italic');
+    const anton = styles.getPropertyValue('--font-anton');
+    Promise.all([document.fonts.load(`400 24px ${allo}`, 'Compusic'), document.fonts.load(`850 32px ${allo}`, 'Wrapped')])
+      .then(faces => { if (active) setFontState(faces.every(match => match.length > 0) ? 'ready' : 'failed'); })
       .catch(() => { if (active) setFontState('failed'); });
+    void Promise.allSettled([
+      document.fonts.load(`italic 400 24px ${alloItalic}`, 'Wrapped'),
+      document.fonts.load(`400 32px ${anton}`, 'Wrapped 2025'),
+      document.fonts.load('400 14px "DM Mono"', '2025'),
+      document.fonts.load('500 14px "DM Mono"', '2025'),
+    ]).then(() => { if (active) setStoryFontsSettled(true); });
     // Count from navigation, including hydration, so a failed asset cannot trap the user.
     const deadline = setTimeout(() => setOpeningExpired(true), Math.max(0, 12000 - performance.now()));
     return () => { active = false; clearTimeout(deadline); };
@@ -207,11 +217,10 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   useEffect(() => {
     if (openingComplete) return;
     const visualReady = reducedMotion ? posterSettled : motionState === 'ready' || (motionState === 'failed' && posterSettled);
-    if (openingExpired || (fontState !== 'loading' && visualReady)) {
-      setFallbackFont(fontState !== 'ready');
+    if (openingExpired || (fontState !== 'loading' && storyFontsSettled && visualReady)) {
       setOpeningComplete(true);
     }
-  }, [openingComplete, openingExpired, fontState, motionState, reducedMotion, posterSettled]);
+  }, [openingComplete, openingExpired, fontState, storyFontsSettled, motionState, reducedMotion, posterSettled]);
 
   useEffect(() => {
     const viewport = window.visualViewport;

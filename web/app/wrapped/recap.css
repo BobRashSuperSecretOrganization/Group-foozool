@@ -443,7 +443,7 @@
 .cw-deck .liner-body .cw-year-content h2 {
   margin-bottom: clamp(10px, 1.8vw, 24px);
   text-align: center;
-  font: 400 clamp(36px, 10cqi, 72px)/1.12 Anton, Impact, sans-serif;
+  font: 400 clamp(36px, 10cqi, 72px)/1.12 var(--font-anton), Impact, sans-serif;
   letter-spacing: .015em;
   color: #ffedc9;
   font-variant-numeric: tabular-nums;
