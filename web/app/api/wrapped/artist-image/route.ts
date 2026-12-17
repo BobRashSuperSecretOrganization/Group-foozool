@@ -12,9 +12,9 @@ export async function GET(request: Request) {
     });
     if (!response.ok) return new Response(null, { status: 502 });
     const { data } = await response.json();
-    const matches = Array.isArray(data) ? data.filter(artist =>
-      typeof artist?.name === 'string' && normalize(artist.name) === normalize(name)) : [];
-    const picture = matches.length === 1 ? matches[0].picture_big : null;
+    const match = Array.isArray(data) ? data.find(artist =>
+      typeof artist?.name === 'string' && normalize(artist.name) === normalize(name)) : null;
+    const picture = match?.picture_big;
     const url = typeof picture === 'string' && picture ? new URL(picture) : null;
     if (!url || url.protocol !== 'https:' || !url.hostname.endsWith('.dzcdn.net')
       || !/^\/images\/artist\/[\da-f]{32}\//i.test(url.pathname)) {
