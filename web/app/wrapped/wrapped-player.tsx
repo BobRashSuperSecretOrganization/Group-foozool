@@ -281,8 +281,27 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   }, [data, entering, preview]);
   useLayoutEffect(() => {
     setGenreIndex(0);
-    if (storyContent.current) storyContent.current.scrollTop = 0;
   }, [step, data]);
+  useLayoutEffect(() => {
+    const layout = storyContent.current;
+    const viewport = layout?.parentElement;
+    if (!layout || !viewport) return;
+
+    // Transforms keep the story's layout width and container queries stable while it fits.
+    const fit = () => {
+      const height = layout.scrollHeight;
+      const available = viewport.clientHeight;
+      const scale = height > available && available ? String(available / height) : "1";
+      if (layout.style.getPropertyValue("--story-scale") !== scale) {
+        layout.style.setProperty("--story-scale", scale);
+      }
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(viewport);
+    for (const part of layout.children) observer.observe(part, { box: "border-box" });
+    fit();
+    return () => observer.disconnect();
+  });
   useLayoutEffect(() => {
     setReadyBackground(null);
   }, [step, data, reducedMotion]);
@@ -715,8 +734,10 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
             <IosShareRounded />
           </IconButton>
         </header>
-        <div ref={storyContent} className={`cw-story-content ${layoutClass}`} data-paused={waitingForBackground} aria-live="polite">
-          {renderStory(animateStoryText, waitingForBackground)}
+        <div className="cw-story-viewport">
+          <div ref={storyContent} className={`cw-story-content ${layoutClass}`} data-paused={waitingForBackground} aria-live="polite">
+            {renderStory(animateStoryText, waitingForBackground)}
+          </div>
         </div>
         <StoryShareSheet open={shareOpen} onClose={() => setShareOpen(false)}
           filename={`compusic-${data.scope === 'group' ? 'group-' : ''}${story.id}.png`}

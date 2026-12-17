@@ -134,6 +134,18 @@
 }
 .cw-recap-motion canvas { display: block; width: 100% !important; height: 100% !important; }
 
+.cw-story-viewport {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+  overflow: clip;
+}
+.cw-deck .cw-story-viewport > .liner-layout {
+  overflow: visible;
+  scale: var(--story-scale, 1);
+  transform-origin: top center;
+}
+
 .cw-deck .liner-layout {
   position: relative;
   display: grid;

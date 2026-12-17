@@ -186,16 +186,21 @@ with sync_playwright() as playwright:
     assert page.locator('.mix-tracks').evaluate('''element =>
         element.dispatchEvent(new WheelEvent('wheel', {deltaY: 210, bubbles: true, cancelable: true}))
     ''')
-    # On a short screen a page scroll can move the record under the cursor.
+    # The entire genre slide fits on a short screen without scrolling.
     page.set_viewport_size({'width': 320, 'height': 440})
     heading = page.locator('.mix-result h1')
+    viewport = page.locator('.cw-story-viewport')
+    page.wait_for_function("""() => {
+        const viewport = document.querySelector('.cw-story-viewport');
+        const slide = viewport.querySelector('.genre-mix').getBoundingClientRect();
+        const frame = viewport.getBoundingClientRect();
+        return slide.top >= frame.top - 1 && slide.bottom <= frame.bottom + 1;
+    }""")
     heading.hover()
     page.mouse.wheel(0, 320)
-    page.wait_for_function("""() => {
-        const el = document.querySelector('.liner-genres');
-        return el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
-    }""", timeout=3000)
     expect(heading).to_have_text(genres[0]['name'])
+    expect(viewport).to_have_css('overflow', 'clip')
+    assert viewport.evaluate("el => el.scrollTop") == 0
     page.set_viewport_size({'width': 320, 'height': 844})
     wheel.evaluate('''element => {
         for (const deltaY of [20, 180, 90, 45, 10, 4, 1]) {
