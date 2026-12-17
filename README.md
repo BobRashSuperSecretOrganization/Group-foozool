@@ -76,6 +76,8 @@ Then open the Theory page and switch on **Use all posts**.
 Top Songs and Biggest Hit can play 30-second Deezer previews for matched tracks.
 The Wrapped build includes the Deezer track IDs. On play, Next.js looks up the
 preview URL and redirects the browser to Deezer's CDN, which serves the audio.
+The player also preloads the next eligible track preview to reduce the wait
+when you advance to its story.
 
 ## Pipeline
 
