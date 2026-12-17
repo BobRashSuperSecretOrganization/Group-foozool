@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useId, useEffect, useEffectEvent, useRef, useState } from "react";
 import { genrePrint, patterns, sparkle } from "./genre-print";
 import type { WrappedData } from "../../lib/wrapped";
 
@@ -23,6 +23,80 @@ function Boombox() {
   </g>;
 }
 
+function motif(name: string) {
+  switch (name) {
+    case "R&B / Soul": return <>
+      <path d="M-45 -8V3a45 45 0 0 0 90 0V-8M0 49V66M-25 66H25" strokeWidth="12" fill="none" />
+      <rect x="-32" y="-70" width="64" height="104" rx="31" />
+      {[-43,-27,-11,5].map(y => <path key={y} d={`M-29 ${y}h19m20 0h19`} strokeWidth="7" />)}
+    </>;
+    case "Electronic": return <>
+      <rect x="-64" y="-67" width="128" height="134" rx="13" />
+      <path d="M-47 -46H3M-47 -32H-12M23 -40h20" strokeWidth="9" />
+      {[-1,0,1].flatMap(x => [-1,0,1].map(y =>
+        <rect key={x*3+y} x={x*34-13} y={y*27+8} width="26" height="20" rx="4" fill={(x+y)%2 ? ink : "#ffda53"} />))}
+    </>;
+    case "Metal": return <>
+      <path d="M-32 31C-82 21 -73 -64 0 -64S82 21 32 31V56Q0 68 -32 56Z" />
+      <path fill={ink} d="M-47 -19L-10 -6C-18 25 -55 14 -47 -19M47 -19L10 -6C18 25 55 14 47 -19M-5 27L0 15L5 27Z" />
+      <path d="M-16 46V59M0 46V60M16 46V59" />
+    </>;
+    case "Soundtrack": return <>
+      <rect x="-66" y="-16" width="132" height="75" rx="5" />
+      <path d="M-66 -16V-42H66V-16ZM-66 -17l-7 -24L54 -77l7 24Z" />
+      {[-50,-12,26].map(x => <path key={x} d={`M${x} -36l12 14M${x-4} ${-51-(x+50)*.28}l7 -17`} strokeWidth="13" />)}
+      <path d="M-12 0L22 20L-12 40Z" fill={ink} />
+    </>;
+    case "Indie / Alternative": return <>
+      {Array.from({ length: 8 }, (_, i) => <ellipse key={i} cy="-43" rx="17" ry="28" transform={`rotate(${i * 45})`} />)}
+      <circle r="30" fill="#ffda53" />
+      <path d="M-10 -9v6M10 -9v6M-12 9Q0 22 12 9" fill="none" />
+    </>;
+    case "Persian Pop": return <>
+      <path d="M0 -77L19 -46L54 -54L46 -19L77 0L46 19L54 54L19 46L0 77L-19 46L-54 54L-46 19L-77 0L-46 -19L-54 -54L-19 -46Z" />
+      <circle r="35" fill="#ffda53" />
+      <path d={sparkle} transform="scale(1.55)" fill={ink} />
+    </>;
+    case "Folk / Singer-Songwriter": return <g transform="rotate(42)">
+      <path d="M-32 20C-64 70 -19 78 0 78S64 70 32 20C17 -1 52 -31 0 -31S-17 -1 -32 20Z" />
+      <path d="M-8 9V-50L-15 -54V-79H15V-54L8 -50V9M-21 -71H21M-21 -59H21" />
+      <circle cy="17" r="13" fill={ink} /><path d="M-16 52H16" strokeWidth="8" />
+    </g>;
+    case "Classical": return <>
+      <rect x="-73" y="-46" width="146" height="92" rx="6" />
+      {[-48,-24,0,24,48].map(x => <path key={x} d={`M${x} -43V44`} />)}
+      {[-48,-24,24,48].map(x => <rect key={x} x={x-6} y="-46" width="12" height="53" fill={ink} />)}
+    </>;
+    case "Jazz": return <>
+      <path d="M-44 4V30Q-44 46 -28 46H10Q26 46 26 30V0H10V26H-28V0Z" />
+      <path d="M-76 -12H15Q43 -12 64 -47V47Q43 10 15 10H-76ZM-76 -21V19M64 -49V49" />
+      {[-35,-15,5].map(x => <path key={x} d={`M${x} -32V23m-6 -55h12`} strokeWidth="8" />)}
+    </>;
+    case "Latin": return <>
+      {[-1,1].map(side => <g key={side} transform={`rotate(${32*side})`}>
+        <rect x="-8" y="-10" width="16" height="86" rx="8" />
+        <ellipse cy="-39" rx="29" ry="40" />
+        <path d="M-25 -37L-14 -48L0 -37L14 -48L25 -37M-24 -25H24" strokeWidth="7" fill="none" />
+      </g>)}
+    </>;
+    case "World": return <>
+      <circle r="66" /><ellipse rx="29" ry="66" />
+      <path d="M-65 0H65M-55 -35Q0 -20 55 -35M-55 35Q0 20 55 35M0 -66V66" fill="none" />
+    </>;
+    case "Blues": return <g transform="rotate(-14)">
+      <path d="M-72 -18L-53 -40H72V20L53 40H-72Z" />
+      <path d="M-72 -18H53L72 -40M53 -18V40M-52 -1H33" />
+      {[-58,-38,-18,2,22].map(x => <rect key={x} x={x} y="14" width="10" height="12" fill={ink} />)}
+    </g>;
+    case "Persian Traditional": return <>
+      <path d="M45 -74C-76 -54 -76 66 0 66C68 66 59 12 32 -17Q10 -42 45 -74Z" />
+      <path d="M-6 -25Q-57 43 2 44Q41 44 14 5Q0 -9 -6 -25Z" fill={ink} />
+      <path d={sparkle} transform="translate(-2 19)" stroke="none" />
+    </>;
+    default: return <path d="M-40 20V-48L46 -67V25a23 18 0 1 1 -12 -16V-38L-28 -24V40a23 18 0 1 1 -12 -20Z" />;
+  }
+}
+
 function Sticker({ name }: { name: string }) {
   if (name === "Hip Hop") return <Boombox />;
   if (name === "Rock") return <g transform="rotate(12)" stroke={ink} strokeWidth="5" strokeLinejoin="round">
@@ -36,7 +110,9 @@ function Sticker({ name }: { name: string }) {
     <path d="M-42 -15Q-40 -32 -25 -33" strokeLinecap="round" strokeWidth="7" fill="none" />
     <path d={sparkle} transform="translate(50 -40) scale(1.7)" fill="#ffda53" strokeWidth="2" />
   </g>;
-  return null;
+  return <g transform="rotate(-10)" fill={cream} stroke={ink} strokeWidth="6" strokeLinejoin="round" strokeLinecap="round">
+    {motif(name)}
+  </g>;
 }
 
 export function recordSlices(genres: WrappedData["genres"]) {
@@ -73,6 +149,7 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
   slices: Slices; index: number; rotation: number; select: (index: number, from?: number) => void;
   onHold: (held: boolean) => void;
 }) {
+  const id = useId();
   const drag = useRef<Drag | null>(null);
   const [angle, setAngle] = useState<number | null>(null);
   const preview = angle === null ? index : Math.max(0, atNeedle(slices, angle));
@@ -193,11 +270,11 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
       <defs>
         {slices.map(({ name, color, print }, i) => {
           const [width, height, shape] = patterns[print];
-          return <pattern key={name} id={`mix-print-${i}`} width={width} height={height} patternUnits="userSpaceOnUse">
+          return <pattern key={name} id={`${id}-print-${i}`} width={width} height={height} patternUnits="userSpaceOnUse">
             <g fill={color}>{shape}</g>
           </pattern>;
         })}
-        <linearGradient id="mix-glint" x1="0" x2="1" y1="0" y2="1">
+        <linearGradient id={`${id}-glint`} x1="0" x2="1" y1="0" y2="1">
           <stop stopColor="white" stopOpacity=".22" /><stop offset=".35" stopColor="white" stopOpacity="0" />
           <stop offset=".61" stopColor={ink} stopOpacity=".08" /><stop offset=".82" stopColor="white" stopOpacity=".16" />
           <stop offset="1" stopColor={ink} stopOpacity="0" />
@@ -210,14 +287,14 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
           className="mix-slice" transform={`rotate(${center})`} data-genre={name} data-active={preview === i}
           data-slice={i}>
           <path d={path} fill={paper} />
-          <path d={path} fill={`url(#mix-print-${i})`} stroke={ink} strokeWidth={Math.min(3, angle * .35)} />
+          <path d={path} fill={`url(#${id}-print-${i})`} stroke={ink} strokeWidth={Math.min(3, angle * .35)} />
           {angle > 12 && <g transform={`translate(-186 0) scale(${Math.min(name === "Hip Hop" ? .86 : 1, angle / 65)})`}>
             <g className="mix-sticker"><Sticker name={name} /></g>
           </g>}
         </g>)}
         <g pointerEvents="none" fill="none" stroke={ink}>
           {Array.from({ length: 30 }, (_, i) => <circle key={i} r={98 + i * 6} opacity={i % 5 ? .12 : .27} />)}
-          <circle r="282" fill="url(#mix-glint)" />
+          <circle r="282" fill={`url(#${id}-glint)`} />
         </g>
       </g>
       <g className="mix-label">
@@ -225,7 +302,9 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
         <circle r="86" fill="none" stroke={cream} strokeOpacity=".55" />
         <circle r="79" fill="none" stroke={cream} strokeOpacity=".28" strokeDasharray="1 4" strokeWidth="4" />
         <text y="12" textAnchor="middle" fill={cream} fontSize="44" fontWeight="800" letterSpacing="-2">{active.percent}%</text>
-        <path d={sparkle} fill={active.paper} transform="translate(0 -45) scale(.8)" />
+        {active.angle <= 12
+          ? <g transform="translate(0 -46) scale(.25)"><Sticker name={active.name} /></g>
+          : <path d={sparkle} fill={active.paper} transform="translate(0 -45) scale(.8)" />}
         <path d="M-25 40H25" stroke={active.paper} strokeWidth="4" strokeLinecap="round" />
       </g>
     </svg>

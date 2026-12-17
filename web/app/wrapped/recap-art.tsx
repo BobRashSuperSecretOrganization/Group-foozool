@@ -1,5 +1,5 @@
 import Image, { type StaticImageData } from "next/image";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import radiohead from "../../../design/rive/wrapped-covers/assets/radiohead.jpg";
 import mehrad from "../../../design/rive/wrapped-covers/assets/mehrad.jpg";
 import highway from "../../../design/rive/wrapped-covers/assets/highway.jpg";
@@ -21,7 +21,10 @@ const covers: Record<string, StaticImageData> = {
   "lana del rey/salvatore": lana,
   "the neighbourhood/sweater weather": neighbourhood
 };
-function matchArtwork(artist: string, title?: string, imageUrl?: string | null) {
+export const coverSource = (id?: number) => id ? `/api/wrapped/cover?id=${id}` : undefined;
+export const artistSource = (name: string) => `/api/wrapped/artist-image?name=${encodeURIComponent(name)}`;
+
+export function matchArtwork(artist: string, title?: string, imageUrl?: string | null) {
   const url = imageUrl?.trim();
   if (url && (/^https?:\/\/[^/]/i.test(url) || /^\/[^/\\]/.test(url))) return url;
   const name = artist.trim().toLowerCase();
@@ -41,20 +44,46 @@ function artistInitials(name: string) {
   return name.trim().split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('');
 }
 
+export const SharedArtwork = createContext<ReadonlyMap<string, string> | null>(null);
+
+export function imagePixels(img: HTMLImageElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not read artwork");
+  context.drawImage(img, 0, 0);
+  return canvas.toDataURL();
+}
+
+// Snapshot only the current slide, only on share. This also handles sites that
+// disallow HTTP caching or drop offline after the slide becomes visible.
+export function captureArtwork(slide: HTMLElement | null) {
+  const ready = new Map<string, string>();
+  slide?.querySelectorAll<HTMLImageElement>(".rank-art img").forEach(img => {
+    if (!img.complete || !img.naturalWidth) return;
+    try { ready.set(img.src, imagePixels(img)); }
+    catch { /* Let the export stage retry the original source. */ }
+  });
+  return ready;
+}
+
 function Artwork({ artist, title, imageUrl, catalogUrl, size, blurLoading }: {
   artist: string; title?: string; imageUrl?: string | null; catalogUrl?: string; size: number; blurLoading: boolean;
 }) {
+  const shared = useContext(SharedArtwork);
   const [failedSources, setFailedSources] = useState<string[]>([]);
   const image = [matchArtwork(artist, title, imageUrl), catalogUrl].find(candidate => {
     const source = typeof candidate === 'string' ? candidate : candidate?.src;
     return source && !failedSources.includes(source);
   });
   const src = typeof image === 'string' ? image : image?.src;
+  const snapshot = shared && src ? shared.get(new URL(src, document.baseURI).href) : undefined;
   return <>
     {blurLoading && src ? <span className="rank-art-blur" data-loading={Boolean(src)} />
       : <><i /><b className="rank-monogram" dir="auto">{artistInitials(title || artist)}</b></>}
-    {image && src && <Image key={src} src={image} alt=""
-      width={size} height={size} unoptimized loading="eager"
+    {image && src && <Image key={src} src={snapshot ?? image} alt=""
+      width={size} height={size} crossOrigin="anonymous" unoptimized loading="eager"
       onLoad={event => { event.currentTarget.dataset.loaded = ''; }}
       onError={() => setFailedSources(sources => [...sources, src])} />}
   </>;

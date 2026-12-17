@@ -5,6 +5,9 @@ import { flushSync } from "react-dom";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
+import PersonRounded from "@mui/icons-material/PersonRounded";
+import GroupsRounded from "@mui/icons-material/GroupsRounded";
+import { ProjectImprint, ProjectLink } from "./project-link";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
 import IconButton from "@mui/material/IconButton";
@@ -18,9 +21,11 @@ import { MembershipCard } from "./membership-card";
 import { FirstShareCard } from "./first-share-card";
 import { GenreMix } from "./genre-mix";
 import { FigureCard, PersonalCard, Crowd, type Pose } from "./figure/card";
+import { captureArtwork, SharedArtwork } from "./recap-art";
 import { RankingCard } from "./ranking-card";
 import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
-import { recapArtwork, storyPoster } from "./story-assets";
+import { loadGroup, preloadStories, savingData } from "./preload";
+import { artworkFor, recapArtwork, storyPoster } from "./story-assets";
 import { PersonalLoading } from "./personal-loading";
 import { PickerCopy } from "./picker-copy";
 import { playStoryOutro, storyMotionEnabled, waitForStorySplice } from "./story-transition";
@@ -99,7 +104,6 @@ const personalLoadingFade = 220;
 
 async function preparePersonalRecap(signal: AbortSignal) {
   const motion = storyMotionEnabled();
-  if (motion) void import('../../components/wrapped-recap-motion').catch(() => {});
   async function loadAsset(url: string) {
     try {
       const response = await fetch(url, { signal });
@@ -167,16 +171,19 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const [editing, setEditing] = useState(false);
   const personalFinale = story?.id === "recap" && Boolean(data?.figure);
   const currentPose = pose?.data === data ? pose : undefined;
-  const [shareOpen, setShareOpen] = useState(false);
+  const [sharedArtwork, setSharedArtwork] = useState<Map<string, string> | null>(null);
+  const shareOpen = sharedArtwork !== null;
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const deck = useRef<HTMLElement>(null);
   const storyContent = useRef<HTMLDivElement>(null);
+  const openShare = () => setSharedArtwork(captureArtwork(storyContent.current));
   const storyNavigation = useRef<{ controller: AbortController; target: number } | null>(null);
   const closingStory = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const app = useRef<HTMLElement>(null);
   const artwork = useRef<HTMLDivElement>(null);
   const selection = useRef<AbortController | null>(null);
+  const groupRequest = useRef<{ controller: AbortController; result: Promise<Wrapped> } | null>(null);
   const searchVersion = useRef(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [homeDeparting, setHomeDeparting] = useState(false);
@@ -236,13 +243,16 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       if (width !== window.innerWidth) { width = window.innerWidth; fullHeight = window.innerHeight; }
       fullHeight = Math.max(fullHeight, window.innerHeight);
       const height = viewport?.height ?? window.innerHeight;
+      app.current?.style.setProperty('--cw-viewport-top', `${viewport?.offsetTop ?? 0}px`);
       app.current?.style.setProperty('--cw-viewport-height', `${height}px`);
       app.current?.toggleAttribute('data-keyboard', fullHeight - height > 140 && document.activeElement === input.current);
     };
     update(); viewport?.addEventListener('resize', update);
+    viewport?.addEventListener('scroll', update);
     window.addEventListener('resize', update);
     document.addEventListener('focusin', update); document.addEventListener('focusout', update);
     return () => {
+      viewport?.removeEventListener('scroll', update);
       viewport?.removeEventListener('resize', update); window.removeEventListener('resize', update);
       document.removeEventListener('focusin', update); document.removeEventListener('focusout', update);
     };
@@ -468,6 +478,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       setLoading(true); setError('');
     });
     storyAudio.current?.prime();
+    if (storyMotionEnabled()) void import("../../components/wrapped-recap-motion").catch(() => {});
     let opened = false;
     try {
       const response = await fetch(`/api/wrapped?id=${encodeURIComponent(person.id)}`, { signal: preparationSignal });
@@ -475,6 +486,8 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       const result: WrappedResponse = await response.json();
       if (controller.signal.aborted) return;
       if (result.status === 'ok') {
+        void preloadStories(result.wrapped, controller.signal);
+        if (result.wrapped.figure && !savingData()) void import('./figure/stage').catch(() => {});
         const previewId = storyTrack(result.wrapped, 'welcome')?.deezerId;
         setOpeningPreviewId(previewId);
         const artwork = await preparePersonalRecap(preparationSignal);
@@ -622,20 +635,34 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     setArtworkVersion(version => version + 1);
     setScreen('home'); setError('');
   }
-  async function groupWrapped() {
+  const prepareGroup = useCallback(() => {
+    const cached = groupRequest.current;
+    if (cached && !cached.controller.signal.aborted) return cached;
     selection.current?.abort();
-    const controller = new AbortController(); selection.current = controller;
+    const controller = new AbortController();
+    selection.current = controller;
+    const request = { controller, result: loadGroup(controller.signal) };
+    groupRequest.current = request;
+    void request.result.catch(() => {
+      if (groupRequest.current === request) groupRequest.current = null;
+    });
+    return request;
+  }, []);
+  useEffect(() => {
+    if (preview || !openingComplete || data || screen !== 'home' || savingData()) return;
+    prepareGroup();
+    warmStoryImageRenderer();
+  }, [preview, openingComplete, data, screen, prepareGroup]);
+
+  async function groupWrapped() {
+    const { controller, result } = prepareGroup();
     flushSync(() => { setLoading(true); setError(''); });
     storyAudio.current?.prime();
     try {
-      const response = await fetch('/api/wrapped?group=1', { signal: controller.signal });
-      if (!response.ok) throw new Error('Couldn’t load the group’s Wrapped. Try again.');
-      const result: WrappedResponse = await response.json();
-      if (!controller.signal.aborted && result.status === 'ok') {
-        await enterFromHome(result.wrapped, controller);
-      } else if (!controller.signal.aborted) {
-        throw new Error('Couldn’t load the group’s Wrapped. Try again.');
-      }
+      const wrapped = await result;
+      if (controller.signal.aborted) return;
+      void preloadStories(wrapped, controller.signal, "remaining");
+      await enterFromHome(wrapped, controller);
     } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Please try again.'); }
     finally { if (!controller.signal.aborted) setLoading(false); }
   }
@@ -670,18 +697,10 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   }
   const membership = result && 'membership' in result ? result.membership : null;
   const firstShare = result && 'firstShare' in result ? result.firstShare : null;
-  const firstCover = chapterId === 'first-share' ? data?.firstShare : null;
   const ranking = result && 'ranking' in result ? result.ranking : null;
   const standardResult = result && 'title' in result ? result : null;
   const storyLines = lead?.beats ?? (typeof standardResult?.title === 'string' ? standardResult.title.split('\n') : null);
-  const chapterArtwork = chapterId === 'crowd' ? 'welcome'
-    : chapterId === 'membership' ? 'chapters'
-    : chapterId === 'first-share' ? 'hit'
-    : chapterId === 'top-reactors' ? 'given'
-    : chapterId === 'top-receivers' ? 'received'
-    : chapterId === 'credits' ? 'recap'
-    : chapterId ?? 'welcome';
-  const artworkId = lead ? `lead-${chapterArtwork}` : chapterArtwork;
+  const artworkId = artworkFor(chapterId, Boolean(lead));
   const waitingForBackground = entering || (!reducedMotion && !backgroundFailed && readyBackground !== storyId);
   const animateStoryText = !waitingForBackground && !reducedMotion;
   const revealPickerTitle = !reducedMotion && pickerEntranceStarted;
@@ -692,7 +711,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     if (personalFinale && data) {
       if (currentPose && !editing) return <PersonalCard pose={currentPose}
         onStyle={scene => setPose({ ...currentPose, scene })}
-        edit={() => setEditing(true)} share={() => setShareOpen(true)} />;
+        edit={() => setEditing(true)} share={openShare} />;
       return <FigureCard key={data.person.id} data={data} previous={currentPose} onPose={next => {
         setPose(next);
         setEditing(false);
@@ -716,8 +735,6 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     </>;
   }
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${pendingPerson ? ' cw-preparing' : ''}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
-    {firstCover?.deezerId && !firstCover.coverUrl &&
-      <link rel="preload" as="image" href={`/api/wrapped/cover?id=${firstCover.deezerId}`} />}
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     {!preview && <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />}
     {((!data && screen === 'home') || entering) && <div ref={artwork} className="cw-home-art" aria-hidden="true" style={transitionFrame ? { position: 'fixed', ...transitionFrame, left: 0, top: 0, right: 'auto', transform: 'none', zIndex: 40, pointerEvents: 'none' } : undefined}>
@@ -787,7 +804,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
           <IconButton className="cw-story-share" aria-label="Share this story" aria-haspopup="dialog"
             disabled={entering || leaving || (personalFinale && (!currentPose || editing))}
             onPointerEnter={warmStoryImageRenderer} onFocus={warmStoryImageRenderer}
-            onClick={() => { if (!storyNavigation.current) setShareOpen(true); }}>
+            onClick={() => { if (!storyNavigation.current) openShare(); }}>
             <IosShareRounded />
           </IconButton>
         </header>
@@ -797,9 +814,9 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
           </div>
         </div>
         <StoryShareSheet key={`${data.person.id}/${storyId}/${genreMix ? genreIndex : ""}`}
-          revision={personalFinale ? currentPose : data} open={shareOpen} onClose={() => setShareOpen(false)}
+          revision={personalFinale ? currentPose : data} open={shareOpen} onClose={() => setSharedArtwork(null)}
           filename={`compusic-${data.scope === 'group' ? 'group-' : ''}${story.id}.png`}
-          artwork={result?.id === "crowd" ? <img className="cg-poster" src="/figures/crowd.webp" alt="" /> :
+          artwork={<SharedArtwork.Provider value={sharedArtwork}>{result?.id === "crowd" ? <div className="cw-share-crowd"><img className="cg-poster" src="/figures/crowd.webp" alt="" /><ProjectImprint /></div> :
             <div className={`cw-share-artwork story-${chapterId}${lead ? " story-lead" : ""}`}>
             {personalFinale && currentPose ? <div className="cg-sleeve" data-scene={currentPose.scene} /> :
             <div className="liner-background">
@@ -807,17 +824,25 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
             </div>}
             <div className="cw-share-artwork-brand"><Logo /><span>Compusic</span></div>
             <div className={layoutClass}>{personalFinale && currentPose ? <PersonalCard pose={currentPose} /> : renderStory(false, false, true)}</div>
-          </div>} />
+            <ProjectImprint />
+          </div>}</SharedArtwork.Provider>} />
       </> : pendingPerson ? <PersonalLoading name={pendingPerson.name} onCancel={cancelLookup} /> : screen === 'home' ? <div className="cw-entry-content">
         <header className="cw-home-header">
           <div className="cw-home-brand"><Logo large /><span>Compusic</span></div>
+          <ProjectLink />
         </header>
         <div className="cw-home-copy">
           <h1 className="cw-brand-title"><span>All Time</span><br />Wrapped</h1>
-          <p className="cw-home-description">The tracks. The people.<br />Our story in music.</p>
+          <p className="cw-home-description">Whose music do you want to explore?</p>
           <div className="cw-home-actions">
-            <button className="cw-primary-button" disabled={loading || entering || homeDeparting} onClick={() => void enterFromHome()}>Get your wrapped<ArrowForwardRounded /></button>
-            <button className="cw-secondary-button" disabled={loading || entering || homeDeparting} onClick={() => void groupWrapped()}>{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</button>
+            <button className="cw-primary-button" aria-labelledby="cw-personal" aria-describedby="cw-personal-desc" disabled={loading || entering || homeDeparting} onClick={() => void enterFromHome()}>
+              <PersonRounded /><span><strong id="cw-personal">Get your <span>wrapped</span></strong>
+                <small id="cw-personal-desc">Your songs, stats and CompGuy</small></span><ArrowForwardRounded />
+            </button>
+            <button className="cw-secondary-button" aria-labelledby="cw-group" aria-describedby="cw-group-desc" disabled={loading || entering || homeDeparting} onClick={() => void groupWrapped()}>
+              <GroupsRounded /><span><strong id="cw-group">{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</strong>
+                <small id="cw-group-desc">The whole group’s top picks</small></span><ArrowForwardRounded />
+            </button>
             {error && <p className="cw-error" role="alert">{error}</p>}
           </div>
         </div>
@@ -835,10 +860,10 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
                 <div className="cw-input"><SearchRounded /><input ref={input} id="telegram-name" aria-label="Name on Telegram" type="text" role="combobox" aria-autocomplete="list" aria-expanded={candidates.length > 0} aria-controls="cw-members" aria-activedescendant={active >= 0 ? `cw-member-${active}` : undefined} aria-describedby="cw-search-status" autoComplete="off" autoCapitalize="none" spellCheck={false} value={name} onChange={e => changeName(e.target.value)} onKeyDown={e => {
                   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setActive(a => Math.max(0, Math.min(candidates.length - 1, a + (e.key === 'ArrowDown' ? 1 : -1)))); }
                   if (e.key === 'Escape') { changeName(''); }
-                }} placeholder="Who are you?" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={clearSearch}><CloseRounded /></button>}</div>
+                }} placeholder="Telegram display name" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={clearSearch}><CloseRounded /></button>}</div>
                 <div className="cw-search-results">
                   <div className="cw-picker-results-body">
-                    <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError || (name.trim() && !canSearchWrapped(name) ? wrappedSearchMinimumMessage : '')}</p>
+                    <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError || (name.trim() && !canSearchWrapped(name) ? wrappedSearchMinimumMessage : !name.trim() ? 'Use your public display name. Leave out your @username.' : '')}</p>
                     <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true"><GraphicEqRounded /></span><span className="cw-member-copy"><strong dir="auto" data-has-username={person.username ? "" : undefined}><bdi>{person.name}</bdi>{person.username && <> <bdi dir="ltr">(@{person.username})</bdi></>}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} all time` : 'No music shares'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
                     {error && <p className="cw-error" role="alert">{error}</p>}
                   </div>

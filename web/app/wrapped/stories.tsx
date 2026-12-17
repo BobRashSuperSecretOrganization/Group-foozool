@@ -1,3 +1,4 @@
+import { ProjectLink } from "./project-link";
 import { Portrait } from "./figure/portrait";
 import { RollingStat } from "./rolling-stat";
 import { PersonalMonthChart } from "./personal-month-chart";
@@ -121,7 +122,7 @@ function RecapCard({ data }: { data: WrappedData }) {
   </article>;
 }
 
-const creators = [
+export const creators = [
   {
     name: "Barbod Coliaie",
     photo: "/wrapped/credits/barbod.webp",
@@ -158,6 +159,7 @@ function Credits({ onHome, exporting }: { onHome?: () => void; exporting?: boole
         </div>
       </li>)}
     </ul>
+    {!exporting && <ProjectLink credits />}
     {onHome && !exporting && <button className="cw-credits-home" onClick={onHome}>Return home</button>}
   </div>;
 }

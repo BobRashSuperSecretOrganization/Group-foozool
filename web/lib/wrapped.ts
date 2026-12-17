@@ -90,7 +90,7 @@ export async function findWrapped(query: string, id?: string | null, search = fa
   if (!id && !canSearchWrapped(query)) return { status: "not_found", message: wrappedSearchMinimumMessage };
   const data = await readArchive();
   const value = normalize(query);
-  if (!id && (!value || value.length > 100)) return { status: "not_found", message: "Enter your Telegram name or username (up to 100 characters)." };
+  if (!id && (!value || value.length > 100)) return { status: "not_found", message: "Enter your Telegram display name (up to 100 characters)." };
   const tokens = value.split(/\s+/);
   const byHandle = query.trimStart().startsWith("@");
   const matches = data.people.map(item => ({ item, name: normalize(item.person.name), username: normalize(item.username ?? "") }))
@@ -104,7 +104,7 @@ export async function findWrapped(query: string, id?: string | null, search = fa
       return rank(a) - rank(b) || Number(b.item.sharedCount > 0) - Number(a.item.sharedCount > 0)
         || a.item.person.name.localeCompare(b.item.person.name) || a.item.person.id.localeCompare(b.item.person.id);
     }).map(({ item }) => item);
-  if (!matches.length) return { status: "not_found", message: "No matching members. Try part of your Telegram name or username." };
+  if (!matches.length) return { status: "not_found", message: "No matching members. Try part of your Telegram display name." };
   if (!id && (search || matches.length > 1)) return {
     status: "choose", total: matches.length,
     candidates: matches.slice(0, 20).map(({ person, sharedCount, username }) => ({ ...person, sharedCount, username })),

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useState, type CSSProperties } from
 import FavoriteRounded from "@mui/icons-material/FavoriteRounded";
 import type { GenreSong, WrappedData } from "../../lib/wrapped";
 import { GenreRecord, recordSlices } from "./genre-record";
-import { RankArt } from "./recap-art";
+import { RankArt, coverSource } from "./recap-art";
 import { PlayTrack, useStoryPlayback } from "./story-audio";
 
 const interval = 7000;
@@ -14,7 +14,7 @@ function GenreSongs({ songs }: { songs: GenreSong[] }) {
     <ol>
       {songs.map(({ title, artist, reactions, deezerId }, i) => {
         const cover = <RankArt artist={artist} title={title}
-          catalogUrl={deezerId ? `/api/wrapped/cover?id=${deezerId}` : undefined} />;
+          catalogUrl={coverSource(deezerId)} />;
         return <li key={i}>
           <span className="mix-position" aria-hidden="true">0{i + 1}</span>
           {deezerId ? <PlayTrack id={deezerId} title={title}>{cover}</PlayTrack> : cover}

@@ -109,11 +109,12 @@ with sync_playwright() as p:
     page.get_by_role('button', name='Compusic’s Wrapped').click()
     expect(motion).to_have_attribute('data-motion', 'gathering')
     page.wait_for_timeout(200)
+    # Group data is now requested as soon as the home screen reappears.
+    page.route('**/api/wrapped?group=1', lambda route: route.fulfill(status=503, content_type='application/json', body='{}'))
     page.keyboard.press('Escape')
     expect(page.get_by_role('button', name='Compusic’s Wrapped')).to_be_enabled()
     expect(motion).to_have_attribute('data-motion', 'playing')
     expect(page.locator('.cw-app > [inert]')).to_have_count(0)
-    page.route('**/api/wrapped?group=1', lambda route: route.fulfill(status=503, content_type='application/json', body='{}'))
     page.get_by_role('button', name='Compusic’s Wrapped').click()
     expect(page.locator('.cw-error[role="alert"]')).to_contain_text('Couldn’t load the group’s Wrapped.')
     expect(page.get_by_role('button', name='Compusic’s Wrapped')).to_be_enabled()

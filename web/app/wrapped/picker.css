@@ -244,7 +244,7 @@
     transform: translate(-50%, calc(-50% + var(--art-center))) scale(1);
     transition: transform 360ms cubic-bezier(.2,.7,.2,1);
   }
-  .cw-picker-layout:is(.cw-app[data-keyboard] *, :has(.cw-input input:not(:placeholder-shown))) {
+  .cw-picker-layout:is(.cw-app[data-keyboard] *, :has(.cw-input input:is(:focus, :not(:placeholder-shown)))) {
     --art-gap: var(--cw-compact-padding, 12px);
     --art-height: var(--cw-compact-height, 110px);
     .cw-picker-art { margin-bottom: 4px; }
@@ -275,11 +275,25 @@
   }
 }
 
-@media (pointer: coarse) {
+/* iOS can pan the visual viewport while the software keyboard opens.
+   Keep the picker in that viewport and let only the results scroll. */
+@media (max-width: 700px), (pointer: coarse) {
+  :is(html, body):has(.cw-picker-deck .cw-search-page) {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .cw-app.cw-picker-deck:has(.cw-search-page):not(.cw-cinema) {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--cw-viewport-top, 0px);
+    height: var(--cw-viewport-height, 100dvh);
+    min-height: 0;
+    overflow: clip;
+  }
   /* Match the keyboard's viewport on each resize, without animation lag. */
   .cw-picker-deck .cw-search-page { transition: none; }
   .cw-picker-layout { overflow-anchor: none; }
-  .cw-app[data-keyboard] :is(.cw-picker-layout, .cw-picker-art, .cw-picker-copy h1) {
+  .cw-picker-deck:has(input:focus) :is(.cw-picker-layout, .cw-picker-art, .cw-picker-copy h1) {
     transition: none;
   }
 }

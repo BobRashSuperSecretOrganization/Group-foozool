@@ -5,7 +5,7 @@ import BlurText from "../../components/BlurText";
 import type { WrappedData } from "../../lib/wrapped";
 import { GenrePrint } from "./genre-print";
 import { Portrait } from "./figure/portrait";
-import { RankArt } from "./recap-art";
+import { RankArt, coverSource } from "./recap-art";
 
 export type FirstShareContent = {
   title: string;
@@ -23,16 +23,16 @@ export function FirstShareCard({ content, animate }: { content: FirstShareConten
   const [missingAvatar, setMissingAvatar] = useState(false);
   const [visible, setVisible] = useState(0);
   const [coverReady, setCoverReady] = useState(false);
-  const coverSource = coverUrl ?? (deezerId ? `/api/wrapped/cover?id=${deezerId}` : null);
-  const titleStep = coverSource ? 2 : 1;
+  const cover = coverUrl ?? coverSource(deezerId);
+  const titleStep = cover ? 2 : 1;
   const dateStep = titleStep + (artist ? 2 : 1);
 
   useEffect(() => {
-    if (!animate || visible !== 1 || !coverSource || coverReady) return;
+    if (!animate || visible !== 1 || !cover || coverReady) return;
     // Keep a slow artwork request from holding up the story. RankArt has a printed fallback.
     const timer = window.setTimeout(() => setCoverReady(true), 500);
     return () => window.clearTimeout(timer);
-  }, [animate, visible, coverSource, coverReady]);
+  }, [animate, visible, cover, coverReady]);
 
   const reveal = (text: string, step: number) => <span className="cw-first-share-reveal">
     <span style={{ visibility: animate ? "hidden" : undefined }}>{text}</span>
@@ -46,14 +46,14 @@ export function FirstShareCard({ content, animate }: { content: FirstShareConten
       <h1>{reveal(heading, 0)}</h1>
     </div>
     <div className="liner-body cw-first-share-body">
-      {coverSource && <div className="cw-first-cover" data-genre={genre} aria-hidden="true"
+      {cover && <div className="cw-first-cover" data-genre={genre} aria-hidden="true"
         data-cover-start={!animate || (visible > 0 && coverReady)}
         onLoadCapture={() => setCoverReady(true)} onErrorCapture={() => setCoverReady(true)}
         onAnimationEnd={event => {
           if (visible === 1 && event.target === event.currentTarget) setVisible(titleStep);
         }}>
         <GenrePrint genre={genre} />
-        <RankArt title={title} artist={artist ?? title} imageUrl={coverSource} />
+        <RankArt title={title} artist={artist ?? title} imageUrl={cover} />
       </div>}
       <div className="cw-first-share-details">
         <h2 dir="auto">{reveal(title, titleStep)}</h2>

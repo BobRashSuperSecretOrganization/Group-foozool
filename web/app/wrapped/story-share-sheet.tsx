@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { imagePixels } from "./recap-art";
 import Button from "@mui/material/Button";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import IconButton from "@mui/material/IconButton";
@@ -11,7 +12,40 @@ import IosShareRounded from "@mui/icons-material/IosShareRounded";
 
 type StoryImage = { file: File; url: string; revision: object | undefined };
 const loadRenderer = () => import("modern-screenshot");
-const emptyImage = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+// Capture decoded pixels before the DOM renderer clones the story. In particular,
+// a second request for a catalog redirect can time out even after it was painted.
+async function decodedArtwork(target: HTMLElement, signal: AbortSignal) {
+  const sources = new Map<string, HTMLImageElement>();
+  const images = Array.from(target.querySelectorAll("img"));
+  const ready = Promise.all(images.map(async img => {
+    try {
+      await img.decode();
+    } catch (error) {
+      // RankArt removes genuinely unavailable catalog images and prints initials.
+      if (!img.closest(".rank-art, .cw-first-share-avatar") && target.contains(img)) throw error;
+      await new Promise(requestAnimationFrame);
+      return;
+    }
+    signal.throwIfAborted();
+    if (img.closest(".rank-art")) img.dataset.loaded = "";
+    sources.set(img.currentSrc || img.src, img);
+  }));
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(18000)]);
+  await Promise.race([
+    Promise.all([ready, document.fonts.ready]),
+    new Promise((_, reject) => {
+      deadline.throwIfAborted();
+      deadline.addEventListener("abort", () => reject(deadline.reason), { once: true });
+    }),
+  ]);
+
+  return async (url: string) => {
+    const img = sources.get(url);
+    // Keep the large, already compressed crowd poster in its original format.
+    if (!img || img.classList.contains("cg-poster")) return false;
+    return imagePixels(img);
+  };
+}
 
 export function warmStoryImageRenderer() {
   void loadRenderer().catch(() => {});
@@ -45,22 +79,16 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision }: 
     const { signal } = controller;
 
     async function prepareImage(target: HTMLElement) {
-      const { domToBlob } = await loadRenderer();
+      const [{ domToBlob }, fetchFn] = await Promise.all([loadRenderer(), decodedArtwork(target, signal)]);
       if (signal.aborted) return;
 
-      // The renderer waits for <img> elements before cloning. Bound that wait
-      // and the subsequent fetches so slow catalog art falls back to the print.
       const blob = await domToBlob(target, {
         scale: 2,
-        timeout: 1200,
-        fetch: { placeholderImage: emptyImage, requestInit: { cache: "force-cache" } },
+        timeout: 18000,
+        fetchFn,
+        fetch: { requestInit: { cache: "force-cache", signal } },
         features: { copyScrollbar: false },
-        filter: child => {
-          if (child instanceof HTMLImageElement && child.closest(".rank-art, .cw-first-share-avatar")) {
-            return child.complete && child.naturalWidth > 0;
-          }
-          return !(child instanceof Element && child.matches(".cw-reel-display"));
-        },
+        filter: child => !(child instanceof Element && child.matches(".cw-reel-display")),
         onCloneNode: () => signal.throwIfAborted(),
         onEmbedNode: () => signal.throwIfAborted(),
       });
@@ -70,7 +98,8 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision }: 
       setImage({ file, url: URL.createObjectURL(file), revision });
     }
 
-    void prepareImage(node).catch(() => {
+    void prepareImage(node).catch((reason) => {
+      if (!signal.aborted) console.warn("Story image generation failed", reason);
       if (!signal.aborted) setError("Couldn’t create the image. Try again.");
     });
     return () => controller.abort();
@@ -101,7 +130,7 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision }: 
 
   return <>
     {open && !image && <div className="cw-share-export-stage" aria-hidden="true" inert>
-      <div ref={stage}>{artwork}</div>
+      <div ref={stage} key={attempt}>{artwork}</div>
     </div>}
     <SwipeableDrawer anchor="bottom" open={open} onClose={closeSheet} onOpen={() => {}}
       disableSwipeToOpen disableDiscovery ModalProps={{ keepMounted: false }}

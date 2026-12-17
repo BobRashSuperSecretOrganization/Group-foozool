@@ -4,7 +4,7 @@ import { useState, type CSSProperties } from "react";
 import BlurText from "../../components/BlurText";
 import { GenrePrint, genrePrint } from "./genre-print";
 import { Portrait } from "./figure/portrait";
-import { RankArt } from "./recap-art";
+import { RankArt, coverSource, artistSource } from "./recap-art";
 import { RollingStat } from "./rolling-stat";
 import { PlayTrack } from "./story-audio";
 
@@ -46,8 +46,8 @@ export function RankingCard({ content, animate, staticArtwork = false }: {
           const step = index + 1;
           const ready = !animate || phase >= step;
           const catalogUrl = imageUrl ? undefined : artist
-            ? deezerId ? `/api/wrapped/cover?id=${deezerId}` : undefined
-            : people ? undefined : `/api/wrapped/artist-image?name=${encodeURIComponent(name)}`;
+            ? coverSource(deezerId)
+            : people ? undefined : artistSource(name);
           const art = people && portrait !== undefined ? <Portrait slot={portrait} /> : <RankArt artist={artist ?? name} title={artist ? name : undefined}
             imageUrl={imageUrl} catalogUrl={catalogUrl} blurLoading={!people && !staticArtwork} />;
           const unit = kind === "artists" ? count === 1 ? "share" : "shares" : count === 1 ? "reaction" : "reactions";
