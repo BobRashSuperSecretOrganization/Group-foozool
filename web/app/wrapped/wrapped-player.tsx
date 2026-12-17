@@ -679,12 +679,13 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     : chapterId === 'first-share' ? 'hit'
     : chapterId === 'top-reactors' ? 'given'
     : chapterId === 'top-receivers' ? 'received'
+    : chapterId === 'credits' ? 'recap'
     : chapterId ?? 'welcome';
   const artworkId = lead ? `lead-${chapterArtwork}` : chapterArtwork;
   const waitingForBackground = entering || (!reducedMotion && !backgroundFailed && readyBackground !== storyId);
   const animateStoryText = !waitingForBackground && !reducedMotion;
   const revealPickerTitle = !reducedMotion && pickerEntranceStarted;
-  const feature = Boolean(ranking || membership) || chapterId === 'welcome' || chapterId === 'membership' || chapterId === 'shares' || chapterId === 'standout'
+  const feature = Boolean(ranking || membership) || chapterId === 'welcome' || chapterId === 'membership' || chapterId === 'shares' || chapterId === 'standout' || chapterId === 'credits'
     || (chapterId === 'received' && data?.scope === 'group');
   const layoutClass = `liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story?.id}${membership && story?.id !== 'membership' ? ' liner-membership' : ''}`;
   function renderStory(animate: boolean, waiting: boolean, exporting = false) {

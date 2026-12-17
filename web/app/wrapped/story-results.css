@@ -170,3 +170,67 @@
 .cw-deck .liner-recap .cw-recap-stats .cw-reel { font-size: min(1em, calc(195cqi / var(--reel-characters))); filter: none; }
 .cw-deck .liner-recap .cw-recap-picks dd { font-size: clamp(17px, 6cqi, 30px); letter-spacing: -.035em; }
 .cw-deck .liner-recap .cw-recap > .cw-recap-label { padding-top: 3cqi; border-top: 2px solid; }
+
+.cw-deck .liner-credits {
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 780px);
+  gap: clamp(20px, 5dvh, 48px);
+  text-align: center;
+}
+.cw-credits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 3cqi, 24px);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.cw-credits > li {
+  --credit-ink: #ffda53;
+  padding: clamp(10px, 3cqi, 24px);
+  border: 2px solid #14111b;
+  background: #fff1d2;
+  color: #14111b;
+  box-shadow: 3px 4px #14111b, 5px 6px var(--credit-ink);
+}
+.cw-credits > li + li { --credit-ink: #ff97cd; }
+.cw-credits img {
+  display: block;
+  width: min(100%, 150px, 25dvh);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  margin: 0 auto 14px;
+  border: 2px solid #14111b;
+  border-radius: 50%;
+  box-shadow: 3px 3px var(--credit-ink);
+}
+.cw-deck .liner-credits .cw-credits h2 {
+  margin-bottom: 10px;
+  color: inherit;
+  font-size: clamp(16px, 4.2cqi, 28px);
+  line-height: 1.1;
+}
+.cw-credit-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+}
+.cw-credit-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: #41354a;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.cw-credit-links a:focus-visible { outline: 2px solid #41354a; outline-offset: 3px; }
+.cw-share-artwork .cw-credits img { width: min(100%, 150px); }
+.cw-credits-wrap { display: grid; justify-items: center; gap: clamp(12px, 2.5dvh, 22px); }
+.cw-deck .liner-credits .liner-heading h1 { white-space: nowrap; font-size: clamp(27px, 6.8cqi, 54px); letter-spacing: -.055em; }
+.cw-credit-links a { justify-content: center; width: 36px; min-height: 36px; border-radius: 50%; text-decoration: none; }
+.cw-credit-links svg { width: 19px; height: 19px; }
+.cw-credits-home { min-height: 44px; padding: 0 24px; border: 2px solid #14111b; border-radius: 999px; background: #ffda53; color: #14111b; font: 700 15px var(--font-allo), sans-serif; cursor: pointer; }

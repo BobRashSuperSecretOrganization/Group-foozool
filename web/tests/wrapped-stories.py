@@ -96,7 +96,7 @@ with sync_playwright() as p:
 
     progress = page.get_by_role("navigation", name="Stories").get_by_role("button")
     original_canvas = canvas.element_handle()
-    transition = progress.last.evaluate("""button => new Promise(resolve => {
+    transition = progress.nth(-2).evaluate("""button => new Promise(resolve => {
       const frames = [];
       const background = document.querySelector('.liner-background');
       const content = document.querySelector('.liner-layout');
@@ -268,10 +268,15 @@ with sync_playwright() as p:
     expect(page.get_by_role("button", name="Zoom in")).to_be_visible()
     page.get_by_role("button", name="Zoom in").click()
     expect(page.locator(".cg-crowd")).to_have_attribute("data-zoom", "true")
-    progress.last.click()
+    progress.nth(-2).click()
     expect(page.get_by_role("heading", name=group["person"]["name"], exact=True)).to_be_visible()
     assert "/rive/recap-stories/recap.webp" in poster.evaluate("el => getComputedStyle(el).backgroundImage")
     assert page.request.get(f"{url}/rive/recap-stories/recap.webp").ok
+
+    progress.last.click()
+    expect(page.get_by_role("heading", name="Brought to you by")).to_be_visible()
+    expect(page.get_by_role("link", name="Kiyarash N. Farahani on Telegram")).to_have_attribute("href", "https://t.me/KiyarashNF")
+    expect(page.get_by_role("link", name="Barbod Coliaie on GitHub")).to_have_attribute("href", "https://github.com/barbodak")
 
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Get your wrapped").click()
@@ -289,7 +294,7 @@ with sync_playwright() as p:
     progress.nth(6).click()
     expect(reel.locator(".cw-reel-value")).to_have_text(re.compile(r"^\d[\d,]*$"))
     expect(reel.locator(".cw-reel-display")).to_be_hidden()
-    progress.last.click()
+    progress.nth(-2).click()
     stage = page.locator(".cg-stage")
     expect(stage).to_be_enabled(timeout=12000)
     for _ in range(4):
