@@ -141,11 +141,15 @@ export function FigureCard({ data, previous, onPose }: {
   </article>;
 }
 
-export function PersonalCard({ pose, edit, share }: { pose: Pose; edit?: () => void; share?: () => void }) {
+export function PersonalCard({ pose, edit, share, exporting = false }: {
+  pose: Pose; edit?: () => void; share?: () => void; exporting?: boolean;
+}) {
   const { data, image, remix } = pose;
   const top = topGenres(profile(data));
   const genre = remix || top[0];
   const color = genrePrint(genre).paper;
+  // The SVG snapshot can apply browser heading defaults when it lays out the clone.
+  const Name = exporting ? "div" : "h1";
   return <div className="cg-finish">
     <article className="cg-ticket" style={{ "--cg-ink": color } as CSSProperties}>
       <header>
@@ -155,8 +159,8 @@ export function PersonalCard({ pose, edit, share }: { pose: Pose; edit?: () => v
         <GenrePrint genre={genre} />
         <div className="cg-scene">{image ? <img src={image} alt="" /> : <Portrait slot={data.figure!.slot} full />}</div>
       </div>
-      <section>
-        <h1 dir="auto">{data.person.name}</h1>
+      <section className="cg-identity">
+        <Name className="cg-name" dir="auto">{data.person.name}</Name>
         {data.persona && <strong>{data.persona.title}</strong>}
         {remix ? <span>{remix} remix</span> : <span>{top.join(" · ")}</span>}
       </section>

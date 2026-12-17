@@ -119,7 +119,7 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   width: 540px;
   min-height: 960px;
   padding: 36px 36px 44px;
@@ -132,7 +132,7 @@
 .cw-share-artwork-brand .cw-logo { width: 38px; height: 38px; }
 .cw-deck .cw-share-artwork .liner-layout {
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto;
+  grid-template-rows: max-content max-content;
   grid-template-areas: 'heading' 'body';
   align-content: center;
   width: 100%;
@@ -140,8 +140,11 @@
   padding: 26px 0 0;
   overflow: visible;
 }
+.cw-deck .cw-share-artwork .liner-layout.liner-lead { grid-template: "heading" auto / minmax(0, 1fr); }
 .cw-deck .cw-share-artwork .liner-layout.liner-recap { grid-template: 'body' auto / minmax(0, 1fr); }
-.cw-deck .cw-share-artwork .liner-heading h1 { font-size: 58px; }
+.cw-deck .cw-share-artwork .liner-heading h1:not(.cw-calendar) { font-size: 58px; line-height: 1.08; }
+.cw-deck .cw-share-artwork .liner-membership .liner-heading { width: 86%; }
+.cw-deck .cw-share-artwork .liner-membership .cw-number { font-size: 39cqi; }
 .cw-deck .cw-share-artwork .cw-number { font-size: 98px; }
 .cw-deck .cw-share-artwork .liner-body h2 { font-size: 36px; }
 .cw-deck .cw-share-artwork .liner-body p { font-size: 19px; }
@@ -160,8 +163,10 @@
   transform: none !important;
 }
 .cw-share-artwork .cw-first-share-sender { justify-content: center; }
+.cw-deck .cw-share-artwork .rank-art:has(img[data-loaded]) > :is(i, b) { visibility: visible; }
 .cw-share-artwork .cw-play-icon,
-.cw-share-artwork .cw-play-track:not(.cw-play-cover) { display: none; }
+.cw-share-artwork .cw-reel-display,
+.cw-deck .cw-share-artwork .cw-play-track:not(.cw-play-cover) { display: none; }
 .cw-share-artwork :is(*, *::before, *::after) { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .cw-deck .cw-story-toolbar > .cw-story-share,
@@ -171,23 +176,24 @@
 
 /* The shared image is portrait even when the player is on a wide screen. */
 .cw-deck .cw-share-artwork .liner-genres {
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  height: 100%;
+  grid-template: auto / minmax(0, 1fr);
+  container-type: inline-size;
 }
 .cw-share-artwork .genre-mix {
   --art: 54px;
-  height: 100%;
+  min-height: 0;
   padding: 0;
-  grid-template: "info" auto "record" minmax(0, 1fr) "tracks" auto / minmax(0, 1fr);
+  grid-template: "info" auto "record" auto "tracks" auto / minmax(0, 1fr);
   gap: 20px;
 }
 .cw-share-artwork .mix-result { display: block; margin: 0; font-size: 78px; text-align: center; }
-.cw-share-artwork .mix-result h1 { justify-content: center; height: 84px; max-width: none; }
+.cw-share-artwork .mix-result h1 { display: block; min-height: 0; max-width: none; overflow-wrap: anywhere; }
 .cw-share-artwork .mix-result > span:first-of-type { margin-top: 6px; font-size: 18px; }
-.cw-share-artwork .mix-turntable { height: auto; align-self: stretch; margin-top: 24px; }
+.cw-share-artwork .mix-turntable { width: 94%; aspect-ratio: 1; height: auto; margin: 20px auto 0; }
 .cw-share-artwork .mix-disc { transform: rotate(90deg); }
 .cw-share-artwork :is(.mix-label, .mix-sticker) { transform: rotate(-90deg); }
-.cw-share-artwork .mix-needle { transform: rotate(90deg); left: 44.5%; top: -7%; }
+.cw-share-artwork .mix-turntable .mix-needle { transform: rotate(90deg); left: 44.5%; top: -7%; }
+.cw-share-artwork .mix-tracks .rank-art { width: var(--art); height: var(--art); }
 .cw-share-artwork .mix-tracks li { padding-block: 6px; gap: 12px; }
 .cw-share-artwork .mix-track-title strong { font-size: 19px; }
 .cw-share-artwork .mix-track-title span { font-size: 15px; }
