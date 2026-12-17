@@ -191,7 +191,6 @@
   .cw-deck .liner-notes .liner-heading h1 { font-size: clamp(44px, 6.15vw, 112px); }
 }
 
-.liner-notice { position: fixed; z-index: 3; inset: auto var(--gutter) max(16px, env(safe-area-inset-bottom)) auto; padding: 10px 16px; background: var(--ink); color: #151115; font-size: 14px; }
 
 .cw-deck .cw-ranking { margin: 0; border-top: 1px solid var(--rule); }
 .cw-deck .cw-ranking li { padding: clamp(9px, 1.4vh, 18px) 0; gap: clamp(9px, 1.15vw, 19px); border-bottom: 1px solid var(--rule); }

@@ -50,6 +50,7 @@ function FirstShareCover({ source, start, animate }: { source: string; start: bo
 export function FirstShareCard({ content, animate }: { content: FirstShareContent; animate: boolean }) {
   const { title, artist, date, deezerId, coverUrl, heading = "Your first song.", sender } = content;
   const [missingAvatar, setMissingAvatar] = useState(false);
+  const [missingCover, setMissingCover] = useState(false);
   const [visible, setVisible] = useState(0);
   const advance = () => setVisible(step => step + 1);
   const reveal = (text: string, step: number) => <span className="cw-first-share-reveal">
@@ -66,7 +67,11 @@ export function FirstShareCard({ content, animate }: { content: FirstShareConten
       <h1>{reveal(heading, 0)}</h1>
     </div>
     <div className="liner-body cw-first-share-body">
-      {coverSource && <FirstShareCover source={coverSource} animate={animate} start={detailVisible} />}
+      {coverSource && (animate
+        ? <FirstShareCover source={coverSource} animate start={detailVisible} />
+        : !missingCover && <div className="cw-first-cover" aria-hidden="true">
+          <img src={coverSource} alt="" className="cw-first-cover-poster" onError={() => setMissingCover(true)} />
+        </div>)}
       <div className="cw-first-share-details">
         <h2 dir="auto">{reveal(title, 1)}</h2>
         {artist && <p dir="auto">{reveal(artist, 2)}</p>}

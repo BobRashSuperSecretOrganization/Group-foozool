@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
+import IconButton from "@mui/material/IconButton";
 import IosShareRounded from "@mui/icons-material/IosShareRounded";
 import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import BlurText from "../../components/BlurText";
@@ -23,7 +24,9 @@ import { PickerCopy } from "./picker-copy";
 import { playStoryOutro, storyMotionEnabled, waitForStorySplice } from "./story-transition";
 import "./wrapped.css";
 import "./recap.css";
+import { StoryShareSheet } from "./story-share-sheet";
 import "./picker.css";
+import "./story-share.css";
 
 const count = (n: number) => n.toLocaleString();
 type HeadingBlur = {
@@ -154,7 +157,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const total = previewStories.length || stories.length;
   const progressStories = previewStory?.group.stories ?? stories;
   const progressStart = previewStory?.group.start ?? 0;
-  const [notice, setNotice] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const deck = useRef<HTMLElement>(null);
   const storyContent = useRef<HTMLDivElement>(null);
@@ -264,7 +267,6 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     if (data && !entering && !preview) deck.current?.focus({ preventScroll: true });
   }, [data, entering, preview]);
   useLayoutEffect(() => {
-    setNotice('');
     if (storyContent.current) storyContent.current.scrollTop = 0;
   }, [step, data]);
   useLayoutEffect(() => {
@@ -274,7 +276,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     return Array.from(storyContent.current?.children ?? []);
   }
   function goToStory(index: number) {
-    if (entering || closingStory.current || !total) return;
+    if (shareOpen || entering || closingStory.current || !total) return;
     const target = Math.max(0, Math.min(total - 1, index));
     if (storyNavigation.current) {
       storyNavigation.current.target = target;
@@ -327,11 +329,11 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     setLeaving(false);
     setBackgroundFailed(false);
     setRecapBuffer(undefined);
-    selection.current?.abort(); setEntering(false); setLoading(false); setData(null); setNotice('');
+    selection.current?.abort(); setEntering(false); setLoading(false); setData(null);
     if (screen === 'search') setTimeout(focusSearchAfterEntrance, 0);
   }
   useEffect(() => {
-    if (!data) return;
+    if (!data || shareOpen) return;
     function key(e: KeyboardEvent) {
       if (e.target instanceof HTMLSelectElement) return;
       if (entering) { if (e.key === 'Escape') close(); return; }
@@ -340,7 +342,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       if (e.key === 'Escape' && !preview) close();
     }
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-  }, [data, total, entering, step, preview]);
+  }, [data, total, entering, step, preview, shareOpen]);
   async function enterFromPicker(wrapped: Wrapped, signal: AbortSignal, artwork: { buffer?: ArrayBuffer; fallback: boolean }) {
     await fadePersonalLoading(signal);
     if (signal.aborted) return;
@@ -541,7 +543,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     setPickerEntranceStarted(false);
     setTransitionFrame(null);
     setArtworkVersion(version => version + 1);
-    setScreen('home'); setError(''); setNotice('');
+    setScreen('home'); setError('');
   }
   async function groupWrapped() {
     selection.current?.abort();
@@ -570,15 +572,6 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     if (matchMedia('(width <= 700px), (pointer: coarse)').matches) input.current?.blur();
     else input.current?.focus();
     changeName('');
-  }
-  async function share() {
-    if (!data) return;
-    const text = story && "share" in story ? story.share : undefined;
-    if (!text) return;
-    try {
-      if (navigator.share) await navigator.share({ title: "Compusic Wrapped · All Time", text });
-      else { await navigator.clipboard.writeText(text); setNotice(step === total - 1 ? 'Recap copied.' : 'Story copied.'); }
-    } catch (e) { if ((e as Error).name !== 'AbortError') setNotice('Sharing isn’t available here. Try again in your browser.'); }
   }
   const lead = story && "leadsTo" in story ? story : null;
   const result = story && "share" in story ? story : null;
@@ -611,6 +604,22 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const revealPickerTitle = !reducedMotion && pickerEntranceStarted;
   const feature = Boolean(ranking || membership) || chapterId === 'welcome' || chapterId === 'membership' || chapterId === 'shares' || chapterId === 'standout'
     || (chapterId === 'received' && data?.scope === 'group');
+  const layoutClass = `liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story?.id}${membership && story?.id !== 'membership' ? ' liner-membership' : ''}`;
+  function renderStory(animate: boolean, waiting: boolean) {
+    if (membership) return <MembershipCard key={`${storyId}-${animate}`} content={membership} animate={animate} />;
+    if (firstShare) return !waiting && <FirstShareCard key={`${storyId}-${animate}`} content={firstShare} animate={animate} />;
+    if (ranking) return !waiting && <RankingCard key={`${storyId}-${animate}`} content={ranking} animate={animate} />;
+    return <>
+      {(storyLines || standardResult?.title) && <div className="liner-heading" key={'heading-' + storyId}>
+        {storyLines ? <StoryHeading lines={storyLines}
+          className={lead ? 'liner-beat' : result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
+          settings={{ ...defaultHeadingBlur, ...storyHeadingBlur[data?.scope ?? 'personal'][story?.id ?? ''] }}
+          animate={animate} />
+          : <h1 className="liner-stat-heading">{standardResult?.title}</h1>}
+      </div>}
+      {standardResult?.body && <div className="liner-body" key={'body-' + storyId}>{standardResult.body}</div>}
+    </>;
+  }
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${pendingPerson ? ' cw-preparing' : ''}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     {!preview && <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />}
@@ -632,7 +641,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       onPointerDown={event => {
         if (!event.isPrimary) return;
         pointer.current = null;
-        if (!data || entering || event.button !== 0 || (event.target as Element).closest('button, a, label, select')) return;
+        if (!data || shareOpen || entering || event.button !== 0 || (event.target as Element).closest('button, a, label, select')) return;
         pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
       }}
       onPointerCancel={() => { pointer.current = null; }}
@@ -678,23 +687,24 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
         <header className="cw-story-toolbar">
           <a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a>
           {!entering && <NowPlaying />}
-          {!preview && result && result.id !== 'welcome' && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
+          <IconButton className="cw-story-share" aria-label="Share this story" aria-haspopup="dialog"
+            disabled={entering || leaving}
+            onClick={() => { if (!storyNavigation.current) setShareOpen(true); }}>
+            <IosShareRounded />
+          </IconButton>
         </header>
-        <div ref={storyContent} className={`cw-story-content liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}${membership && story.id !== 'membership' ? ' liner-membership' : ''}`} data-paused={waitingForBackground} aria-live="polite">
-          {membership ? <MembershipCard key={`${storyId}-${animateStoryText}`} content={membership} animate={animateStoryText} />
-            : firstShare ? !waitingForBackground && <FirstShareCard key={`${storyId}-${animateStoryText}`} content={firstShare} animate={animateStoryText} />
-              : ranking ? !waitingForBackground && <RankingCard key={`${storyId}-${animateStoryText}`} content={ranking} animate={animateStoryText} /> : <>
-            {(storyLines || standardResult?.title) && <div className="liner-heading" key={'heading-' + storyId}>
-              {storyLines ? <StoryHeading lines={storyLines}
-                className={lead ? 'liner-beat' : result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}
-                settings={{ ...defaultHeadingBlur, ...storyHeadingBlur[data.scope ?? 'personal'][story.id] }}
-                animate={animateStoryText} />
-                : <h1 className="liner-stat-heading">{standardResult?.title}</h1>}
-            </div>}
-            {standardResult?.body && <div className="liner-body" key={'body-' + storyId}>{standardResult.body}</div>}
-          </>}
+        <div ref={storyContent} className={`cw-story-content ${layoutClass}`} data-paused={waitingForBackground} aria-live="polite">
+          {renderStory(animateStoryText, waitingForBackground)}
         </div>
-        {notice && <p className="liner-notice" role="status">{notice}</p>}
+        <StoryShareSheet open={shareOpen} onClose={() => setShareOpen(false)}
+          filename={`compusic-${data.scope === 'group' ? 'group-' : ''}${story.id}.png`}
+          artwork={<div className={`cw-share-artwork story-${chapterId}`}>
+            <div className="liner-background">
+              <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(artworkId)}")` }} />
+            </div>
+            <div className="cw-share-artwork-brand"><Logo /><span>Compusic</span></div>
+            <div className={layoutClass}>{renderStory(false, false)}</div>
+          </div>} />
       </> : pendingPerson ? <PersonalLoading name={pendingPerson.name} onCancel={cancelLookup} /> : screen === 'home' ? <div className="cw-entry-content">
         <header className="cw-home-header">
           <div className="cw-home-brand"><Logo large /><span>Compusic</span></div>
