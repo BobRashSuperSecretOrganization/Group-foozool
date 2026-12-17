@@ -62,8 +62,7 @@
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.cw-deck .cw-number .cw-reel-display { vertical-align: top; mask-image: none; }
-.cw-number .cw-reel-display::after { display: none; }
+.cw-deck .cw-number .cw-reel-display { vertical-align: top; }
 .cw-number .cw-reel-strip > span { height: 1.12em; }
 .cw-number .cw-reel-digit { text-align: center; }
 .cw-deck .liner-shares .liner-body h2, .cw-deck .liner-received:not(.liner-notes) .liner-body h2 {
