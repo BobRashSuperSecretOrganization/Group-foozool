@@ -208,9 +208,10 @@
     justify-content: flex-start;
     align-items: center;
     gap: 0;
-    padding-block: clamp(12px, calc((var(--cw-viewport-height, 100svh) - 670px) / 2), 90px) 0;
+    --art-gap: clamp(12px, calc((var(--cw-viewport-height, 100svh) - 670px) / 2), 90px);
+    --art-height: min(36svh, 300px);
+    padding-block: 0;
     text-align: center;
-    transition: padding-top 360ms cubic-bezier(.2,.7,.2,1);
   }
   .cw-picker-copy { display: contents; }
   .cw-picker-deck .cw-picker-copy h1 {
@@ -228,24 +229,27 @@
     order: 0;
     flex: 0 0 auto;
     width: min(88vw, 340px);
-    height: min(36svh, 300px);
+    height: calc(var(--art-height) + var(--art-gap));
     aspect-ratio: auto;
     margin-bottom: 12px;
     transition: height 360ms cubic-bezier(.2,.7,.2,1), margin-bottom 360ms cubic-bezier(.2,.7,.2,1);
   }
-  /* The Rive surface keeps its dimensions while the keyboard opens. */
+  /* The layout can collapse immediately above the keyboard. Move the portrait
+     center in the same transform as its scale so the canvas never jumps. */
   .cw-picker-art > .cw-people-motion, .cw-picker-art > .cw-people-poster {
     inset: auto;
-    top: 50%; left: 50%;
+    top: 0; left: 50%;
     width: 100%; height: auto; aspect-ratio: 1;
-    transform: translate(-50%, -50%) scale(1);
+    --art-center: calc(var(--art-gap) + var(--art-height) / 2);
+    transform: translate(-50%, calc(-50% + var(--art-center))) scale(1);
     transition: transform 360ms cubic-bezier(.2,.7,.2,1);
   }
   .cw-picker-layout:is(.cw-app[data-keyboard] *, :has(.cw-input input:not(:placeholder-shown))) {
-    padding-top: var(--cw-compact-padding, 12px);
-    .cw-picker-art { height: var(--cw-compact-height, 110px); margin-bottom: 4px; }
+    --art-gap: var(--cw-compact-padding, 12px);
+    --art-height: var(--cw-compact-height, 110px);
+    .cw-picker-art { margin-bottom: 4px; }
     .cw-picker-art > :is(.cw-people-motion, .cw-people-poster) {
-      transform: translate(calc(-50% + 27vw), -50%) scale(var(--cw-compact-scale, .46));
+      transform: translate(calc(-50% + 27vw), calc(-50% + var(--art-center))) scale(var(--cw-compact-scale, .46));
     }
     .cw-picker-copy h1 {
       width: 60%;
