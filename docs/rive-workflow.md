@@ -70,20 +70,29 @@ visual-viewport contraction and check stable backing dimensions, aligned
 panes without overlap, intermediate scales, continuous movement, and return
 to the centered layout. This emulation is not a physical-device keyboard test.
 
-**The nine portraits are sample photos, not member identities or rankings.**
-`design/rive/wrapped-people/assets/sources.json` records their URLs and the
-runtime export hashes. Replace `portrait-1.jpg` through `portrait-9.jpg` with
-approved, square member images, adjust image scales if the dimensions differ
-from 128 × 128, re-export, and recapture the poster. No remote image requests
-are needed during playback. The vector circles, orbits, stars, and gradients
-were authored by hand; no Quiver generation or agent credits were used.
+The editable scene uses nine sample photos as placeholders. The shipped
+constellation uses Comp Guy portraits. Their order is decorative. The
+studio import replaces the embedded 128 × 128 JPEGs while preserving the
+animation. The export hashes in `design/rive/wrapped-people/assets/sources.json`
+refer to the original sample scene.
 
-The current 67,250-byte export's manifest begins at offset 110. Its watermark
-section has version 1, enabled flag at offset 120, and splash artboard index 3.
-The enabled flag was cleared following the existing home export workflow; the
-original is preserved under the ignored `build/` directory. Exact hashes are
-in `assets/sources.json`. As with the home scene, inspect each new export
-independently rather than reusing a byte offset.
+### Refresh the Wrapped figures
+
+1. Generate profiles, portraits, full figures and the crowd poster for the
+   current archive in the local Figure Studio (`feat/character-studio`).
+   Keep the same private studio key across editions.
+2. From `web`, run `node scripts/import-figures.mjs /path/to/studio/.cache`.
+   Run this again after exporting the editable Rive scene. The importer
+   checks for a unique profile match per listener and expects 420 slots in
+   this edition. Only the derived figure settings and the anonymous artwork
+   belong in the app. Keep the studio cache and the private key local.
+3. Recapture the transparent picker canvas after its entrance animation for
+   `public/rive/wrapped-people-still.png`. Verify reduced motion as well as
+   playback. The importer expects the current scene's JPEG encoding and
+   length fields. Inspect a new scene before using it.
+4. Run the Wrapped story and member search tests. If the archive hash
+   changes, the server falls back to the original recap and omits portrait
+   assignments until the matching edition is imported.
 
 Preview the editable scene with `rive design/rive/wrapped-people`.
 Run `.venv/bin/python web/tests/wrapped-people.py` against the running app to

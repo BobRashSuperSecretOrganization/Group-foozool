@@ -1,14 +1,18 @@
+import { createHash } from "node:crypto";
+import edition from "./figure-edition.json" with { type: "json" };
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { canSearchWrapped, wrappedSearchMinimumMessage } from "./wrapped-search.mjs";
 
-export type WrappedPerson = { id: string; name: string; sharedCount?: number; username?: string };
+export type WrappedPerson = { id: string; name: string; portrait?: number; sharedCount?: number; username?: string };
 type ReactionLeader = WrappedPerson & { count: number };
 
 export type GenreSong = { genre?: string; title: string; artist: string; count: number; reactions: number; deezerId?: number };
 
 export type WrappedData = {
   scope?: "group";
+  figure?: { slot: number; genes: number[]; night: number };
+  crowd?: boolean;
   memberCount?: number;
   reactionLeaders?: { reactors: ReactionLeader[]; receivers: ReactionLeader[] };
   membership: { date: string; source: "joined" | "first_activity"; days: number } | null;
@@ -50,11 +54,38 @@ export const normalize = (value: string) => value.normalize("NFKD").toLowerCase(
   .replace(/[يى]/g, "ی").replace(/ك/g, "ک")
   .replace(/[\p{M}\p{Cf}]/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+// Listener numbers can be reassigned on a fresh archive build. Never attach
+// a previous edition's portraits to new people, even when counts match.
+async function readArchive() {
+  const raw = await readFile(path.join(process.cwd(), "data/runtime/wrapped-all-time.json"));
+  const archive = JSON.parse(raw.toString("utf8")) as {
+    people: (WrappedData & { username?: string })[]; group?: WrappedData; cutoff: string | null;
+  };
+  if (createHash("sha256").update(raw).digest("hex") !== edition.sha256) return archive;
+  const members: Record<string, WrappedData["figure"]> = edition.members;
+  function portrait(person: WrappedPerson) {
+    person.portrait = members[person.id]?.slot;
+  }
+  for (const item of archive.people) {
+    item.figure = members[item.person.id];
+    portrait(item.person);
+    item.reactionPeople?.received.forEach(portrait);
+    item.reactionPeople?.given.forEach(portrait);
+    if (item.twin) portrait(item.twin.person);
+  }
+  const group = archive.group;
+  if (group) {
+    group.crowd = true;
+    group.reactionLeaders?.reactors.forEach(portrait);
+    group.reactionLeaders?.receivers.forEach(portrait);
+    if (group.firstShare?.sender) portrait(group.firstShare.sender);
+  }
+  return archive;
+}
+
 export async function findWrapped(query: string, id?: string | null, search = false): Promise<WrappedResponse> {
   if (!id && !canSearchWrapped(query)) return { status: "not_found", message: wrappedSearchMinimumMessage };
-  const data = JSON.parse(await readFile(path.join(process.cwd(), "data/runtime/wrapped-all-time.json"), "utf8")) as {
-    people: (WrappedData & { username?: string })[]; cutoff: string | null;
-  };
+  const data = await readArchive();
   const value = normalize(query);
   if (!id && (!value || value.length > 100)) return { status: "not_found", message: "Enter your Telegram name or username (up to 100 characters)." };
   const tokens = value.split(/\s+/);
@@ -81,7 +112,7 @@ export async function findWrapped(query: string, id?: string | null, search = fa
 }
 
 export async function findGroupWrapped(): Promise<WrappedResponse> {
-  const data = JSON.parse(await readFile(path.join(process.cwd(), "data/runtime/wrapped-all-time.json"), "utf8")) as { group?: WrappedData };
+  const data = await readArchive();
   if (!data.group) throw new Error('Group Wrapped artifact is missing');
   return { status: "ok", wrapped: data.group };
 }

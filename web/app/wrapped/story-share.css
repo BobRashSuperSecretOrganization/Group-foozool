@@ -185,3 +185,13 @@
 .cw-share-artwork .mix-tracks li { padding-block: 6px; gap: 12px; }
 .cw-share-artwork .mix-track-title strong { font-size: 19px; }
 .cw-share-artwork .mix-track-title span { font-size: 15px; }
+
+/* WebKit can lose text clipping when the share sheet rasterizes its SVG.
+   Keep the ink color and silhouette legible in exported story headings. */
+.cw-deck .cw-share-artwork .liner-heading :is(.liner-beat, .liner-title-line):last-child,
+.cw-deck .cw-share-artwork .liner-heading h1.cw-ranked-text:not(:has(span)),
+.cw-deck .cw-share-artwork .liner-heading .cw-first-share-reveal:only-child > span:only-child,
+.cw-deck .cw-share-artwork .cw-reel-value {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}

@@ -17,6 +17,8 @@ import { createStories, storyTrack } from "./stories";
 import { MembershipCard } from "./membership-card";
 import { FirstShareCard } from "./first-share-card";
 import { GenreMix } from "./genre-mix";
+import { FigureCard, PersonalCard, Crowd, type Pose } from "./figure/card";
+import { Portrait } from "./figure/portrait";
 import { RankingCard } from "./ranking-card";
 import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
 import { recapArtwork, storyPoster } from "./story-assets";
@@ -30,6 +32,7 @@ import "./picker.css";
 import "./genre-mix.css";
 import "./story-print.css";
 import "./story-share.css";
+import "./figure/figure.css";
 
 const count = (n: number) => n.toLocaleString();
 type HeadingBlur = {
@@ -161,6 +164,10 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const total = previewStories.length || stories.length;
   const progressStories = previewStory?.group.stories ?? stories;
   const progressStart = previewStory?.group.start ?? 0;
+  const [pose, setPose] = useState<Pose>();
+  const [editing, setEditing] = useState(false);
+  const personalFinale = story?.id === "recap" && Boolean(data?.figure);
+  const currentPose = pose?.data === data ? pose : undefined;
   const [shareOpen, setShareOpen] = useState(false);
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const deck = useRef<HTMLElement>(null);
@@ -393,6 +400,8 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       setPickerEntranceStarted(false);
       setRecapBuffer(artwork.buffer);
       setBackgroundFailed(artwork.fallback);
+      setPose(undefined);
+      setEditing(false);
       setData(wrapped);
       setStep(0);
     });
@@ -638,7 +647,8 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const ranking = result && 'ranking' in result ? result.ranking : null;
   const standardResult = result && 'title' in result ? result : null;
   const storyLines = lead?.beats ?? (typeof standardResult?.title === 'string' ? standardResult.title.split('\n') : null);
-  const chapterArtwork = chapterId === 'membership' ? 'chapters'
+  const chapterArtwork = chapterId === 'crowd' ? 'welcome'
+    : chapterId === 'membership' ? 'chapters'
     : chapterId === 'first-share' ? 'hit'
     : chapterId === 'top-reactors' ? 'given'
     : chapterId === 'top-receivers' ? 'received'
@@ -651,6 +661,15 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     || (chapterId === 'received' && data?.scope === 'group');
   const layoutClass = `liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story?.id}${membership && story?.id !== 'membership' ? ' liner-membership' : ''}`;
   function renderStory(animate: boolean, waiting: boolean) {
+    if (personalFinale && data) {
+      if (currentPose && !editing) return <PersonalCard pose={currentPose}
+        edit={() => setEditing(true)} share={() => setShareOpen(true)} />;
+      return <FigureCard key={data.person.id} data={data} previous={currentPose} onPose={next => {
+        setPose(next);
+        setEditing(false);
+      }} />;
+    }
+    if (result?.id === "crowd") return <Crowd />;
     if (genreMix && data) return !waiting && <GenreMix key={storyId} data={data} animate={animate && !shareOpen}
       index={genreIndex} onChange={setGenreIndex} />;
     if (membership) return <MembershipCard key={storyId} content={membership} />;
@@ -737,7 +756,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
           <a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a>
           {!entering && <NowPlaying />}
           <IconButton className="cw-story-share" aria-label="Share this story" aria-haspopup="dialog"
-            disabled={entering || leaving}
+            disabled={entering || leaving || (personalFinale && (!currentPose || editing))}
             onClick={() => { if (!storyNavigation.current) setShareOpen(true); }}>
             <IosShareRounded />
           </IconButton>
@@ -747,14 +766,15 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
         </div>
         <StoryShareSheet open={shareOpen} onClose={() => setShareOpen(false)}
           filename={`compusic-${data.scope === 'group' ? 'group-' : ''}${story.id}.png`}
-          artwork={<div className={`cw-share-artwork story-${chapterId}`}>
+          artwork={result?.id === "crowd" ? <img className="cg-poster" src="/figures/crowd.webp" alt="" /> :
+            <div className={`cw-share-artwork story-${chapterId}`}>
             <div className="liner-background">
               <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(artworkId)}")` }} />
             </div>
             <div className="cw-share-artwork-brand"><Logo /><span>Compusic</span></div>
-            <div className={layoutClass}>{renderStory(false, false)}</div>
+            <div className={layoutClass}>{personalFinale && currentPose ? <PersonalCard pose={currentPose} /> : renderStory(false, false)}</div>
           </div>} />
-      </> : pendingPerson ? <PersonalLoading name={pendingPerson.name} onCancel={cancelLookup} /> : screen === 'home' ? <div className="cw-entry-content">
+      </> : pendingPerson ? <PersonalLoading portrait={pendingPerson.portrait} name={pendingPerson.name} onCancel={cancelLookup} /> : screen === 'home' ? <div className="cw-entry-content">
         <header className="cw-home-header">
           <div className="cw-home-brand"><Logo large /><span>Compusic</span></div>
         </header>
@@ -785,7 +805,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
                 <div className="cw-search-results">
                   <div className="cw-picker-results-body">
                     <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError || (name.trim() && !canSearchWrapped(name) ? wrappedSearchMinimumMessage : '')}</p>
-                    <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true"><GraphicEqRounded /></span><span className="cw-member-copy"><strong dir="auto" data-has-username={person.username ? "" : undefined}><bdi>{person.name}</bdi>{person.username && <> <bdi dir="ltr">(@{person.username})</bdi></>}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} all time` : 'No music shares'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
+                    <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true">{person.portrait !== undefined ? <Portrait slot={person.portrait} /> : <GraphicEqRounded />}</span><span className="cw-member-copy"><strong dir="auto" data-has-username={person.username ? "" : undefined}><bdi>{person.name}</bdi>{person.username && <> <bdi dir="ltr">(@{person.username})</bdi></>}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} all time` : 'No music shares'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
                     {error && <p className="cw-error" role="alert">{error}</p>}
                   </div>
                 </div>

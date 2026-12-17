@@ -1,3 +1,4 @@
+import { Portrait } from "./figure/portrait";
 import { RollingStat } from "./rolling-stat";
 import { PersonalMonthChart } from "./personal-month-chart";
 import type { MembershipContent } from "./membership-card";
@@ -130,7 +131,7 @@ function createPersonalStories(data: WrappedData): Chapter[] {
   const { person, artists, tracks, reactionPeople: reactions, biggestHit: hit, twin, standout, persona } = data;
   const name = person.name;
   const recap = `${name}’s Compusic Wrapped · All Time: ${count(data.sharedCount)} music shares, ${count(data.uniqueTracks)} different tracks, ${count(data.reactions)} reactions received.${artists[0] ? ` Top artist: ${artists[0].name}.` : ''}${tracks[0] ? ` Most reacted-to song: ${tracks[0].title}.` : ''}${persona ? ` ${persona.title}.` : ''}${standout ? ` ${standout.value} ${standout.label}.` : ''}${archiveEnd(data)}`;
-  const stories: Chapter[] = [{ id: 'welcome', title: `Welcome,\n${name}`, body: null, share: recap }];
+  const stories: Chapter[] = [{ id: 'welcome', title: `Welcome,\n${name}`, body: person.portrait !== undefined ? <Portrait slot={person.portrait} /> : null, share: recap }];
   function add(id: string, beats: string[], title: StoryContent["title"], body: ReactNode, share: string) {
     stories.push({ id, beats, title, body, share: `${name} · All Time.${archiveEnd(data)}\n${share}` });
   }
@@ -182,7 +183,7 @@ function createPersonalStories(data: WrappedData): Chapter[] {
       id: 'received', beats,
       ranking: {
         kind: 'people', heading,
-        entries: reactions.received.map((p, i) => ({ name: p.name, count: p.count, rank: i + 1 })),
+        entries: reactions.received.map((p, i) => ({ name: p.name, portrait: p.portrait, count: p.count, rank: i + 1 })),
         note: reactions.complete ? undefined : 'Some reactor identities are missing.',
       },
       share: `${name} · All Time.${archiveEnd(data)}\n${share}`,
@@ -198,14 +199,14 @@ function createPersonalStories(data: WrappedData): Chapter[] {
       id: 'given', beats,
       ranking: {
         kind: 'people', heading,
-        entries: reactions.given.map((p, i) => ({ name: p.name, count: p.count, rank: i + 1 })),
+        entries: reactions.given.map((p, i) => ({ name: p.name, portrait: p.portrait, count: p.count, rank: i + 1 })),
         note,
       },
       share: `${name} · All Time.${archiveEnd(data)}\n${share}`,
     });
     else add('given', beats, heading, <p className="cw-footnote">{note}</p>, share);
   }
-  if (twin) add('twin', ["Somewhere in the chat,", "someone was on your wavelength."], twin.mutual ? 'Your musical\ntwin.' : 'Closest musical\nmatch.', <><h2 className="cw-match-name" dir="auto">{twin.person.name}</h2><p><RollingStat value={twin.sharedArtistCount} /> artists in common{twin.sharedTracks ? <> · <RollingStat value={twin.sharedTracks} /> shared tracks</> : null}.</p><ul className="cw-tags">{twin.sharedArtists.map(a => <li key={a} dir="auto">{a}</li>)}</ul></>, `${twin.mutual ? 'Musical twin' : 'Closest musical match'}: ${twin.person.name}. Shared artists include ${twin.sharedArtists.join(', ')}.`);
+  if (twin) add('twin', ["Somewhere in the chat,", "someone was on your wavelength."], twin.mutual ? 'Your musical\ntwin.' : 'Closest musical\nmatch.', <>{twin.person.portrait !== undefined && <Portrait slot={twin.person.portrait} />}<h2 className="cw-match-name" dir="auto">{twin.person.name}</h2><p><RollingStat value={twin.sharedArtistCount} /> artists in common{twin.sharedTracks ? <> · <RollingStat value={twin.sharedTracks} /> shared tracks</> : null}.</p><ul className="cw-tags">{twin.sharedArtists.map(a => <li key={a} dir="auto">{a}</li>)}</ul></>, `${twin.mutual ? 'Musical twin' : 'Closest musical match'}: ${twin.person.name}. Shared artists include ${twin.sharedArtists.join(', ')}.`);
   if (standout) add('standout', ["There’s one more thing", "that made your shares stand out."], 'Your standout\nstat.', <><div className="cw-stat"><span className="cw-number"><RollingStat value={standout.value} /></span><span className="cw-stat-label">{standout.label}</span></div><p>{standout.detail}</p></>, `${standout.value} ${standout.label}. ${standout.detail}`);
   if (persona) add('persona', ["You brought something of your own", "to the group’s mix."], persona.title,
     <ul className="cw-evidence">{persona.evidence.map(fact => {
@@ -214,7 +215,8 @@ function createPersonalStories(data: WrappedData): Chapter[] {
         ? <><span className="cw-number"><RollingStat value={Number(match[1])} /></span> {match[2]}</>
         : fact}</li>;
     })}</ul>, `${persona.title}. ${persona.evidence.join('. ')}.`);
-  add('recap', ["Take one last look.", "Here’s your music in a single frame."], null, <RecapCard data={data} />, recap);
+  add('recap', data.figure ? ["One last thing.", "We made you something."] : ["Take one last look.", "Here’s your music in a single frame."],
+    null, data.figure ? null : <RecapCard data={data} />, recap);
   return stories;
 }
 
@@ -256,12 +258,13 @@ function createGroupStories(data: WrappedData): Chapter[] {
         id,
         ranking: {
           kind: 'people', heading,
-          entries: leaders.map(({ name, count }, i) => ({ name, count, rank: i + 1 })),
+          entries: leaders.map(({ name, count, portrait }, i) => ({ name, count, portrait, rank: i + 1 })),
         },
         share: `${heading} ${leaders.map(person => `${person.name} (${count(person.count)})`).join(', ')}.${archiveEnd(data)}`,
       });
     }
   }
+  if (data.crowd) stories.push({ id: 'crowd', title: null, body: null, share: summary });
   add('recap', ["And that was", "Compusic Wrapped."], null, <RecapCard data={data} />);
   return stories;
 }

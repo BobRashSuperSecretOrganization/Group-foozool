@@ -1,7 +1,7 @@
 import { useId } from "react";
 
 // Paper, spot ink, and a repeating print for each genre.
-const prints: Record<string, [string, string, keyof typeof patterns]> = {
+export const prints: Record<string, [string, string, keyof typeof patterns]> = {
   "Hip Hop": ["#ffda53", "#ea8824", "dots"],
   Rock: ["#ff6449", "#a4202c", "slashes"],
   Pop: ["#ff99cf", "#de4296", "sparkles"],

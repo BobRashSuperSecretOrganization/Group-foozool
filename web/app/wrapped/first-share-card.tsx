@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import BlurText from "../../components/BlurText";
 import type { WrappedData } from "../../lib/wrapped";
 import { GenrePrint } from "./genre-print";
+import { Portrait } from "./figure/portrait";
 import { RankArt } from "./recap-art";
 
 export type FirstShareContent = {
@@ -60,8 +61,8 @@ export function FirstShareCard({ content, animate }: { content: FirstShareConten
         <p className="cw-first-share-date">{reveal(`First archived share · ${date}`, dateStep)}</p>
         {sender && <p className="cw-first-share-sender" data-sender-visible={!animate || visible > dateStep}>
           <span className="cw-first-share-avatar" aria-hidden="true">
-            {Array.from(sender.name.trim())[0]?.toLocaleUpperCase() ?? "?"}
-            {sender.avatarUrl && !missingAvatar && <img src={sender.avatarUrl} alt="" referrerPolicy="no-referrer"
+            {sender.portrait !== undefined ? <Portrait slot={sender.portrait} /> : Array.from(sender.name.trim())[0]?.toLocaleUpperCase() ?? "?"}
+            {sender.portrait === undefined && sender.avatarUrl && !missingAvatar && <img src={sender.avatarUrl} alt="" referrerPolicy="no-referrer"
               onError={() => setMissingAvatar(true)} />}
           </span>
           <span>Shared by <strong dir="auto">{sender.name}</strong></span>

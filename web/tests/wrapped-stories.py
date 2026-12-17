@@ -244,14 +244,19 @@ with sync_playwright() as p:
     poster = background.locator(".liner-poster")
     assert "/rive/recap-stories/shares.webp" in poster.evaluate("el => getComputedStyle(el).backgroundImage")
 
-    for offset, story, key in [(-4, "top-reactors", "reactors"), (-3, "top-receivers", "receivers")]:
+    for offset, story, key in [(-5, "top-reactors", "reactors"), (-4, "top-receivers", "receivers")]:
         progress.nth(offset).click()
         podium = page.locator(f".liner-{story} .cw-ranked-podium")
         expect(podium).to_have_count(3)
         for card, leader in zip(podium.all(), group["reactionLeaders"][key]):
             expect(card.locator(".cw-ranked-name")).to_have_text(leader["name"])
+            expect(card.locator(".cg-face")).to_be_visible()
         assert page.locator(".liner-layout").evaluate("el => el.scrollWidth <= el.clientWidth")
 
+    progress.nth(-3).click()
+    expect(page.get_by_role("button", name="Zoom in")).to_be_visible()
+    page.get_by_role("button", name="Zoom in").click()
+    expect(page.locator(".cg-crowd")).to_have_attribute("data-zoom", "true")
     progress.last.click()
     expect(page.get_by_role("heading", name=group["person"]["name"], exact=True)).to_be_visible()
     assert "/rive/recap-stories/recap.webp" in poster.evaluate("el => getComputedStyle(el).backgroundImage")
@@ -273,6 +278,25 @@ with sync_playwright() as p:
     progress.nth(6).click()
     expect(reel.locator(".cw-reel-value")).to_have_text(re.compile(r"^\d[\d,]*$"))
     expect(reel.locator(".cw-reel-display")).to_be_hidden()
+    progress.last.click()
+    stage = page.locator(".cg-stage")
+    expect(stage).to_be_enabled(timeout=12000)
+    for _ in range(4):
+        stage.click()
+    expect(stage).to_have_accessible_name("Rotate figure")
+    page.get_by_label("Remix figure by genre").select_option("Rock")
+    stage.focus()
+    page.keyboard.press("Enter")
+    before = stage.locator("canvas").evaluate("canvas => canvas.toDataURL()")
+    page.get_by_role("button", name="Make my card").click()
+    assert page.locator(".cg-ticket img").get_attribute("src") == before
+    expect(page.locator(".cg-ticket")).to_contain_text("Rock remix")
+    page.get_by_role("button", name="Share card").click()
+    expect(page.get_by_alt_text("Preview of the story image")).to_be_visible(timeout=12000)
+    page.get_by_role("button", name="Close share sheet").click()
+    page.get_by_role("button", name="Change pose").click()
+    expect(stage).to_have_accessible_name("Rotate figure")
+    expect(page.get_by_label("Remix figure by genre")).to_have_value("Rock")
     assert not errors, errors
     browser.close()
     print("Passed group and personal stories, BlurText reveals, Rive transitions, rolling numbers, and reduced motion.")

@@ -3,12 +3,14 @@
 import { useState, type CSSProperties } from "react";
 import BlurText from "../../components/BlurText";
 import { GenrePrint, genrePrint } from "./genre-print";
+import { Portrait } from "./figure/portrait";
 import { RankArt } from "./recap-art";
 import { RollingStat } from "./rolling-stat";
 import { PlayTrack } from "./story-audio";
 
 type RankedEntry = {
   name: string;
+  portrait?: number;
   artist?: string;
   genre?: string | null;
   imageUrl?: string | null;
@@ -38,13 +40,13 @@ export function RankingCard({ content, animate }: { content: RankingContent; ani
     </div>
     <div className="liner-body cw-ranked-card">
       <ol className="cw-ranked-list" data-kind={kind}>
-        {entries.map(({ name, artist, genre, imageUrl, deezerId, count, rank }, index) => {
+        {entries.map(({ name, portrait, artist, genre, imageUrl, deezerId, count, rank }, index) => {
           const step = index + 1;
           const ready = !animate || phase >= step;
           const catalogUrl = imageUrl ? undefined : artist
             ? deezerId ? `/api/wrapped/cover?id=${deezerId}` : undefined
             : people ? undefined : `/api/wrapped/artist-image?name=${encodeURIComponent(name)}`;
-          const art = <RankArt artist={artist ?? name} title={artist ? name : undefined}
+          const art = people && portrait !== undefined ? <Portrait slot={portrait} /> : <RankArt artist={artist ?? name} title={artist ? name : undefined}
             imageUrl={imageUrl} catalogUrl={catalogUrl} blurLoading={!people} />;
           const unit = kind === "artists" ? count === 1 ? "share" : "shares" : count === 1 ? "reaction" : "reactions";
           return <li key={step} value={rank} data-rank-ready={ready} data-podium-place={step}
