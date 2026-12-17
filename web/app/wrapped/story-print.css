@@ -1,5 +1,3 @@
-@import "@fontsource/anton/latin-400.css";
-
 /* Screen-printed lettering, shared by the paper calendar, stats, and year cards. */
 .cw-deck .liner-layout {
   --lemon: #ffda53;
@@ -7,7 +5,7 @@
   --aqua: #53e1c0;
   --iris: #be9afa;
   --dots: radial-gradient(circle, #40102d38 .012em, transparent .015em) 0 0 / .055em .055em;
-  --poster-face: Anton, Impact, "Arial Narrow", sans-serif;
+  --poster-face: var(--font-anton), Impact, "Arial Narrow", sans-serif;
 }
 .cw-deck .liner-heading h1:not(.cw-calendar, .liner-stat-heading),
 .cw-deck :is(.liner-shares, .liner-received) .liner-body h2 {
@@ -35,10 +33,13 @@
   -webkit-text-fill-color: transparent;
 }
 
-/* Leave room for descenders below the clipped ink. */
+/* Give the textured ink room for glyphs that extend past their advance width. */
+.cw-deck .liner-heading :is(.liner-beat, .liner-title-line):last-child span[aria-hidden],
+.cw-deck .liner-heading :is(.liner-beat, .liner-title-line):last-child:not(:has(span)),
 .cw-deck .liner-heading :is(.cw-ranked-text, .cw-first-share-reveal) span[aria-hidden],
-.cw-deck .liner-heading h1.cw-ranked-text:not(:has(span)) {
-  padding-block: .12em;
+.cw-deck .liner-heading h1.cw-ranked-text:not(:has(span)),
+.cw-deck .liner-heading .cw-first-share-reveal:only-child > span:only-child {
+  padding: .12em .14em;
   margin-block: -.12em;
 }
 
@@ -61,8 +62,7 @@
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.cw-deck .cw-number .cw-reel-display { vertical-align: top; mask-image: none; }
-.cw-number .cw-reel-display::after { display: none; }
+.cw-deck .cw-number .cw-reel-display { vertical-align: top; }
 .cw-number .cw-reel-strip > span { height: 1.12em; }
 .cw-number .cw-reel-digit { text-align: center; }
 .cw-deck .liner-shares .liner-body h2, .cw-deck .liner-received:not(.liner-notes) .liner-body h2 {

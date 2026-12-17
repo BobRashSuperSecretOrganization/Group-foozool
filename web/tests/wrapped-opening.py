@@ -8,11 +8,16 @@ base = (sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:3000').rstrip('/
 os.environ['PW_TEST_SCREENSHOT_NO_FONTS_READY'] = '1'
 with sync_playwright() as p:
     browser = p.chromium.launch(channel='chrome')
-    for delayed in ['font', 'artwork']:
+    for delayed in ['font', 'story font', 'artwork']:
         page = browser.new_page(viewport={'width': 390, 'height': 844})
         held, errors = [], []
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.route('**/*.woff2' if delayed == 'font' else '**/rive/wrapped-covers.riv', lambda route: held.append(route))
+        paths = {
+            'font': '**/*.woff2',
+            'story font': '**/fonts/dm-mono/medium.ttf',
+            'artwork': '**/rive/wrapped-covers.riv',
+        }
+        page.route(paths[delayed], lambda route: held.append(route))
         page.goto(base, wait_until='domcontentloaded', timeout=60000)
         if delayed == 'font':
             expect(page.locator('.cw-home-animation')).to_have_attribute('data-motion', 'ready', timeout=60000)
@@ -31,6 +36,8 @@ with sync_playwright() as p:
         expect(page.locator('.cw-opening')).not_to_be_visible()
         expect(page.get_by_role('button', name='Get your wrapped')).to_be_visible()
         assert page.evaluate("[...document.fonts].some(f => f.family.includes('allo') && f.status === 'loaded')")
+        assert page.evaluate("[...document.fonts].some(f => f.family.includes('anton') && f.status === 'loaded')")
+        assert page.evaluate("[...document.fonts].some(f => f.family.includes('DM Mono') && f.weight === '500' && f.status === 'loaded')")
         assert not errors, errors
         page.close()
 
@@ -54,11 +61,11 @@ with sync_playwright() as p:
     page.goto(base, wait_until='domcontentloaded', timeout=60000)
     expect(page.locator('.cw-app')).to_have_attribute('data-ready', 'true', timeout=15000)
     expect(page.locator('.cw-app')).to_have_class(re.compile(r'.*cw-font-fallback.*'))
-    before = page.locator('.cw-entry h1').bounding_box()
     for route in held:
         route.continue_()
     page.wait_for_function("[...document.fonts].some(f => f.family.includes('allo') && f.status === 'loaded')")
-    assert before == page.locator('.cw-entry h1').bounding_box(), 'A font arriving after the deadline must not swap the visible type.'
+    expect(page.locator('.cw-app')).not_to_have_class(re.compile(r'.*cw-font-fallback.*'))
+    expect(page.get_by_role('button', name='Get your wrapped')).to_be_visible()
     page.close()
     browser.close()
-    print('Passed: delayed font/artwork gate, paused entrance, coordinated reveal, failed-artwork/reduced-motion fallback, bounded wait with stable fallback typography')
+    print('Passed: delayed font/artwork gate, paused entrance, coordinated reveal, failed-artwork/reduced-motion fallback, and late font recovery')

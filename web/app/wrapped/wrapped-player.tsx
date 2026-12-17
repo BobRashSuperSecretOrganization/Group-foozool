@@ -184,11 +184,12 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const [artworkVersion, setArtworkVersion] = useState(0);
   const [transitionFrame, setTransitionFrame] = useState<{ width: number; height: number } | null>(null);
   const [fontState, setFontState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [storyFontsSettled, setStoryFontsSettled] = useState(false);
   const [motionState, setMotionState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [posterSettled, setPosterSettled] = useState(false);
   const [openingComplete, setOpeningComplete] = useState(Boolean(preview));
   const [openingExpired, setOpeningExpired] = useState(false);
-  const [fallbackFont, setFallbackFont] = useState(false);
+  const fallbackFont = !preview && openingComplete && fontState !== 'ready';
   const motionPrepared = useCallback(() => setMotionState('ready'), []);
   const motionFailed = useCallback(() => setMotionState('failed'), []);
   const recapFailed = useCallback(() => setBackgroundFailed(true), []);
@@ -203,10 +204,19 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   useEffect(() => {
     if (preview) return;
     let active = true;
-    const family = getComputedStyle(document.documentElement).getPropertyValue('--font-allo');
-    Promise.all([document.fonts.load(`400 24px ${family}`, 'Compusic'), document.fonts.load(`850 32px ${family}`, 'Wrapped')])
-      .then(() => { if (active) setFontState('ready'); })
+    const styles = getComputedStyle(document.documentElement);
+    const allo = styles.getPropertyValue('--font-allo');
+    const alloItalic = styles.getPropertyValue('--font-allo-italic');
+    const anton = styles.getPropertyValue('--font-anton');
+    Promise.all([document.fonts.load(`400 24px ${allo}`, 'Compusic'), document.fonts.load(`850 32px ${allo}`, 'Wrapped')])
+      .then(faces => { if (active) setFontState(faces.every(match => match.length > 0) ? 'ready' : 'failed'); })
       .catch(() => { if (active) setFontState('failed'); });
+    void Promise.allSettled([
+      document.fonts.load(`italic 400 24px ${alloItalic}`, 'Wrapped'),
+      document.fonts.load(`400 32px ${anton}`, 'Wrapped 2025'),
+      document.fonts.load('400 14px "DM Mono"', '2025'),
+      document.fonts.load('500 14px "DM Mono"', '2025'),
+    ]).then(() => { if (active) setStoryFontsSettled(true); });
     // Count from navigation, including hydration, so a failed asset cannot trap the user.
     const deadline = setTimeout(() => setOpeningExpired(true), Math.max(0, 12000 - performance.now()));
     return () => { active = false; clearTimeout(deadline); };
@@ -214,11 +224,10 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   useEffect(() => {
     if (openingComplete) return;
     const visualReady = reducedMotion ? posterSettled : motionState === 'ready' || (motionState === 'failed' && posterSettled);
-    if (openingExpired || (fontState !== 'loading' && visualReady)) {
-      setFallbackFont(fontState !== 'ready');
+    if (openingExpired || (fontState !== 'loading' && storyFontsSettled && visualReady)) {
       setOpeningComplete(true);
     }
-  }, [openingComplete, openingExpired, fontState, motionState, reducedMotion, posterSettled]);
+  }, [openingComplete, openingExpired, fontState, storyFontsSettled, motionState, reducedMotion, posterSettled]);
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -315,8 +324,27 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   }, [data, entering, preview]);
   useLayoutEffect(() => {
     setGenreIndex(0);
-    if (storyContent.current) storyContent.current.scrollTop = 0;
   }, [step, data]);
+  useLayoutEffect(() => {
+    const layout = storyContent.current;
+    const viewport = layout?.parentElement;
+    if (!layout || !viewport) return;
+
+    // Transforms keep the story's layout width and container queries stable while it fits.
+    const fit = () => {
+      const height = layout.scrollHeight;
+      const available = viewport.clientHeight;
+      const scale = height > available && available ? String(available / height) : "1";
+      if (layout.style.getPropertyValue("--story-scale") !== scale) {
+        layout.style.setProperty("--story-scale", scale);
+      }
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(viewport);
+    for (const part of layout.children) observer.observe(part, { box: "border-box" });
+    fit();
+    return () => observer.disconnect();
+  });
   useLayoutEffect(() => {
     setReadyBackground(null);
   }, [step, data, reducedMotion]);
@@ -761,8 +789,10 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
             <IosShareRounded />
           </IconButton>
         </header>
-        <div ref={storyContent} className={`cw-story-content ${layoutClass}`} data-paused={waitingForBackground} aria-live="polite">
-          {renderStory(animateStoryText, waitingForBackground)}
+        <div className="cw-story-viewport">
+          <div ref={storyContent} className={`cw-story-content ${layoutClass}`} data-paused={waitingForBackground} aria-live="polite">
+            {renderStory(animateStoryText, waitingForBackground)}
+          </div>
         </div>
         <StoryShareSheet open={shareOpen} onClose={() => setShareOpen(false)}
           filename={`compusic-${data.scope === 'group' ? 'group-' : ''}${story.id}.png`}

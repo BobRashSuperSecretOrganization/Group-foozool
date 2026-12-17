@@ -1,1 +1,1 @@
-export { default } from "./wrapped/page";
+export { default, viewport } from "./wrapped/page";

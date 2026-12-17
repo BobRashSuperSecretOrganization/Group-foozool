@@ -151,6 +151,17 @@ with sync_playwright() as p:
     assert all(wheel["easing"].startswith("cubic-bezier") for wheel in wheels), wheels
     assert any(wheel["moves"] for wheel in wheels) or group["sharedCount"] == 0
     assert "".join(wheel["end"] for wheel in wheels) == result.replace(",", "")
+    expect(reel.locator(".cw-reel-display")).to_have_css("mask-image", re.compile(r"linear-gradient"))
+    expect(reel.locator(".cw-reel-strip").first).to_have_css("filter", "none")
+    edge = reel.locator(".cw-reel-display").evaluate("""el => {
+      const style = getComputedStyle(el, '::after');
+      return { blur: style.backdropFilter, mask: style.maskImage };
+    }""")
+    assert edge["blur"].startswith("blur(") and "16%" in edge["mask"] and "84%" in edge["mask"], edge
+    page.wait_for_function("""() => {
+      const reel = document.querySelector('.liner-shares h1 .cw-reel-display');
+      return reel && getComputedStyle(reel, '::after').opacity === '0';
+    }""")
 
     expect(page.locator(".cw-scatter")).to_have_count(0)
 

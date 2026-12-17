@@ -104,11 +104,14 @@ with sync_playwright() as playwright:
     expect(pill).to_have_text(data['group']['tracks'][0]['title'])
     expect(pill).to_have_accessible_name(re.compile(r'^Play preview'))
     page.wait_for_function("document.querySelector('audio').paused")
-    page.set_viewport_size({'width': 320, 'height': 844})
-    pill_bounds = pill.bounding_box()
-    assert abs(pill_bounds['x'] + pill_bounds['width'] / 2 - 160) < 1
-    share = page.get_by_role('button', name='Share this story').bounding_box()
-    assert pill_bounds['x'] + pill_bounds['width'] < share['x']
+    for width in (1440, 521, 320):
+        page.set_viewport_size({'width': width, 'height': 844})
+        pill_bounds = pill.bounding_box()
+        assert abs(pill_bounds['x'] + pill_bounds['width'] / 2 - width / 2) < 1
+        brand = page.get_by_role('link', name='Compusic home').bounding_box()
+        share = page.get_by_role('button', name='Share this story').bounding_box()
+        assert brand['x'] + brand['width'] < pill_bounds['x']
+        assert pill_bounds['x'] + pill_bounds['width'] < share['x']
     tracks = page.locator('.cw-ranked-list li')
     first, second, unavailable = (tracks.nth(index).get_by_role('button') for index in range(3))
     expect(tracks.nth(3).get_by_role('button')).to_have_count(0)
@@ -183,16 +186,21 @@ with sync_playwright() as playwright:
     assert page.locator('.mix-tracks').evaluate('''element =>
         element.dispatchEvent(new WheelEvent('wheel', {deltaY: 210, bubbles: true, cancelable: true}))
     ''')
-    # On a short screen a page scroll can move the record under the cursor.
+    # The entire genre slide fits on a short screen without scrolling.
     page.set_viewport_size({'width': 320, 'height': 440})
     heading = page.locator('.mix-result h1')
+    viewport = page.locator('.cw-story-viewport')
+    page.wait_for_function("""() => {
+        const viewport = document.querySelector('.cw-story-viewport');
+        const slide = viewport.querySelector('.genre-mix').getBoundingClientRect();
+        const frame = viewport.getBoundingClientRect();
+        return slide.top >= frame.top - 1 && slide.bottom <= frame.bottom + 1;
+    }""")
     heading.hover()
     page.mouse.wheel(0, 320)
-    page.wait_for_function("""() => {
-        const el = document.querySelector('.liner-genres');
-        return el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
-    }""", timeout=3000)
     expect(heading).to_have_text(genres[0]['name'])
+    expect(viewport).to_have_css('overflow', 'clip')
+    assert viewport.evaluate("el => el.scrollTop") == 0
     page.set_viewport_size({'width': 320, 'height': 844})
     wheel.evaluate('''element => {
         for (const deltaY of [20, 180, 90, 45, 10, 4, 1]) {
