@@ -271,6 +271,42 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     if (data && !entering && !preview) deck.current?.focus({ preventScroll: true });
   }, [data, entering, preview]);
   useLayoutEffect(() => {
+    const player = app.current;
+    const frame = deck.current;
+    if (!data || entering || preview || !player || !frame) return;
+    // Safari 26 samples the document beyond the visible viewport for its glass
+    // bars. Give it artwork to sample without resizing the story or its controls.
+    if (!/iPhone.*Version\/26\..*Mobile.*Safari\//.test(navigator.userAgent)
+      || !matchMedia("(display-mode: browser)").matches) return;
+
+    const reset = () => {
+      player.removeAttribute("data-safari-bleed");
+      player.style.removeProperty("--cw-bleed");
+    };
+    const update = () => {
+      const gap = window.screen.height - frame.clientHeight;
+      if (window.innerWidth >= window.innerHeight || gap < 1 || gap > 240) {
+        reset();
+        return;
+      }
+      // Safari exposes the combined gap, not the individual bar heights.
+      // Allow the taller bar to occupy up to 70% at either edge.
+      const bleed = Math.ceil(gap * .7);
+      player.style.setProperty("--cw-bleed", `${bleed}px`);
+      player.setAttribute("data-safari-bleed", "");
+      window.scrollTo({ top: bleed, behavior: "instant" });
+      // Some embedded browsers lock the document at the origin.
+      if (Math.abs(window.scrollY - bleed) > 1) reset();
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(frame);
+    return () => {
+      observer.disconnect();
+      reset();
+    };
+  }, [data, entering, preview]);
+  useLayoutEffect(() => {
     setGenreIndex(0);
     if (storyContent.current) storyContent.current.scrollTop = 0;
   }, [step, data]);

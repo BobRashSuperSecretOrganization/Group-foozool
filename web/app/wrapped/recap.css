@@ -27,6 +27,15 @@
   box-shadow: none;
 }
 
+/* Only the live backdrop extends under Safari's bars. Keep scrolling inside
+   the existing story content and keep the exported artwork at its own size. */
+html:has(.cw-app[data-safari-bleed]) { overflow: hidden; }
+.cw-app[data-safari-bleed] { padding-block: var(--cw-bleed); }
+.cw-app[data-safari-bleed] > .cw-story { overflow: visible; }
+.cw-app[data-safari-bleed] > .cw-story > .liner-background {
+  inset-block: calc(-1 * var(--cw-bleed));
+}
+
 .cw-deck .cw-story-progress { gap: 5px; }
 .cw-deck .cw-story-progress button { height: 24px; padding: 11px 0; color: var(--pink); }
 .cw-deck .cw-story-progress button::before { inset: 11px 0; background: #f9dbe939; }
