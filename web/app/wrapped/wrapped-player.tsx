@@ -26,7 +26,7 @@ import { PickerCopy } from "./picker-copy";
 import { playStoryOutro, storyMotionEnabled, waitForStorySplice } from "./story-transition";
 import "./wrapped.css";
 import "./recap.css";
-import { StoryShareSheet } from "./story-share-sheet";
+import { StoryShareSheet, warmStoryImageRenderer } from "./story-share-sheet";
 import "./picker.css";
 import "./genre-mix.css";
 import "./story-print.css";
@@ -679,15 +679,16 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     : chapterId === 'first-share' ? 'hit'
     : chapterId === 'top-reactors' ? 'given'
     : chapterId === 'top-receivers' ? 'received'
+    : chapterId === 'credits' ? 'recap'
     : chapterId ?? 'welcome';
   const artworkId = lead ? `lead-${chapterArtwork}` : chapterArtwork;
   const waitingForBackground = entering || (!reducedMotion && !backgroundFailed && readyBackground !== storyId);
   const animateStoryText = !waitingForBackground && !reducedMotion;
   const revealPickerTitle = !reducedMotion && pickerEntranceStarted;
-  const feature = Boolean(ranking || membership) || chapterId === 'welcome' || chapterId === 'membership' || chapterId === 'shares' || chapterId === 'standout'
+  const feature = Boolean(ranking || membership) || chapterId === 'welcome' || chapterId === 'membership' || chapterId === 'shares' || chapterId === 'standout' || chapterId === 'credits'
     || (chapterId === 'received' && data?.scope === 'group');
   const layoutClass = `liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story?.id}${membership && story?.id !== 'membership' ? ' liner-membership' : ''}`;
-  function renderStory(animate: boolean, waiting: boolean) {
+  function renderStory(animate: boolean, waiting: boolean, exporting = false) {
     if (personalFinale && data) {
       if (currentPose && !editing) return <PersonalCard pose={currentPose}
         onStyle={scene => setPose({ ...currentPose, scene })}
@@ -702,7 +703,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       index={genreIndex} onChange={setGenreIndex} />;
     if (membership) return <MembershipCard key={storyId} content={membership} />;
     if (firstShare) return !waiting && <FirstShareCard key={`${storyId}-${animate}`} content={firstShare} animate={animate} />;
-    if (ranking) return <RankingCard key={`${storyId}-${animate}`} content={ranking} animate={animate} />;
+    if (ranking) return <RankingCard key={`${storyId}-${animate}`} content={ranking} animate={animate} staticArtwork={exporting} />;
     return <>
       {(storyLines || standardResult?.title) && <div className="liner-heading" key={'heading-' + storyId}>
         {storyLines ? <StoryHeading lines={storyLines}
@@ -785,6 +786,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
           {!entering && <NowPlaying />}
           <IconButton className="cw-story-share" aria-label="Share this story" aria-haspopup="dialog"
             disabled={entering || leaving || (personalFinale && (!currentPose || editing))}
+            onPointerEnter={warmStoryImageRenderer} onFocus={warmStoryImageRenderer}
             onClick={() => { if (!storyNavigation.current) setShareOpen(true); }}>
             <IosShareRounded />
           </IconButton>
@@ -794,16 +796,17 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
             {renderStory(animateStoryText, waitingForBackground)}
           </div>
         </div>
-        <StoryShareSheet open={shareOpen} onClose={() => setShareOpen(false)}
+        <StoryShareSheet key={`${data.person.id}/${storyId}/${genreMix ? genreIndex : ""}`}
+          revision={personalFinale ? currentPose : data} open={shareOpen} onClose={() => setShareOpen(false)}
           filename={`compusic-${data.scope === 'group' ? 'group-' : ''}${story.id}.png`}
           artwork={result?.id === "crowd" ? <img className="cg-poster" src="/figures/crowd.webp" alt="" /> :
-            <div className={`cw-share-artwork story-${chapterId}`}>
+            <div className={`cw-share-artwork story-${chapterId}${lead ? " story-lead" : ""}`}>
             {personalFinale && currentPose ? <div className="cg-sleeve" data-scene={currentPose.scene} /> :
             <div className="liner-background">
               <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(artworkId)}")` }} />
             </div>}
             <div className="cw-share-artwork-brand"><Logo /><span>Compusic</span></div>
-            <div className={layoutClass}>{personalFinale && currentPose ? <PersonalCard pose={currentPose} /> : renderStory(false, false)}</div>
+            <div className={layoutClass}>{personalFinale && currentPose ? <PersonalCard pose={currentPose} /> : renderStory(false, false, true)}</div>
           </div>} />
       </> : pendingPerson ? <PersonalLoading name={pendingPerson.name} onCancel={cancelLookup} /> : screen === 'home' ? <div className="cw-entry-content">
         <header className="cw-home-header">

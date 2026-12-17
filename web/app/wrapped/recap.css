@@ -435,38 +435,14 @@ html:has(.cw-app[data-safari-bleed]) { overflow: hidden; }
 .cw-deck .cw-months i { border-radius: 0; background: var(--pink); }
 .cw-deck .cw-months > div > span { font-size: clamp(8px,.78vw,12px); color: var(--subtle); }
 .cw-personal-month { width: min(100%, 880px); }
-.cw-year-stack {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  isolation: isolate;
-  padding: 6px clamp(10px, 4cqi, 25px) 10px;
-  touch-action: pan-y pinch-zoom;
-}
-.cw-year-stack[data-swipeable="true"] { padding-bottom: 30px; cursor: grab; user-select: none; }
-.cw-year-stack[data-swipeable="true"]:active { cursor: grabbing; }
+.cw-year-stack { isolation: isolate; }
 .cw-year-card {
-  grid-area: 1 / 1;
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  border: 1px solid #ffc4e347;
-  border-radius: clamp(16px, 3vw, 30px);
-  background:
-    radial-gradient(ellipse 24% 46% at 83% -11%,
-      transparent 77%, #ffcadf38 77.5% 78%, transparent 78.5% 88%, #ffcadf38 88.5% 89%,
-      transparent 89.5% 99%, #ffcadf38 99.5% 100%, transparent 100.5%),
-    radial-gradient(ellipse at 50% 24%, #fb8fa72b, transparent 60%),
-    linear-gradient(130deg, #48263f, #241824 48%, #15111d);
-  transform: translate(var(--year-x), var(--year-y)) rotate(var(--year-angle)) scale(var(--year-scale));
-}
-/* The same reflection stays with the card as its depth settles to zero. */
-.cw-year-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(104deg, transparent 34%, #ffe6b832 49%, transparent 63%);
-  transform: translateX(var(--shine-x));
+  border: 1px solid #be9afa42;
+  border-radius: inherit;
+  background: radial-gradient(circle, #be9afa13 .65px, transparent .9px) 0 0 / 4px 4px, #281e29;
 }
 .cw-year-content {
   position: relative;
@@ -477,40 +453,14 @@ html:has(.cw-app[data-safari-bleed]) { overflow: hidden; }
   text-align: center;
   font: 400 clamp(36px, 10cqi, 72px)/1.12 var(--font-anton), Impact, sans-serif;
   letter-spacing: .015em;
-  color: #ffedc9;
+  color: var(--iris, #be9afa);
+  text-shadow: 0 .045em 0 #361f3f, .025em .075em 0 #140e1c;
   font-variant-numeric: tabular-nums;
-}
-.cw-deck .liner-body .cw-personal-month .cw-footnote {
-  color: #fff3dd;
-  font-weight: 600;
-  text-shadow: 0 1px 4px #130e18;
 }
 @media (orientation: landscape) and (max-height: 490px) {
   .cw-year-content { padding: 6px 10px; }
   .cw-deck .liner-body .cw-year-content h2 { font-size: 28px; margin-bottom: 5px; }
-  .cw-year-stack[data-swipeable="true"] { padding-bottom: 18px; }
-  .cw-deck .liner-body .cw-personal-month .cw-footnote { margin-top: 3px; }
 }
-.cw-year-controls {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 14px;
-  color: var(--subtle);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.cw-year-controls button {
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--rule);
-  border-radius: 50%;
-  background: #2a1c29;
-  color: var(--pink);
-  font: 26px/1 Arial, sans-serif;
-  cursor: pointer;
-}
-.cw-year-stack:focus-visible, .cw-year-controls button:focus-visible { outline: 2px solid var(--pink); outline-offset: -2px; }
 .cw-personal-month-plot { display: flex; gap: clamp(2px, 1vw, 12px); }
 .cw-personal-month-column { flex: 1 1 0; min-width: 0; text-align: center; }
 .cw-personal-month-bar {
@@ -780,7 +730,5 @@ html:has(.cw-app[data-safari-bleed]) { overflow: hidden; }
   }
 
   .liner-layout[data-paused="false"] .cw-months i { transform-origin: bottom; animation: liner-rise .55s .15s cubic-bezier(.22,.72,.28,1) backwards; }
-  .liner-layout[data-paused="false"] .cw-year-card[data-opening] .cw-personal-month-bar { animation: liner-month-fill .54s .08s cubic-bezier(.4,0,.2,1) backwards; }
   @keyframes liner-rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-  @keyframes liner-month-fill { from { grid-template-rows: minmax(0, 1fr) minmax(0, 0%); } }
 }

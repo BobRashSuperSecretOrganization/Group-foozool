@@ -31,7 +31,7 @@ export function storyTrack(data: WrappedData, chapter: string | undefined, genre
   }
   if (chapter === 'welcome' || chapter === 'shares' || chapter === 'artists') return opener ?? top ?? hit;
   if (chapter === 'hit' || chapter === 'received' || chapter === 'given') return hit ?? top ?? null;
-  if (chapter === 'twin' || chapter === 'standout' || chapter === 'persona' || chapter === 'recap') return closer ?? opener ?? top ?? hit;
+  if (chapter === 'twin' || chapter === 'standout' || chapter === 'persona' || chapter === 'recap' || chapter === 'credits') return closer ?? opener ?? top ?? hit;
   return top ?? hit;
 }
 
@@ -121,8 +121,55 @@ function RecapCard({ data }: { data: WrappedData }) {
   </article>;
 }
 
+const creators = [
+  {
+    name: "Barbod Coliaie",
+    photo: "/wrapped/credits/barbod.webp",
+    links: [
+      ["GitHub", "https://github.com/barbodak"],
+      ["Telegram", "https://t.me/Barbodak"],
+    ],
+  },
+  {
+    name: "Kiyarash N. Farahani",
+    photo: "/wrapped/credits/kiyarash.webp",
+    links: [
+      ["GitHub", "https://github.com/KiyarashFarahani"],
+      ["Telegram", "https://t.me/KiyarashNF"],
+    ],
+  },
+];
+
+function SocialIcon({ label }: { label: string }) {
+  if (label === "GitHub") return <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.68-3.76-1.32-3.76-1.32-.5-1.3-1.24-1.64-1.24-1.64-1.01-.7.08-.69.08-.69 1.12.08 1.7 1.15 1.7 1.15.99 1.7 2.6 1.21 3.23.93.1-.72.39-1.21.7-1.49-2.48-.28-5.09-1.24-5.09-5.52 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.11-1.45 3.05-1.15 3.05-1.15.61 1.54.23 2.68.11 2.96.72.78 1.15 1.78 1.15 3.01 0 4.29-2.61 5.23-5.1 5.51.4.35.75 1.02.75 2.06v3.05c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z"/></svg>;
+  if (label === "Telegram") return <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m23.5 2.3-3.6 18.1c-.27 1.28-1 1.6-2.03 1l-5.6-4.13-2.7 2.6c-.3.3-.55.55-1.13.55l.4-5.7L19.2 5.3c.4-.36-.08-.56-.62-.2L6.65 12.5 1.1 10.76C-.1 10.39-.12 9.56 1.37 9L22.1 1.02c.96-.36 1.8.23 1.4 1.28Z"/></svg>;
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.9 2h3.3l-7.2 8.25L23.5 22h-6.7l-5.25-6.86L5.55 22H2.2l7.7-8.8L1.7 2h6.9l4.75 6.28Zm-1.18 17.9h1.83L7.56 4H5.6Z"/></svg>;
+}
+
+function Credits({ onHome, exporting }: { onHome?: () => void; exporting?: boolean }) {
+  return <div className="cw-credits-wrap">
+    <ul className="cw-credits">
+      {creators.map(({ name, photo, links }) => <li key={name}>
+        <img src={photo} alt="" width={320} height={320} />
+        <h2>{name}</h2>
+        <div className="cw-credit-links">
+          {links.map(([label, href]) => <a key={label} href={href} target="_blank" rel="noopener noreferrer"
+            aria-label={`${name} on ${label}`}><SocialIcon label={label} /></a>)}
+        </div>
+      </li>)}
+    </ul>
+    {onHome && !exporting && <button className="cw-credits-home" onClick={onHome}>Return home</button>}
+  </div>;
+}
+
 export function createStories(data: WrappedData): (LeadStory | ResultStory)[] {
   const chapters = data.scope === 'group' ? createGroupStories(data) : createPersonalStories(data);
+  chapters.push({
+    id: 'credits',
+    title: 'Brought to you by',
+    body: <Credits onHome={() => window.location.assign("/")} />,
+    share: 'Compusic Wrapped was brought to you by Kiyarash N. Farahani and Barbod Coliaie.',
+  });
   return chapters.flatMap(({ id, beats, ...result }): (LeadStory | ResultStory)[] =>
     beats ? [{ id: `lead-${id}`, leadsTo: id, beats }, { id, ...result }] : [{ id, ...result }]);
 }

@@ -96,7 +96,7 @@ with sync_playwright() as p:
 
     progress = page.get_by_role("navigation", name="Stories").get_by_role("button")
     original_canvas = canvas.element_handle()
-    transition = progress.last.evaluate("""button => new Promise(resolve => {
+    transition = progress.nth(-2).evaluate("""button => new Promise(resolve => {
       const frames = [];
       const background = document.querySelector('.liner-background');
       const content = document.querySelector('.liner-layout');
@@ -168,29 +168,22 @@ with sync_playwright() as p:
     # The next chart is already visible behind the top card during the swipe.
     progress.nth(13).click()
     expect(page.locator('.liner-month[data-paused="false"]')).to_be_visible(timeout=12000)
-    cards = page.locator(".cw-year-card")
-    expect(cards.first).to_have_attribute("data-opening", "true")
-    next_card = cards.nth(1).element_handle()
-    stack = page.locator(".cw-year-stack").bounding_box()
+    cards = page.locator(".cw-year-stack .card-swap-slot")
+    expect(cards.first).to_have_attribute("aria-hidden", "false")
+    expect(cards.nth(1)).to_be_visible()
+    expect(cards.nth(1)).to_have_attribute("aria-hidden", "true")
+    cards.first.hover()
+    stack = cards.first.bounding_box()
     x, y = stack["x"] + stack["width"] / 2, stack["y"] + stack["height"] / 2
     page.mouse.move(x, y)
     page.mouse.down()
-    page.mouse.move(x - 120, y, steps=6)
-    next_card.evaluate("""card => {
-      window.shineSamples = [];
-      const record = () => {
-        window.shineSamples.push(parseFloat(card.style.getPropertyValue('--shine-x')));
-        if (card.getAttribute('aria-hidden') === 'true') requestAnimationFrame(record);
-      };
-      record();
-    }""")
+    page.mouse.move(x - stack["width"] * .4, y, steps=6)
+    page.wait_for_function("""x => document.querySelector('.card-swap-slot')
+        .getBoundingClientRect().left < x - 30""", arg=stack["x"])
     page.mouse.up()
-    page.wait_for_function("card => card.getAttribute('aria-hidden') === 'false'", arg=next_card, timeout=5000)
-    page.wait_for_function("window.shineSamples.at(-1) === 0")
-    shine = page.evaluate("window.shineSamples")
-    assert shine[0] > 0 and all(a >= b for a, b in zip(shine, shine[1:])), shine
-    assert next_card.evaluate("""card => [...card.querySelectorAll('.cw-personal-month-bar')]
-      .every(bar => getComputedStyle(bar).animationName !== 'liner-month-fill')""")
+    expect(cards.nth(1)).to_have_attribute("aria-hidden", "false")
+    expect(cards.first).to_have_attribute("aria-hidden", "true")
+    expect(cards.nth(1).locator(".cw-personal-month-bar")).to_have_count(12)
 
     page.evaluate("""() => {
       window.revealOrder = [];
@@ -255,7 +248,7 @@ with sync_playwright() as p:
     poster = background.locator(".liner-poster")
     assert "/rive/recap-stories/shares.webp" in poster.evaluate("el => getComputedStyle(el).backgroundImage")
 
-    for offset, story, key in [(-5, "top-reactors", "reactors"), (-4, "top-receivers", "receivers")]:
+    for offset, story, key in [(-6, "top-reactors", "reactors"), (-5, "top-receivers", "receivers")]:
         progress.nth(offset).click()
         podium = page.locator(f".liner-{story} .cw-ranked-podium")
         expect(podium).to_have_count(3)
@@ -264,14 +257,19 @@ with sync_playwright() as p:
             expect(card.locator(".cg-face")).to_be_visible()
         assert page.locator(".liner-layout").evaluate("el => el.scrollWidth <= el.clientWidth")
 
-    progress.nth(-3).click()
+    progress.nth(-4).click()
     expect(page.get_by_role("button", name="Zoom in")).to_be_visible()
     page.get_by_role("button", name="Zoom in").click()
     expect(page.locator(".cg-crowd")).to_have_attribute("data-zoom", "true")
-    progress.last.click()
+    progress.nth(-2).click()
     expect(page.get_by_role("heading", name=group["person"]["name"], exact=True)).to_be_visible()
     assert "/rive/recap-stories/recap.webp" in poster.evaluate("el => getComputedStyle(el).backgroundImage")
     assert page.request.get(f"{url}/rive/recap-stories/recap.webp").ok
+
+    progress.last.click()
+    expect(page.get_by_role("heading", name="Brought to you by")).to_be_visible()
+    expect(page.get_by_role("link", name="Kiyarash N. Farahani on Telegram")).to_have_attribute("href", "https://t.me/KiyarashNF")
+    expect(page.get_by_role("link", name="Barbod Coliaie on GitHub")).to_have_attribute("href", "https://github.com/barbodak")
 
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Get your wrapped").click()
@@ -289,7 +287,7 @@ with sync_playwright() as p:
     progress.nth(6).click()
     expect(reel.locator(".cw-reel-value")).to_have_text(re.compile(r"^\d[\d,]*$"))
     expect(reel.locator(".cw-reel-display")).to_be_hidden()
-    progress.last.click()
+    progress.nth(-2).click()
     stage = page.locator(".cg-stage")
     expect(stage).to_be_enabled(timeout=12000)
     for _ in range(4):
@@ -312,10 +310,20 @@ with sync_playwright() as p:
                el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1)"""
         )
         page.get_by_role("button", name="Change card style").click()
-    page.get_by_role("button", name="Share card").click()
-    expect(page.get_by_alt_text("Preview of the story image")).to_be_visible(timeout=12000)
-    expect(page.locator(".cw-share-artwork .cg-ticket")).to_have_attribute("data-scene", "Orbit")
-    page.get_by_role("button", name="Close share sheet").click()
+    # The export stage unmounts once the PNG is ready. Changing style must
+    # invalidate the previous preview even when the pose stays the same.
+    preview = page.get_by_alt_text("Preview of the story image")
+    previous = None
+    for style in ["Orbit", "Groove"]:
+        expect(ticket).to_have_attribute("data-scene", style)
+        page.get_by_role("button", name="Share card").click()
+        expect(preview).to_be_visible(timeout=12000)
+        assert preview.evaluate("async img => { await img.decode(); return [img.naturalWidth, img.naturalHeight] }") == [1080, 1920]
+        assert preview.get_attribute("src") != previous
+        previous = preview.get_attribute("src")
+        page.get_by_role("button", name="Close share sheet").click()
+        if style == "Orbit":
+            page.get_by_role("button", name="Change card style").click()
     page.get_by_role("button", name="Change pose").click()
     expect(stage).to_have_accessible_name("Rotate figure")
     expect(page.locator(".cg-card select")).to_have_count(0)

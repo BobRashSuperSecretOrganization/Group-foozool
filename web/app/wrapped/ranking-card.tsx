@@ -27,7 +27,9 @@ export type RankingContent = {
   compact?: boolean;
 };
 
-export function RankingCard({ content, animate }: { content: RankingContent; animate: boolean }) {
+export function RankingCard({ content, animate, staticArtwork = false }: {
+  content: RankingContent; animate: boolean; staticArtwork?: boolean;
+}) {
   const { kind, entries, heading, note, compact } = content;
   const [phase, setPhase] = useState(0);
   const title = heading ?? `Your top ${kind}.`;
@@ -47,7 +49,7 @@ export function RankingCard({ content, animate }: { content: RankingContent; ani
             ? deezerId ? `/api/wrapped/cover?id=${deezerId}` : undefined
             : people ? undefined : `/api/wrapped/artist-image?name=${encodeURIComponent(name)}`;
           const art = people && portrait !== undefined ? <Portrait slot={portrait} /> : <RankArt artist={artist ?? name} title={artist ? name : undefined}
-            imageUrl={imageUrl} catalogUrl={catalogUrl} blurLoading={!people} />;
+            imageUrl={imageUrl} catalogUrl={catalogUrl} blurLoading={!people && !staticArtwork} />;
           const unit = kind === "artists" ? count === 1 ? "share" : "shares" : count === 1 ? "reaction" : "reactions";
           return <li key={step} value={rank} data-rank-ready={ready} data-podium-place={step}
             className="cw-ranked-podium" data-genre={genre}
