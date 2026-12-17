@@ -1,0 +1,164 @@
+@import "@fontsource/anton/latin-400.css";
+
+/* Screen-printed lettering, shared by the paper calendar, stats, and year cards. */
+.cw-deck .liner-layout {
+  --lemon: #ffda53;
+  --bubble: #ff97cd;
+  --aqua: #53e1c0;
+  --iris: #be9afa;
+  --dots: radial-gradient(circle, #40102d38 .012em, transparent .015em) 0 0 / .055em .055em;
+  --poster-face: Anton, Impact, "Arial Narrow", sans-serif;
+}
+.cw-deck .liner-heading h1:not(.cw-calendar, .liner-stat-heading),
+.cw-deck :is(.liner-shares, .liner-received) .liner-body h2 {
+  color: #fff5e0;
+  text-shadow: 0 .045em 0 #361f3f, .025em .075em 0 #140e1c;
+  text-wrap: balance;
+}
+.story-artists .liner-layout, .story-first-share .liner-layout { --headline: var(--bubble); }
+.story-month .liner-layout, .story-genres .liner-layout { --headline: var(--lemon); }
+.story-songs .liner-layout, .story-hit .liner-layout { --headline: var(--aqua); }
+.story-shares .liner-layout, .story-top-reactors .liner-layout { --headline: var(--iris); }
+.cw-deck .liner-heading :is(.liner-beat, .liner-title-line):last-child,
+.cw-deck .liner-heading :is(h1.cw-ranked-text, .cw-first-share-reveal) {
+  color: var(--headline, var(--lemon));
+  filter: drop-shadow(0 .045em 0 #29162f) drop-shadow(.025em .03em 0 #100c17);
+  text-shadow: none;
+}
+.cw-deck .liner-heading :is(.liner-beat, .liner-title-line):last-child :is(span[aria-hidden]),
+.cw-deck .liner-heading :is(.liner-beat, .liner-title-line):last-child:not(:has(span)),
+.cw-deck .liner-heading :is(.cw-ranked-text, .cw-first-share-reveal) span[aria-hidden],
+.cw-deck .liner-heading h1.cw-ranked-text:not(:has(span)),
+.cw-deck .liner-heading .cw-first-share-reveal:only-child > span:only-child {
+  background: var(--dots), currentColor;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Leave room for descenders below the clipped ink. */
+.cw-deck .liner-heading :is(.cw-ranked-text, .cw-first-share-reveal) span[aria-hidden],
+.cw-deck .liner-heading h1.cw-ranked-text:not(:has(span)) {
+  padding-block: .12em;
+  margin-block: -.12em;
+}
+
+/* A single large ink impression on each count. */
+.cw-deck .cw-number {
+  display: block;
+  font: 400 min(36cqi, 32dvh)/1.12 var(--poster-face);
+  color: #ffca39;
+}
+.cw-deck .liner-received .cw-number { color: #ff7862; }
+.cw-deck .cw-number .cw-reel {
+  display: inline-block;
+  font-size: min(1em, calc(202cqi / var(--reel-characters)));
+  filter: drop-shadow(.024em .033em 0 #9c2921);
+}
+.cw-number .cw-reel-strip > span, .cw-number .cw-reel-value,
+.cw-number .cw-reel-display > span:not(.cw-reel-digit) {
+  background: radial-gradient(#20101b38 .007em, transparent .011em) 0 0 / .038em .038em,
+    currentColor;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.cw-deck .cw-number .cw-reel-display { vertical-align: top; mask-image: none; }
+.cw-number .cw-reel-display::after { display: none; }
+.cw-number .cw-reel-strip > span { height: 1.12em; }
+.cw-number .cw-reel-digit { text-align: center; }
+.cw-deck .liner-shares .liner-body h2, .cw-deck .liner-received:not(.liner-notes) .liner-body h2 {
+  font-size: clamp(32px, min(10vw, 7dvh), 78px);
+}
+.cw-deck :is(.liner-shares, .liner-received) .liner-body p { color: #fff3e6; text-shadow: 0 1px 5px #140b1b, 0 1px 14px #140b1b; }
+
+/* Flat, offset inks with a vinyl sunrise above the binding. */
+.cw-deck .liner-membership { row-gap: clamp(32px, 6dvh, 60px); }
+.cw-deck .liner-membership .liner-heading {
+  position: relative;
+  width: min(91%, 61dvh, 640px);
+  margin: 0 auto;
+}
+.cw-deck .calendar-orbit {
+  position: relative;
+  width: 106%;
+  height: auto;
+  margin: 0 -3% -20%;
+}
+.cw-deck .liner-heading .cw-calendar {
+  position: relative;
+  padding-bottom: 5.5cqi;
+  color: #14111b;
+  font: 400 7cqi/1.1 var(--poster-face);
+  text-transform: uppercase;
+  letter-spacing: .01em;
+  border: .95cqi solid;
+  background: #fff1d2;
+  box-shadow: 1.8cqi 2cqi #14111b, 3cqi 3.2cqi #ee4938;
+  transform: rotate(-5deg);
+}
+.cw-calendar::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2.5cqi;
+  background: repeating-linear-gradient(-50deg, #14111b 0 .75cqi, transparent .8cqi 1.65cqi);
+}
+.calendar-spine {
+  display: block;
+  padding: 6.5cqi 1cqi 3cqi;
+  background: #14111b;
+}
+.calendar-title { display: block; color: #ffda53; }
+.calendar-ending {
+  display: flex;
+  align-items: center;
+  gap: 3cqi;
+  margin: 0 6cqi;
+  font-size: 7.4cqi;
+}
+.calendar-ending::before, .calendar-ending::after {
+  content: "";
+  flex: 1;
+  background: #14111b;
+  height: .85cqi;
+}
+.calendar-rings { position: absolute; inset: -5.8cqi 10cqi auto; display: flex; gap: 3cqi; }
+.calendar-rings i {
+  width: 3.3cqi;
+  height: 10cqi;
+  border-radius: 2cqi;
+  background: #fff1d2;
+  border: .8cqi solid #14111b;
+}
+.calendar-rings i:nth-child(3) { margin-left: auto; }
+.cw-deck .cw-calendar .cw-number { font-size: 39cqi; color: #f2442e; margin-block: 2.5cqi; }
+.cw-deck .cw-calendar .cw-reel {
+  font-size: min(1em, calc(194cqi / var(--reel-characters)));
+  filter: drop-shadow(.024em .028em 0 #14111b);
+}
+.cw-deck .liner-membership .liner-body p {
+  margin: 0 auto;
+  max-width: 35ch;
+  font-size: clamp(15px, 1.6vw, 23px);
+  color: #fff0e3;
+  text-wrap: balance;
+  text-shadow: 0 2px 6px #110c1f;
+}
+@media (orientation: landscape) and (max-height: 590px) {
+  .cw-deck .liner-membership .liner-heading { width: min(51dvh, 76vw); }
+  .cw-deck .liner-membership { row-gap: 4dvh; }
+  .cw-deck .liner-membership .liner-body p { max-width: 100%; font-size: 13px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .liner-membership[data-paused="false"] .calendar-orbit { animation: vinyl-rise .52s cubic-bezier(.15,.83,.3,1) .14s backwards; }
+  .liner-membership[data-paused="false"] .cw-calendar { animation: calendar-in .46s cubic-bezier(.16,.76,.22,1.08) both; }
+  .liner-membership[data-paused="false"] .calendar-title,
+  .liner-membership[data-paused="false"] .calendar-ending,
+  .liner-membership[data-paused="false"] .liner-body p { animation: type-in .35s ease-out backwards; }
+  .liner-membership[data-paused="false"] .calendar-ending { animation-delay: .16s; }
+  .liner-membership[data-paused="false"] .liner-body p { animation-delay: .48s; }
+}
+@keyframes vinyl-rise { from { opacity: 0; transform: translateY(57%) rotate(-12deg); } }
+@keyframes calendar-in {
+  from { transform: translateY(-8%) rotate(5deg) scale(.8); opacity: 0; }
+}
+@keyframes type-in { from { opacity: 0; transform: translateY(.35em) scale(.95); } }

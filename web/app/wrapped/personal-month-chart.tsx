@@ -1,11 +1,9 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import type { WrappedData } from "../../lib/wrapped";
 import { RollingStat } from "./rolling-stat";
 
-const YearMotion = dynamic(() => import("../../components/wrapped-month-motion"), { ssr: false });
 const monthLabel = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });
 const monthAndYear = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
 const motionPreference = "(prefers-reduced-motion: reduce)";
@@ -18,6 +16,7 @@ export function PersonalMonthChart({ months, busiest }: {
   const years = [...new Set(months.map(({ month }) => month.slice(0, 4)))];
   const [active, setActive] = useState(() => years.indexOf(busiest.month.slice(0, 4)));
   const [swipe, setSwipe] = useState(0);
+  const [opening, setOpening] = useState(true);
   const [animate, setAnimate] = useState(false);
   const gesture = useRef<{ id: number; x: number; width: number } | null>(null);
   const frame = useRef<number | null>(null);
@@ -38,6 +37,7 @@ export function PersonalMonthChart({ months, busiest }: {
 
   function settle(from: number, direction = 0) {
     if (!canCycle || frame.current !== null) return;
+    if (direction) setOpening(false);
     function finish() {
       frame.current = null;
       setSwipe(0);
@@ -98,16 +98,16 @@ export function PersonalMonthChart({ months, busiest }: {
           const date = new Date(`${month}-01T12:00:00Z`);
           return { month, count, label: monthLabel.format(date), description: `${monthAndYear.format(date)}: ${count.toLocaleString()} ${count === 1 ? "share" : "shares"}` };
         });
-        return <article className="cw-year-card" key={year} aria-label={year} aria-hidden={!isFront}
+        return <article className="cw-year-card" key={year} aria-label={year} aria-hidden={!isFront} data-opening={opening && isFront || undefined}
           style={{
             zIndex: 3 - depth,
             "--year-x": isFront ? `${swipe * 100}%` : `${layer * 5}px`,
             "--year-y": isFront ? `${-lift * 14}px` : `${layer * 10}px`,
             "--year-angle": isFront ? `${swipe * 20}deg` : `${(depth === 1 ? 1 : -1) * layer * 3}deg`,
             "--year-scale": 1 - layer * .026,
+            "--shine-x": `${(isFront ? -swipe : layer * .22) * 55}%`,
             opacity: isFront ? Math.min(1, 1.7 - Math.abs(swipe)) : 1,
           } as CSSProperties}>
-          {animate && (isFront || depth === 1) && <YearMotion position={50 + (isFront ? Math.max(-1, Math.min(1, swipe)) * 50 : lift * 19)} />}
           <div className="cw-year-content">
             <h2>{year}</h2>
             <div className="cw-personal-month-plot" role="img"

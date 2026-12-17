@@ -81,7 +81,8 @@ with sync_playwright() as p:
     page.wait_for_function("() => window.storyFrame().exposure > 25")
     page.wait_for_timeout(700)
     thumb = "el => { const s = document.createElement('canvas'); s.width = 64; s.height = 48; s.getContext('2d').drawImage(el, 0, 0, 64, 48); return s.toDataURL(); }"
-    grain_patch = """el => [...el.getContext('2d').getImageData(el.width / 2, el.height / 2, 20, 20).data]"""
+    # The moving arc crosses the midpoint. Sample the quiet paper above it.
+    grain_patch = """el => [...el.getContext('2d').getImageData(el.width / 2 - 10, el.height * .4 - 10, 20, 20).data]"""
     paper_pixels = canvas.evaluate(grain_patch)
     frame = canvas.evaluate(thumb)
     page.wait_for_function(
@@ -128,7 +129,8 @@ with sync_playwright() as p:
     assert canvas.evaluate(thumb) != frame
     progress.nth(1).click()
     expect(page.get_by_role("heading", name=f'Compusic has been here for {group["membership"]["days"]:,} days on record.')).to_be_visible()
-    expect(page.locator(".liner-membership [data-tagline-ready=true]")).to_be_visible(timeout=12000)
+    expect(page.locator(".liner-membership .calendar-orbit")).to_be_visible(timeout=12000)
+    expect(page.locator(".liner-membership .liner-body p")).to_be_visible()
     progress.nth(3).click()
     result = f'{group["sharedCount"]:,}'
     reel = page.locator("h1 .cw-reel")
@@ -145,17 +147,79 @@ with sync_playwright() as p:
         easing: frames?.[0].easing
       };
     })""")
-    assert all(wheel["start"] == "0" and wheel["duration"] == 3000 for wheel in wheels), wheels
+    assert all(wheel["start"] == "0" and 0 < wheel["duration"] <= 1300 for wheel in wheels), wheels
     assert all(wheel["easing"].startswith("cubic-bezier") for wheel in wheels), wheels
     assert any(wheel["moves"] for wheel in wheels) or group["sharedCount"] == 0
     assert "".join(wheel["end"] for wheel in wheels) == result.replace(",", "")
 
+    expect(page.locator(".cw-scatter")).to_have_count(0)
+
+    # The next chart is already visible behind the top card during the swipe.
+    progress.nth(13).click()
+    expect(page.locator('.liner-month[data-paused="false"]')).to_be_visible(timeout=12000)
+    cards = page.locator(".cw-year-card")
+    expect(cards.first).to_have_attribute("data-opening", "true")
+    next_card = cards.nth(1).element_handle()
+    stack = page.locator(".cw-year-stack").bounding_box()
+    x, y = stack["x"] + stack["width"] / 2, stack["y"] + stack["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x - 120, y, steps=6)
+    next_card.evaluate("""card => {
+      window.shineSamples = [];
+      const record = () => {
+        window.shineSamples.push(parseFloat(card.style.getPropertyValue('--shine-x')));
+        if (card.getAttribute('aria-hidden') === 'true') requestAnimationFrame(record);
+      };
+      record();
+    }""")
+    page.mouse.up()
+    page.wait_for_function("card => card.getAttribute('aria-hidden') === 'false'", arg=next_card, timeout=5000)
+    page.wait_for_function("window.shineSamples.at(-1) === 0")
+    shine = page.evaluate("window.shineSamples")
+    assert shine[0] > 0 and all(a >= b for a, b in zip(shine, shine[1:])), shine
+    assert next_card.evaluate("""card => [...card.querySelectorAll('.cw-personal-month-bar')]
+      .every(bar => getComputedStyle(bar).animationName !== 'liner-month-fill')""")
+
+    page.evaluate("""() => {
+      window.revealOrder = [];
+      document.addEventListener('animationend', e => {
+        if (e.target.matches('.cw-first-cover')) window.revealOrder.push('cover');
+        if (e.animationName === 'liner-roll') {
+          const card = e.target.closest('.cw-ranked-podium');
+          if (card && !window.revealOrder.includes(card.value)) window.revealOrder.push(card.value);
+        }
+      }, true);
+      document.addEventListener('animationstart', e => {
+        if (e.target.matches('.cw-ranked-art')) window.revealOrder.push('rank ' + e.target.closest('li').value);
+      }, true);
+    }""")
     progress.nth(5).click()
     expect(page.get_by_role("heading", name="Our first song.")).to_be_visible(timeout=12000)
     expect(page.locator(".liner-first-share")).to_contain_text(group["firstShare"]["title"])
+    expect(page.locator(".cw-first-share-sender")).to_be_visible(timeout=5000)
     expect(page.locator(".cw-first-share-sender strong")).to_have_text(group["firstShare"]["sender"]["name"])
     expect(content).to_have_attribute("data-paused", "false")
     assert canvas.evaluate("(el, original) => el === original", original_canvas)
+    if group["firstShare"].get("deezerId"):
+        assert page.evaluate("window.revealOrder") == ["cover"]
+
+    page.set_viewport_size({"width": 412, "height": 915})
+    for slide, key in [(7, "artists"), (9, "tracks")]:
+        page.evaluate("window.revealOrder = []")
+        progress.nth(slide).click()
+        profiles = page.locator(".cw-ranked-podium")
+        expect(profiles.nth(4)).to_be_visible(timeout=12000)
+        page.wait_for_function("window.revealOrder.includes(5)", timeout=5000)
+        order = page.evaluate("window.revealOrder")
+        assert order == [v for i in range(1, 6) for v in (f"rank {i}", i)], order
+        for profile, item in zip(profiles.all(), group[key]):
+            assert profile.get_attribute("data-genre") == item.get("genre")
+            expect(profile.locator(".cw-genre-print")).to_be_visible()
+        fourth, fifth = (profiles.nth(i).bounding_box() for i in (3, 4))
+        assert fourth["x"] < fifth["x"] and fourth["y"] == fifth["y"]
+        assert fourth["y"] > profiles.first.bounding_box()["y"]
+        assert content.evaluate("el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight")
     progress.nth(4).click()
     expect_sequential_reveal(page, ".liner-beat")
     progress.nth(3).click()

@@ -1,0 +1,172 @@
+/* Each chapter uses the same ink as its lead-in. */
+.story-welcome .liner-welcome:not(.liner-membership),
+.story-twin .liner-layout { --headline: var(--bubble); }
+.story-chapters .liner-layout, .story-persona .liner-layout { --headline: var(--aqua); }
+.story-standout .liner-layout { --headline: var(--iris); }
+.cw-deck :is(.liner-welcome, .liner-twin, .liner-chapters, .liner-standout, .liner-persona) .liner-title-line {
+  line-height: 1.07;
+  text-wrap: balance;
+}
+.cw-deck .liner-welcome:not(.liner-membership) .liner-title-line:last-child {
+  font-size: 1.18em;
+  margin-top: .06em;
+}
+
+/* Date, artist and share count on the spine of each volume. */
+.cw-deck .liner-chapters .cw-chapters {
+  display: grid;
+  gap: clamp(8px, 1.4dvh, 15px);
+  padding: 5px 5px 10px 0;
+}
+.cw-deck .liner-chapters .cw-chapters li {
+  --band: var(--aqua);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 3cqi;
+  margin: 0;
+  padding: 0 3cqi 0 0;
+  color: #14111b;
+  background: #fff1d2;
+  border: 2px solid #14111b;
+  box-shadow: 3px 4px #14111b;
+}
+.cw-deck .liner-chapters .cw-chapters li:nth-child(2) { --band: var(--bubble); }
+.cw-deck .liner-chapters .cw-chapters li:nth-child(3) { --band: var(--lemon); }
+.cw-deck .liner-chapters .cw-chapters li::before {
+  content: "";
+  grid-row: 1 / 3;
+  width: 7cqi;
+  align-self: stretch;
+  background: repeating-linear-gradient(-50deg, #14111b 0 2px, transparent 2px 6px), var(--band);
+  border-inline-end: 2px solid;
+}
+.cw-deck .liner-chapters .cw-chapters li > span {
+  grid-column: 2;
+  padding-top: clamp(9px, 3cqi, 18px);
+  color: #4c3941;
+  font-weight: 600;
+  font-size: clamp(11px, 3.2cqi, 18px);
+}
+.cw-deck .liner-chapters .cw-chapters strong {
+  grid-column: 2;
+  margin: 2px 0 clamp(9px, 3cqi, 18px);
+  font-size: clamp(18px, 6cqi, 36px);
+  line-height: 1.05;
+}
+.cw-deck .liner-chapters .cw-chapters small {
+  grid-area: 1 / 3 / 3 / 4;
+  color: #14111b;
+  font-weight: 650;
+  text-align: center;
+}
+.cw-deck .liner-chapters small .cw-reel {
+  display: block;
+  color: #b93324;
+  font: 400 clamp(24px, 8cqi, 46px)/1.12 var(--poster-face);
+}
+
+.cw-deck .liner-twin .liner-body .cw-match-name {
+  display: inline-block;
+  max-width: 100%;
+  margin: 5px 0 10px;
+  padding: .08em .26em .16em;
+  background: var(--dots), var(--bubble);
+  box-shadow: .09em .1em #14111b;
+  color: #14111b;
+  font-size: clamp(32px, 11cqi, 72px);
+}
+.cw-deck .liner-twin .liner-body p { color: #fff1d2; }
+.cw-deck .liner-twin .cw-tags { gap: 7px; }
+.cw-deck .liner-twin .cw-tags li {
+  padding: 4px 10px;
+  border: 0;
+  border-left: 4px solid var(--aqua);
+  border-radius: 0;
+  background: #14111be6;
+  font-weight: 650;
+  font-size: clamp(14px, 4cqi, 22px);
+}
+@media (max-width: 740px) {
+  .cw-deck .liner-twin .cw-tags { justify-content: center; }
+}
+.cw-deck .liner-standout .cw-stat .cw-number {
+  font-size: min(37cqi, 25dvh, 240px);
+  line-height: 1.12;
+}
+.cw-deck .liner-standout .cw-stat > .cw-stat-label {
+  margin: 6px 0 10px;
+  font-size: clamp(23px, min(7cqi, 5dvh), 55px);
+  line-height: 1.08;
+  font-weight: 750;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+  color: #fff5e0;
+  text-shadow: 0 .06em #29162f;
+}
+.cw-deck .liner-standout .liner-body p { color: #ebddeb; text-wrap: balance; }
+.cw-deck .liner-persona .cw-evidence {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5cqi;
+  text-align: center;
+}
+.cw-deck .liner-persona .cw-evidence li {
+  container-type: inline-size;
+  border: 0;
+  font-size: clamp(16px, 4.8cqi, 27px);
+  font-weight: 650;
+  color: #fff5e0;
+  text-wrap: balance;
+  line-height: 1.12;
+}
+.cw-deck .liner-persona .cw-evidence .cw-number { font-size: min(48cqi, 16dvh); margin-bottom: 8px; }
+.cw-deck .liner-persona .cw-evidence li:nth-child(even) .cw-number { color: var(--bubble); }
+
+/* A gig ticket printed with the listener's most-shared genre. */
+.cw-deck .liner-recap .cw-recap {
+  --recap-rule: #14111b;
+  --pad: clamp(14px, 4vw, 29px);
+  width: min(calc(100% - 18px), 540px);
+  container-type: inline-size;
+  background: #fff1d2;
+  color: #14111b;
+  border: 3px solid;
+  border-radius: 0;
+  box-shadow: 6px 7px #14111b, 9px 10px var(--ticket-ink);
+  padding: 0 0 var(--pad);
+  gap: clamp(10px, 2.4dvh, 20px);
+  margin: 8px auto 16px;
+  overflow-wrap: anywhere;
+}
+.cw-deck .liner-recap .cw-recap > header {
+  position: relative;
+  padding: var(--pad) 24% var(--pad) var(--pad);
+  color: #fff1d2;
+  background: #14111b;
+  overflow: hidden;
+}
+.cw-deck .liner-recap header .cw-genre-print {
+  inset: -10% auto auto 82%;
+  width: 75cqi;
+  height: auto;
+  transform: skewX(-10deg);
+  box-shadow: none;
+}
+.cw-deck .liner-recap .cw-recap-label,
+.cw-deck .liner-recap .cw-recap-picks dt {
+  color: inherit;
+  font: 600 clamp(10px, 3cqi, 14px)/1.3 "DM Mono", monospace;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.cw-deck .liner-recap .cw-recap-name { color: inherit; font-size: clamp(29px, 11cqi, 56px); }
+.cw-deck .liner-recap .cw-recap-persona { color: var(--ticket-ink); font-size: clamp(13px, 4cqi, 20px); font-weight: 650; }
+.cw-deck .liner-recap .cw-recap > :not(header) { margin-inline: var(--pad); }
+.cw-deck .liner-recap .cw-recap-stats { padding: 0 0 4cqi; border-top: 0; border-bottom: 2px dashed; }
+.cw-deck .liner-recap .cw-recap-stats > span { font-size: clamp(13px, 4cqi, 21px); font-weight: 700; }
+.cw-deck .liner-recap .cw-recap-stats b.cw-number { color: #d33f2a; font: 400 39cqi/1.12 var(--poster-face); }
+.cw-deck .liner-recap .cw-recap-stats > span + span b.cw-number { color: #463675; }
+.cw-deck .liner-recap .cw-recap-stats .cw-reel { font-size: min(1em, calc(195cqi / var(--reel-characters))); filter: none; }
+.cw-deck .liner-recap .cw-recap-picks dd { font-size: clamp(17px, 6cqi, 30px); letter-spacing: -.035em; }
+.cw-deck .liner-recap .cw-recap > .cw-recap-label { padding-top: 3cqi; border-top: 2px solid; }

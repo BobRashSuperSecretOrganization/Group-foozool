@@ -45,16 +45,16 @@ function Artwork({ artist, title, imageUrl, catalogUrl, size, blurLoading }: {
   artist: string; title?: string; imageUrl?: string | null; catalogUrl?: string; size: number; blurLoading: boolean;
 }) {
   const [failedSources, setFailedSources] = useState<string[]>([]);
-  const image = [catalogUrl, matchArtwork(artist, title, imageUrl)].find(candidate => {
+  const image = [matchArtwork(artist, title, imageUrl), catalogUrl].find(candidate => {
     const source = typeof candidate === 'string' ? candidate : candidate?.src;
     return source && !failedSources.includes(source);
   });
   const src = typeof image === 'string' ? image : image?.src;
   return <>
-    {blurLoading ? <span className="rank-art-blur" data-loading={Boolean(src)} />
+    {blurLoading && src ? <span className="rank-art-blur" data-loading={Boolean(src)} />
       : <><i /><b className="rank-monogram" dir="auto">{artistInitials(title || artist)}</b></>}
     {image && src && <Image key={src} src={image} alt=""
-      width={size} height={size} unoptimized
+      width={size} height={size} unoptimized loading="eager"
       onLoad={event => { event.currentTarget.dataset.loaded = ''; }}
       onError={() => setFailedSources(sources => [...sources, src])} />}
   </>;

@@ -40,11 +40,16 @@ function fadeVolume(audio: HTMLAudioElement, volume: number, duration: number, c
 }
 
 const Playback = createContext<{
+  paused: boolean;
   track: StoryTrack | null;
   preview: ActivePreview | null;
   failedId: number | null;
   toggle: (track: StoryTrack) => void;
 } | null>(null);
+
+export function useStoryPlayback() {
+  return useContext(Playback);
+}
 
 export type StoryAudioHandle = {
   prime: () => void;
@@ -71,6 +76,8 @@ export function StoryAudio({ track, nextTrackId, preloadId, preparing, storyId, 
   const [failedId, setFailedId] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [override, setOverride] = useState<{ storyId?: string; track: StoryTrack }>();
+  // A manual song choice only lasts until the next story or genre.
+  useEffect(() => setOverride(undefined), [storyId]);
   const selected = override && override.storyId === storyId ? override.track : track;
   const selectedId = selected?.deezerId;
 
@@ -226,9 +233,9 @@ export function StoryAudio({ track, nextTrackId, preloadId, preparing, storyId, 
     void start(chosen.deezerId, failedId === chosen.deezerId ? 'retry' : 'manual');
   }
 
-  return <Playback.Provider value={{ track: selected, preview, failedId, toggle }}>
+  return <Playback.Provider value={{ track: selected, paused, preview, failedId, toggle }}>
     {children}
-    {(preparing || selectedId || preloadId) && <audio hidden loop preload="auto" ref={bindPlayer}
+    {(preparing || storyId || preloadId) && <audio hidden loop preload="auto" ref={bindPlayer}
       onPause={event => {
         if (event.currentTarget.paused && !event.currentTarget.error &&
           preview?.status === 'playing' && requestedId.current === preview.id) {
@@ -267,7 +274,7 @@ export function PlayTrack({ id, title, children, pill = false }: {
   const retry = pill && playback?.failedId === id;
   const action = playing ? 'Pause' : retry ? 'Retry' : 'Play';
   return <button type="button" className={pill ? 'cw-now-playing' : `cw-play-track${children ? ' cw-play-cover' : ''}`}
-    aria-busy={loading || undefined}
+    aria-busy={loading || undefined} data-playing={playing || undefined}
     aria-label={loading ? `Loading preview of ${title}. Cancel playback` : `${action} preview of ${title}`}
     onClick={() => playback?.toggle({ deezerId: id, title })}>
     {children}

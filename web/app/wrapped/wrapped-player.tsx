@@ -15,6 +15,7 @@ import { canSearchWrapped, wrappedSearchMinimumMessage } from "../../lib/wrapped
 import { createStories, storyTrack } from "./stories";
 import { MembershipCard } from "./membership-card";
 import { FirstShareCard } from "./first-share-card";
+import { GenreMix } from "./genre-mix";
 import { RankingCard } from "./ranking-card";
 import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
 import { recapArtwork, storyPoster } from "./story-assets";
@@ -24,6 +25,8 @@ import { playStoryOutro, storyMotionEnabled, waitForStorySplice } from "./story-
 import "./wrapped.css";
 import "./recap.css";
 import "./picker.css";
+import "./genre-mix.css";
+import "./story-print.css";
 
 const count = (n: number) => n.toLocaleString();
 type HeadingBlur = {
@@ -43,8 +46,8 @@ const defaultHeadingBlur: HeadingBlur = {
   direction: 'top',
   blur: 9,
   distance: 18,
-  delay: 360,
-  stepDuration: 0.4,
+  delay: 80,
+  stepDuration: 0.19,
   staggerFrom: 'start',
 };
 
@@ -146,6 +149,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   }, [preview]);
   const previewStories = useMemo(() => previewGroups.flatMap(group => group.stories.map(story => ({ group, story }))), [previewGroups]);
   const [step, setStep] = useState(0);
+  const [genreIndex, setGenreIndex] = useState(0);
   const previewStory = previewStories[step];
   const data = previewStory?.group.data ?? selectedData;
   const stories = useMemo(() => selectedData ? createStories(selectedData) : [], [selectedData]);
@@ -265,6 +269,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   }, [data, entering, preview]);
   useLayoutEffect(() => {
     setNotice('');
+    setGenreIndex(0);
     if (storyContent.current) storyContent.current.scrollTop = 0;
   }, [step, data]);
   useLayoutEffect(() => {
@@ -583,9 +588,12 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const lead = story && "leadsTo" in story ? story : null;
   const result = story && "share" in story ? story : null;
   const chapterId = lead?.leadsTo ?? result?.id;
-  const currentTrack = data ? storyTrack(data, chapterId) : null;
+  const genreMix = result && 'genreMix' in result;
+  const currentTrack = data ? storyTrack(data, chapterId, genreMix ? genreIndex : 0) : null;
   let nextTrackId: number | undefined;
-  if (data) {
+  if (data && genreMix && data.genres.length > 1) {
+    nextTrackId = storyTrack(data, 'genres', (genreIndex + 1) % data.genres.length)?.deezerId;
+  } else if (data) {
     for (let index = step - progressStart + 1; index < progressStories.length; index++) {
       const upcoming = progressStories[index];
       const upcomingTrack = storyTrack(data, 'leadsTo' in upcoming ? upcoming.leadsTo : upcoming.id);
@@ -597,6 +605,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   }
   const membership = result && 'membership' in result ? result.membership : null;
   const firstShare = result && 'firstShare' in result ? result.firstShare : null;
+  const firstCover = chapterId === 'first-share' ? data?.firstShare : null;
   const ranking = result && 'ranking' in result ? result.ranking : null;
   const standardResult = result && 'title' in result ? result : null;
   const storyLines = lead?.beats ?? (typeof standardResult?.title === 'string' ? standardResult.title.split('\n') : null);
@@ -612,6 +621,8 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const feature = Boolean(ranking || membership) || chapterId === 'welcome' || chapterId === 'membership' || chapterId === 'shares' || chapterId === 'standout'
     || (chapterId === 'received' && data?.scope === 'group');
   return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${pendingPerson ? ' cw-preparing' : ''}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
+    {firstCover?.deezerId && !firstCover.coverUrl &&
+      <link rel="preload" as="image" href={`/api/wrapped/cover?id=${firstCover.deezerId}`} />}
     <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
     {!preview && <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />}
     {((!data && screen === 'home') || entering) && <div ref={artwork} className="cw-home-art" aria-hidden="true" style={transitionFrame ? { position: 'fixed', ...transitionFrame, left: 0, top: 0, right: 'auto', transform: 'none', zIndex: 40, pointerEvents: 'none' } : undefined}>
@@ -657,7 +668,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       <StoryAudio key={data?.scope === 'group' ? 'group' : data?.person.id ?? pendingPerson?.id ?? (loading ? 'group' : undefined)}
         track={currentTrack} nextTrackId={nextTrackId} ref={storyAudio}
         preparing={loading && !data} preloadId={pendingPerson ? openingPreviewId : undefined}
-        storyId={storyId} suspended={entering || leaving}>
+        storyId={genreMix ? `${storyId}/${genreIndex}` : storyId} suspended={entering || leaving}>
       {data && story ? <>
         <div className="liner-background" data-background={story.id} data-leaving={leaving} aria-hidden="true">
           <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(artworkId)}")` }} />
@@ -681,9 +692,11 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
           {!preview && result && result.id !== 'welcome' && <button className="cw-icon-button" onClick={() => void share()} aria-label={step === total - 1 ? (data.scope === 'group' ? 'Share group recap' : 'Share my recap') : 'Share this story'}><IosShareRounded /></button>}
         </header>
         <div ref={storyContent} className={`cw-story-content liner-layout ${lead ? 'liner-lead' : feature ? 'liner-feature' : 'liner-notes'} liner-${story.id}${membership && story.id !== 'membership' ? ' liner-membership' : ''}`} data-paused={waitingForBackground} aria-live="polite">
-          {membership ? <MembershipCard key={`${storyId}-${animateStoryText}`} content={membership} animate={animateStoryText} />
+          {genreMix ? !waitingForBackground && <GenreMix key={storyId} data={data} animate={animateStoryText}
+            index={genreIndex} onChange={setGenreIndex} />
+            : membership ? <MembershipCard key={storyId} content={membership} />
             : firstShare ? !waitingForBackground && <FirstShareCard key={`${storyId}-${animateStoryText}`} content={firstShare} animate={animateStoryText} />
-              : ranking ? !waitingForBackground && <RankingCard key={`${storyId}-${animateStoryText}`} content={ranking} animate={animateStoryText} /> : <>
+              : ranking ? <RankingCard key={`${storyId}-${animateStoryText}`} content={ranking} animate={animateStoryText} /> : <>
             {(storyLines || standardResult?.title) && <div className="liner-heading" key={'heading-' + storyId}>
               {storyLines ? <StoryHeading lines={storyLines}
                 className={lead ? 'liner-beat' : result?.id === 'persona' ? 'liner-title-line cw-persona-title' : 'liner-title-line'}

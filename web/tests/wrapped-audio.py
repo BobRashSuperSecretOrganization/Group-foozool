@@ -170,6 +170,45 @@ with sync_playwright() as playwright:
     expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
 
+    # Enter the wheel from the preceding story, including its question slide.
+    stories.nth(9).click()
+    page.keyboard.press('ArrowRight')
+    expect(page.locator('.liner-lead-genres')).to_be_visible()
+    page.keyboard.press('ArrowRight')
+    genres = data['group']['genres']
+    wheel = page.locator('.mix-record')
+    expect(wheel).to_be_visible()
+    expect(page.locator('.mix-slice')).to_have_count(len(genres))
+    expect(pill).to_have_accessible_name('Pause preview of ' + genres[0]['topSongs'][0]['title'])
+    assert page.locator('.mix-tracks').evaluate('''element =>
+        element.dispatchEvent(new WheelEvent('wheel', {deltaY: 210, bubbles: true, cancelable: true}))
+    ''')
+    # On a short screen a page scroll can move the record under the cursor.
+    page.set_viewport_size({'width': 320, 'height': 440})
+    heading = page.locator('.mix-result h1')
+    heading.hover()
+    page.mouse.wheel(0, 320)
+    page.wait_for_function("""() => {
+        const el = document.querySelector('.liner-genres');
+        return el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+    }""", timeout=3000)
+    expect(heading).to_have_text(genres[0]['name'])
+    page.set_viewport_size({'width': 320, 'height': 844})
+    wheel.evaluate('''element => {
+        for (const deltaY of [20, 180, 90, 45, 10, 4, 1]) {
+            element.dispatchEvent(new WheelEvent('wheel', {deltaY, bubbles: true, cancelable: true}));
+        }
+    }''')
+    expect(page.locator('.mix-result h1')).to_have_text(genres[1]['name'])
+    expect(pill).to_have_accessible_name('Pause preview of ' + genres[1]['topSongs'][0]['title'])
+    assert opening_player.evaluate('audio => audio === document.querySelector("audio")')
+    pill.click()
+    wheel.press('ArrowUp')
+    wheel.blur()
+    expect(pill).to_have_accessible_name('Play preview of ' + genres[0]['topSongs'][0]['title'])
+    page.keyboard.press('ArrowRight')
+    expect(page.locator('.liner-lead-month')).to_be_visible()
+
     active_player = player.element_handle()
     page.keyboard.press('Escape')
     expect(player).to_have_count(0)
@@ -200,7 +239,7 @@ with sync_playwright() as playwright:
     assert opening_player.evaluate('audio => audio === document.querySelector("audio")')
     page.emulate_media(reduced_motion='reduce')
     pill.click()
-    hit = page.locator('.liner-hit .cw-hit')
+    hit = page.locator('.liner-hit .cw-ranked-card')
     for step in range(2, stories.count(), 2):
         stories.nth(step).click()
         expect(stories.nth(step)).to_have_attribute('aria-current', 'step')
@@ -209,7 +248,7 @@ with sync_playwright() as playwright:
     expect(hit).to_be_visible()
     hit_play = hit.get_by_role('button')
     pending = hold_preview(page, 100, hit_play.click)
-    expect(hit_play).to_have_text('Loading preview…')
+    expect(hit_play).to_have_accessible_name(re.compile(r'^Loading preview'))
     pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
     active_player = player.element_handle()
@@ -238,11 +277,17 @@ with sync_playwright() as playwright:
     preview_pattern = '**/api/wrapped/preview?id=104'
     pending = []
     page.route(preview_pattern, lambda route: pending.append(route))
-    started_at = monotonic()
+    # Measure from the actual click and sample each frame. Playwright's click
+    # can wait for motion to settle, and visibility assertions poll at intervals.
+    option = page.get_by_role('option').get_by_role('button')
+    option.evaluate('''button => button.addEventListener('click', () => {
+        window.recapStartedAt = performance.now();
+    }, {once: true, capture: true})''')
     with page.expect_request(preview_pattern):
-        page.get_by_role('option').get_by_role('button').click()
-    expect(stories.first).to_be_visible(timeout=10500)
-    elapsed = monotonic() - started_at
+        option.click()
+    page.wait_for_function("() => document.querySelector('.cw-story-progress button')?.checkVisibility()", timeout=10500)
+    elapsed = page.evaluate('performance.now() - window.recapStartedAt') / 1000
+    expect(stories.first).to_be_visible()
     assert 9.5 <= elapsed < 11, f'The recap revealed after {elapsed:.2f} seconds.'
     expect(loader).to_have_count(0)
     expect(pill).to_have_attribute('aria-busy', 'true')

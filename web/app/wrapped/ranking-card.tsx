@@ -1,17 +1,16 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import BlurText from "../../components/BlurText";
+import { GenrePrint, genrePrint } from "./genre-print";
 import { RankArt } from "./recap-art";
 import { RollingStat } from "./rolling-stat";
 import { PlayTrack } from "./story-audio";
 
-const RankingMotion = dynamic(() => import("../../components/wrapped-ranking-motion"), { ssr: false });
-
 type RankedEntry = {
   name: string;
   artist?: string;
+  genre?: string | null;
   imageUrl?: string | null;
   deezerId?: number;
   count: number;
@@ -29,52 +28,50 @@ export type RankingContent = {
 export function RankingCard({ content, animate }: { content: RankingContent; animate: boolean }) {
   const { kind, entries, heading, note, compact } = content;
   const [phase, setPhase] = useState(0);
-  const advance = () => setPhase(step => step + 1);
-  const reveal = (text: string, step: number, advances = false) => <span className="cw-ranked-text">
-    <span style={{ visibility: animate ? "hidden" : undefined }}>{text}</span>
-    {animate && phase >= step && <BlurText as="span" className="cw-ranked-blur" text={text}
-      trigger="load" animateBy="text" stepDuration={.21} onAnimationComplete={advances ? advance : undefined} />}
-  </span>;
+  const title = heading ?? `Your top ${kind}.`;
+  const people = kind === "people";
 
   return <>
     <div className="liner-heading cw-ranked-heading">
-      <h1>{reveal(heading ?? `Your top ${kind}.`, 0, true)}</h1>
+      <h1 className="cw-ranked-text">{animate ? <BlurText as="span" text={title}
+        trigger="load" animateBy="text" stepDuration={.13} distance={17} onAnimationComplete={() => setPhase(1)} /> : title}</h1>
     </div>
     <div className="liner-body cw-ranked-card">
-      <ol className="cw-ranked-list">
-        {entries.map((entry, index) => {
-          const { name, artist, imageUrl, deezerId, count, rank } = entry;
+      <ol className="cw-ranked-list" data-kind={kind}>
+        {entries.map(({ name, artist, genre, imageUrl, deezerId, count, rank }, index) => {
           const step = index + 1;
           const ready = !animate || phase >= step;
-          const podium = index < 3;
-          const people = kind === "people";
           const catalogUrl = imageUrl ? undefined : artist
             ? deezerId ? `/api/wrapped/cover?id=${deezerId}` : undefined
             : people ? undefined : `/api/wrapped/artist-image?name=${encodeURIComponent(name)}`;
           const art = <RankArt artist={artist ?? name} title={artist ? name : undefined}
             imageUrl={imageUrl} catalogUrl={catalogUrl} blurLoading={!people} />;
           const unit = kind === "artists" ? count === 1 ? "share" : "shares" : count === 1 ? "reaction" : "reactions";
-          return <li key={step} value={rank} data-rank-ready={ready} data-podium-place={podium ? step : undefined}
-            className={podium ? "cw-ranked-podium" : "cw-ranked-row"}>
-            {!compact && <span className="cw-ranked-index" aria-hidden="true">{reveal(`#${rank}`, step)}</span>}
+          return <li key={step} value={rank} data-rank-ready={ready} data-podium-place={step}
+            className="cw-ranked-podium" data-genre={genre}
+            style={people ? undefined : { "--genre-paper": genrePrint(genre).paper } as CSSProperties}>
             <div className="cw-ranked-art">
+              {!people && <GenrePrint genre={genre} />}
               <span className="cw-ranked-thumb">
                 {deezerId ? <PlayTrack id={deezerId} title={name}>{art}</PlayTrack> : art}
               </span>
-              {podium && animate && ready && <RankingMotion />}
+              {!compact && <span className="cw-ranked-index" aria-hidden="true">#{rank}</span>}
             </div>
             <div className="cw-ranked-name">
-              <strong dir="auto">{reveal(name, step, true)}</strong>
-              {artist && <small dir="auto">{reveal(artist, step)}</small>}
+              <strong dir="auto">{name}</strong>
+              {artist && <small dir="auto">{artist}</small>}
             </div>
-            <div className="cw-ranked-stat">
+            <div className="cw-ranked-stat" onAnimationEnd={event => {
+              // All digits share a timeline. Multiple end events advance to the same step.
+              if (phase === step && event.animationName === "liner-roll") setPhase(step + 1);
+            }}>
               <RollingStat value={count} />
-              {reveal(unit, step)}
+              <span className="cw-ranked-text">{unit}</span>
             </div>
           </li>;
         })}
       </ol>
-      {note && <p className="cw-footnote">{reveal(note, entries.length + 1)}</p>}
+      {note && <p className="cw-footnote" style={{ visibility: animate && phase <= entries.length ? "hidden" : undefined }}>{note}</p>}
     </div>
   </>;
 }

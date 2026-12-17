@@ -59,28 +59,15 @@ with sync_playwright() as p:
     page.set_viewport_size({"width": 1440, "height": 900})
     picker.select_option(label="Personal / membership")
     expect(membership).to_have_css("grid-template-areas", '"heading" "body"')
+    expect(membership.locator(".cw-calendar")).to_be_visible(timeout=15000)
     page.wait_for_function("""() => {
-      const card = document.querySelector('.liner-membership[data-paused="false"]');
-      const phrases = card?.querySelectorAll('h1 .liner-title-line [aria-hidden="true"]');
-      if (phrases?.length !== 2) return false;
-      const opacities = [...phrases].map(phrase => Number(getComputedStyle(phrase).opacity));
-      return opacities.every(opacity => opacity > 0 && opacity < 1)
-        && card.querySelector('[data-roll-ready="false"]')
-        && card.querySelector('[data-tagline-ready="false"]');
-    }""", timeout=15000)
-    page.wait_for_function("""() => {
-      const card = document.querySelector('.liner-membership');
-      const strip = card?.querySelector('.cw-reel-strip');
+      const strip = document.querySelector('.liner-membership .cw-reel-strip');
       return strip?.getAnimations().some(animation => animation.playState === 'running'
-        && animation.effect.getTiming().duration === 3000)
-        && card.querySelector('[data-tagline-ready="false"]');
-    }""")
-    tagline = membership.locator('[data-tagline-ready="true"] [aria-hidden="true"]')
+        && animation.effect.getTiming().duration <= 1300);
+    }""", timeout=15000)
+    tagline = membership.locator(".liner-body p")
     expect(tagline).to_have_text("About 1.3 years as of April 30, 2025.")
-    assert membership.locator(".cw-reel-strip").first.evaluate(
-        "strip => strip.getAnimations().every(animation => animation.playState === 'finished')"
-    )
-    expect(tagline).to_have_css("filter", "blur(0px)")
+    expect(tagline).to_have_css("opacity", "1")
     assert not errors, errors
     browser.close()
     print("Passed all Wrapped preview screens, mobile layout, and animated deck switching.")

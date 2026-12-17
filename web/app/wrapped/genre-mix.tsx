@@ -1,0 +1,70 @@
+import { useEffect, useEffectEvent, useMemo, useState, type CSSProperties } from "react";
+import FavoriteRounded from "@mui/icons-material/FavoriteRounded";
+import type { GenreSong, WrappedData } from "../../lib/wrapped";
+import { GenreRecord, recordSlices } from "./genre-record";
+import { RankArt } from "./recap-art";
+import { PlayTrack, useStoryPlayback } from "./story-audio";
+
+const interval = 7000;
+const format = (count: number) => count.toLocaleString("en");
+
+function GenreSongs({ songs }: { songs: GenreSong[] }) {
+  return <div className="mix-tracks">
+    <div className="mix-caption"><span>Top songs</span><span>Reactions</span></div>
+    <ol>
+      {songs.map(({ title, artist, reactions, deezerId }, i) => {
+        const cover = <RankArt artist={artist} title={title}
+          catalogUrl={deezerId ? `/api/wrapped/cover?id=${deezerId}` : undefined} />;
+        return <li key={i}>
+          <span className="mix-position" aria-hidden="true">0{i + 1}</span>
+          {deezerId ? <PlayTrack id={deezerId} title={title}>{cover}</PlayTrack> : cover}
+          <div className="mix-track-title">
+            <strong dir="auto" title={title}>{title}</strong>
+            <span dir="auto" title={artist}>{artist}</span>
+          </div>
+          <span className="mix-reactions" aria-label={`${reactions} reactions`}><FavoriteRounded />{format(reactions)}</span>
+        </li>;
+      })}
+    </ol>
+  </div>;
+}
+
+export function GenreMix({ data, animate, index, onChange }: {
+  data: WrappedData; animate: boolean; index: number; onChange: (index: number) => void;
+}) {
+  const slices = useMemo(() => recordSlices(data.genres), [data.genres]);
+  const [rotation, setRotation] = useState(-slices[index].center);
+  const playback = useStoryPlayback();
+  const active = slices[index];
+  const firstPreview = active.topSongs?.find(song => song.deezerId);
+  const rotating = animate && slices.length > 1 && !playback?.paused
+    && playback?.track?.deezerId === firstPreview?.deezerId;
+
+  function select(next: number) {
+    const target = (next + slices.length) % slices.length;
+    // Keep an unwrapped angle so the last-to-first transition crosses the seam.
+    const delta = (slices[index].center - slices[target].center + 540) % 360 - 180;
+    setRotation(rotation + delta);
+    onChange(target);
+  }
+
+  const step = useEffectEvent((direction: number) => select(index + direction));
+  useEffect(() => {
+    if (!rotating) return;
+    const timer = window.setTimeout(() => step(1), interval);
+    return () => window.clearTimeout(timer);
+  }, [rotating, index]);
+
+  return <div className="genre-mix" style={{ "--mix-accent": active.paper } as CSSProperties}
+    aria-live={rotating ? "off" : "polite"}>
+    <div className="mix-info">
+      <div className="mix-result" key={active.name}>
+        <h1 style={{ fontSize: `min(1em, ${164 / active.name.length}cqi)` }}>{active.name}</h1>
+        <span><b>{format(active.count)}</b> of {format(data.classifiedShares)} classified shares</span>
+        <span className="mix-sr">{active.percent}%</span>
+      </div>
+    </div>
+    <GenreRecord slices={slices} index={index} rotation={rotation} select={select} />
+    {!!active.topSongs?.length && <GenreSongs key={active.name} songs={active.topSongs} />}
+  </div>;
+}

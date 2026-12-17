@@ -161,11 +161,6 @@
 .cw-stat { width: 100%; font-size: 22cqw; font-weight: 800; line-height: 1.1; letter-spacing: -.06em; margin: 3cqw 0; overflow-wrap: anywhere; }
 .cw-stat > .cw-stat-label { display: block; font-size: 4.3cqw; font-weight: 400; line-height: 1.4; letter-spacing: normal; margin-top: 2cqw; }
 .cw-story-content .cw-footnote { font-size: 12px; line-height: 1.5; color: #c9c0cd; }
-.cw-genres { width: 100%; margin: 5cqw 0; padding: 0; list-style: none; text-align: start; }
-.cw-genres li { margin: 5cqw 0; }
-.cw-genres li > div:first-child { display: flex; justify-content: space-between; gap: 12px; font-size: 5cqw; }
-.cw-genre-bar { height: 10px; background: #ffffff20; border-radius: 8px; overflow: hidden; margin-top: 10px; }
-.cw-genre-bar i { display: block; height: 100%; background: #a6edb2; border-radius: inherit; }
 .cw-chapters { width: 100%; padding: 0; list-style: none; text-align: start; }
 .cw-chapters li { padding: 3cqw 0 3cqw 4cqw; border-inline-start: 3px solid #ffdb77; margin: 3cqw 0; }
 .cw-chapters li > span, .cw-chapters small { display: block; color: #d0c7d8; font-size: 12px; }
