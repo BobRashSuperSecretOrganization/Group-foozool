@@ -169,6 +169,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const progressStart = previewStory?.group.start ?? 0;
   const [pose, setPose] = useState<Pose>();
   const [editing, setEditing] = useState(false);
+  const figureAction = useRef<HTMLButtonElement>(null);
   const personalFinale = story?.id === "recap" && Boolean(data?.figure);
   const currentPose = pose?.data === data ? pose : undefined;
   const [sharedArtwork, setSharedArtwork] = useState<Map<string, string> | null>(null);
@@ -362,6 +363,12 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   }
   function goToStory(index: number) {
     if (shareOpen || entering || closingStory.current || !total) return;
+    // The box and pose editor share one story. Follow their primary button,
+    // including its disabled state during loading and the pop-out animation.
+    if (index === step + 1 && figureAction.current) {
+      figureAction.current.click();
+      return;
+    }
     const target = Math.max(0, Math.min(total - 1, index));
     if (storyNavigation.current) {
       storyNavigation.current.target = target;
@@ -392,7 +399,13 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       }
     })();
   }
-  function move(direction: number) { goToStory((storyNavigation.current?.target ?? step) + direction); }
+  function move(direction: number) {
+    const from = storyNavigation.current?.target ?? step;
+    // Rapid taps can queue the next story before the box has even mounted.
+    if (direction > 0 && from > step && data?.figure && (!currentPose || editing)
+      && progressStories[from - progressStart]?.id === "recap") return;
+    goToStory(from + direction);
+  }
   async function close() {
     if (entering) { home(); return; }
     if (closingStory.current) return;
@@ -422,12 +435,12 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     function key(e: KeyboardEvent) {
       if (e.target instanceof HTMLSelectElement) return;
       if (entering) { if (e.key === 'Escape') close(); return; }
-      if (e.key === "ArrowRight") { e.preventDefault(); move(1); }
+      if (e.key === "ArrowRight") { e.preventDefault(); if (!e.repeat || !personalFinale) move(1); }
       if (e.key === "ArrowLeft") { e.preventDefault(); move(-1); }
       if (e.key === 'Escape' && !preview) close();
     }
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-  }, [data, total, entering, step, preview, shareOpen]);
+  }, [data, total, entering, step, preview, shareOpen, currentPose, editing]);
   async function enterFromPicker(wrapped: Wrapped, signal: AbortSignal, artwork: { buffer?: ArrayBuffer; fallback: boolean }) {
     await fadePersonalLoading(signal);
     if (signal.aborted) return;
@@ -712,7 +725,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       if (currentPose && !editing) return <PersonalCard pose={currentPose}
         onStyle={scene => setPose({ ...currentPose, scene })}
         edit={() => setEditing(true)} share={openShare} />;
-      return <FigureCard key={data.person.id} data={data} previous={currentPose} onPose={next => {
+      return <FigureCard key={data.person.id} actionRef={figureAction} data={data} previous={currentPose} onPose={next => {
         setPose(next);
         setEditing(false);
       }} />;

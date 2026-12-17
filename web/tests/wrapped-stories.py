@@ -33,7 +33,8 @@ with sync_playwright() as p:
     page.route("**/api/wrapped/preview?id=*", lambda route: route.fulfill(status=404))
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto(f"{url}/wrapped", wait_until="networkidle")
+    # Catalog preloading continues after the controls are ready.
+    page.goto(f"{url}/wrapped", wait_until="domcontentloaded")
     page.add_style_tag(content="nextjs-portal { display: none !important }")
     group = page.request.get(f"{url}/api/wrapped?group=1").json()["wrapped"]
 
@@ -290,14 +291,20 @@ with sync_playwright() as p:
     progress.nth(-2).click()
     stage = page.locator(".cg-stage")
     expect(stage).to_be_enabled(timeout=12000)
-    for _ in range(4):
-        stage.click()
+    # All forward controls follow the current action until the card is made.
+    page.mouse.click(313, 320)
+    expect(stage).to_have_accessible_name("Tap to lift the lid")
+    page.keyboard.press("ArrowRight")
+    expect(stage).to_have_accessible_name("Tap to open")
+    progress.last.click()
+    expect(stage).to_have_accessible_name("Tap to pop out")
+    stage.click()
     expect(stage).to_have_accessible_name("Rotate figure")
     expect(page.locator(".cg-card select")).to_have_count(0)
     stage.focus()
     page.keyboard.press("Enter")
     before = stage.locator("canvas").evaluate("canvas => canvas.toDataURL()")
-    page.get_by_role("button", name="Make my card").click()
+    page.mouse.click(313, 320)
     assert page.locator(".cg-ticket img").get_attribute("src") == before
     expect(page.locator(".cg-ticket .cg-stats")).to_contain_text("Tracks")
     expect(page.locator(".cg-ticket .cg-stats")).to_contain_text("Reactions")
@@ -327,6 +334,13 @@ with sync_playwright() as p:
     page.get_by_role("button", name="Change pose").click()
     expect(stage).to_have_accessible_name("Rotate figure")
     expect(page.locator(".cg-card select")).to_have_count(0)
+    expect(stage).to_be_enabled()
+    page.keyboard.press("ArrowRight")
+    expect(ticket).to_have_attribute("data-scene", "Groove")
+    page.keyboard.press("ArrowRight")
+    expect(page.locator(".cw-credits")).to_be_visible()
+    page.keyboard.press("ArrowLeft")
+    expect(ticket).to_be_visible()
     assert not errors, errors
     browser.close()
     print("Passed group and personal stories, BlurText reveals, Rive transitions, rolling numbers, and reduced motion.")

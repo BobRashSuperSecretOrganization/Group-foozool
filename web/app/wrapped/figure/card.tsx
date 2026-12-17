@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from "react";
 import type { WrappedData } from "../../../lib/wrapped";
 import { create, genres, traits } from "./traits";
 import { musicLook } from "./music";
@@ -27,7 +27,8 @@ function topGenres(person: ReturnType<typeof profile>) {
 
 export type Pose = { scene: Scene; data: WrappedData; image: string; origin?: DOMRect; yaw: number; pitch: number };
 
-export function FigureCard({ data, previous, onPose }: {
+export function FigureCard({ data, previous, onPose, actionRef }: {
+  actionRef: Ref<HTMLButtonElement>;
   data: WrappedData;
   previous?: Pose;
   onPose: (pose: Pose) => void;
@@ -116,11 +117,11 @@ export function FigureCard({ data, previous, onPose }: {
           <path d="M8 3C-3 5.5 0 12 13 12S29 5.5 18 3M5 6l3-3-4-2m10 8 3 3-3 3" />
         </svg>Drag to pose
       </span>}
-      <button type="button" className="cg-action" disabled={status === "loading"} onClick={() => onPose({
+      <button ref={actionRef} type="button" className="cg-action" disabled={status === "loading"} onClick={() => onPose({
         data, scene: previous?.scene ?? scenes[0], origin: canvas.current?.getBoundingClientRect(), image: canvas.current?.toDataURL() ?? "", yaw: stage.current?.yaw ?? -0.32, pitch: stage.current?.pitch ?? 0.08,
       })}>Make my card</button>
     </div> : <div className="cg-controls">
-      <button type="button" className="cg-action" disabled={status === "loading" || (status === "ready" && step === 4)} onClick={tap}>
+      <button ref={actionRef} type="button" className="cg-action" disabled={status === "loading" || (status === "ready" && step === 4)} onClick={tap}>
         {status === "loading" ? "Packing your figure…" : status === "flat" ? "Tap to open" : prompts[step]}
       </button>
       {status === "ready" && <button type="button" onClick={() => stage.current?.skip()}>Skip</button>}
