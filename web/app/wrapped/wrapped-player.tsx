@@ -5,8 +5,6 @@ import { flushSync } from "react-dom";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
-import PersonRounded from "@mui/icons-material/PersonRounded";
-import GroupsRounded from "@mui/icons-material/GroupsRounded";
 import { ProjectImprint, ProjectLink } from "./project-link";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import SearchRounded from "@mui/icons-material/SearchRounded";
@@ -848,14 +846,8 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
           <h1 className="cw-brand-title"><span>All Time</span><br />Wrapped</h1>
           <p className="cw-home-description">Whose music do you want to explore?</p>
           <div className="cw-home-actions">
-            <button className="cw-primary-button" aria-labelledby="cw-personal" aria-describedby="cw-personal-desc" disabled={loading || entering || homeDeparting} onClick={() => void enterFromHome()}>
-              <PersonRounded /><span><strong id="cw-personal">Get your <span>wrapped</span></strong>
-                <small id="cw-personal-desc">Your songs, stats and CompGuy</small></span><ArrowForwardRounded />
-            </button>
-            <button className="cw-secondary-button" aria-labelledby="cw-group" aria-describedby="cw-group-desc" disabled={loading || entering || homeDeparting} onClick={() => void groupWrapped()}>
-              <GroupsRounded /><span><strong id="cw-group">{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</strong>
-                <small id="cw-group-desc">The whole group’s top picks</small></span><ArrowForwardRounded />
-            </button>
+            <button className="cw-primary-button" disabled={loading || entering || homeDeparting} onClick={() => void enterFromHome()}>Get your wrapped<ArrowForwardRounded /></button>
+            <button className="cw-secondary-button" disabled={loading || entering || homeDeparting} onClick={() => void groupWrapped()}>{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</button>
             {error && <p className="cw-error" role="alert">{error}</p>}
           </div>
         </div>
@@ -876,7 +868,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
                 }} placeholder="Telegram display name" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={clearSearch}><CloseRounded /></button>}</div>
                 <div className="cw-search-results">
                   <div className="cw-picker-results-body">
-                    <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError || (name.trim() && !canSearchWrapped(name) ? wrappedSearchMinimumMessage : !name.trim() ? 'Use your public display name. Leave out your @username.' : '')}</p>
+                    <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError || (name.trim() && !canSearchWrapped(name) ? wrappedSearchMinimumMessage : !name.trim() ? 'Search by public display name. Check your share count if names match.' : '')}</p>
                     <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true"><GraphicEqRounded /></span><span className="cw-member-copy"><strong dir="auto" data-has-username={person.username ? "" : undefined}><bdi>{person.name}</bdi>{person.username && <> <bdi dir="ltr">(@{person.username})</bdi></>}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} all time` : 'No music shares'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
                     {error && <p className="cw-error" role="alert">{error}</p>}
                   </div>

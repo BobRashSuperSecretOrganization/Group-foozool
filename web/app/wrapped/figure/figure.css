@@ -17,11 +17,6 @@
   padding: 8px 0;
   color: #fff1d2;
 }
-.cg-heading > span {
-  font: 600 12px/1.3 "DM Mono", monospace;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-}
 .cg-heading h1, .cg-group h1 {
   margin: 6px 0 0;
   font: 800 clamp(32px, min(10vw, 6dvh), 74px)/1.08 var(--font-allo), sans-serif;
@@ -53,7 +48,6 @@
 .cg-stage { padding: 0; border: 0; background: none; touch-action: none; cursor: grab; }
 .cg-stage:active { cursor: grabbing; }
 .cg-details { display: grid; justify-items: center; gap: 6px; overflow-wrap: anywhere; }
-.cg-details strong { font-size: clamp(17px, 2.5dvh, 26px); text-wrap: balance; }
 .cg-details > span, .cg-controls span, .cg-group > span { font-size: 15px; color: #f5e1eb; }
 .cg-controls { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
 .cg-controls button, .cw-app button.cg-action {

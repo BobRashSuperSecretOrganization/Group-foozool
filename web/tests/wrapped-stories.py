@@ -291,6 +291,7 @@ with sync_playwright() as p:
     progress.nth(-2).click()
     stage = page.locator(".cg-stage")
     expect(stage).to_be_enabled(timeout=12000)
+    expect(page.locator(".cg-heading")).to_have_text("Your CompGuy")
     # All forward controls follow the current action until the card is made.
     page.mouse.click(313, 320)
     expect(stage).to_have_accessible_name("Tap to lift the lid")
@@ -300,6 +301,7 @@ with sync_playwright() as p:
     expect(stage).to_have_accessible_name("Tap to pop out")
     stage.click()
     expect(stage).to_have_accessible_name("Rotate figure")
+    expect(page.locator(".cg-details > :not(.cg-drag, .cg-action)")).to_have_count(0)
     expect(page.locator(".cg-card select")).to_have_count(0)
     stage.focus()
     page.keyboard.press("Enter")

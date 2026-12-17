@@ -44,6 +44,10 @@ with sync_playwright() as pw:
     with page.expect_request("**/api/wrapped?group=1"):
         page.goto(base + "/wrapped", wait_until="domcontentloaded")
     expect(page.locator(".cw-home-header .cw-project-link")).to_have_attribute("href", project)
+    github = page.get_by_role("link", name="View Compusic on GitHub")
+    expect(github).to_have_text("")
+    expect(github.locator("svg")).to_have_count(1)
+    expect(page.locator(".cw-home-actions small")).to_have_count(0)
     page.locator(".cw-primary-button").tap()
     field = page.locator("#telegram-name")
     field.tap()
@@ -85,6 +89,12 @@ with sync_playwright() as pw:
     offline = True  # Previously visible photos can no longer be fetched.
     page.locator(".cw-story-share").click()
     expect(page.locator(".cw-share-artwork .cw-project-imprint")).to_have_text(project[8:])
+    expect(page.locator(".cw-project-imprint svg")).to_have_attribute("data-testid", "GitHubIcon")
+    brand = page.locator(".cw-share-artwork-brand")
+    logo = brand.locator("img").bounding_box()
+    wordmark = brand.locator("span").bounding_box()
+    assert logo["x"] + logo["width"] <= wordmark["x"]
+    assert logo["height"] <= brand.bounding_box()["height"]
     page.wait_for_timeout(1500)
     preview = page.locator(".cw-share-preview img")
     expect(preview).to_have_count(0)

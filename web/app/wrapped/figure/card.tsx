@@ -3,7 +3,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from "react";
 import type { WrappedData } from "../../../lib/wrapped";
 import { create, genres, traits } from "./traits";
-import { musicLook } from "./music";
 import { genrePrint } from "../genre-print";
 import { Concert, Disc, Spark, scenes, type Scene } from "./concert";
 import { Portrait } from "./portrait";
@@ -41,8 +40,6 @@ export function FigureCard({ data, previous, onPose, actionRef }: {
   const [status, setStatus] = useState<"loading" | "ready" | "flat">("loading");
   const person = useMemo(() => profile(data), [data]);
   const look = traits(person);
-  const kit = musicLook(person).kit;
-  const top = topGenres(person);
   const slot = data.figure!.slot;
 
   useEffect(() => {
@@ -84,8 +81,7 @@ export function FigureCard({ data, previous, onPose, actionRef }: {
 
   return <article className="cg-card" style={{ "--cg-ink": look.main[0] } as CSSProperties}>
     <header className="cg-heading">
-      <span>All time · Nº {String(slot + 1).padStart(3, "0")}</span>
-      <h1 dir="auto">{opened ? data.person.name : "Your Comp Guy."}</h1>
+      <h1 dir="auto">{opened ? data.person.name : "Your CompGuy"}</h1>
     </header>
     <div className="cg-scene">
       {status === "flat" ? opened ? <Portrait slot={slot} full /> :
@@ -109,9 +105,6 @@ export function FigureCard({ data, previous, onPose, actionRef }: {
         </button>}
     </div>
     {opened ? <div className="cg-details">
-      <strong>{top.join(" · ") || "Listener edition"}</strong>
-      <span>{kit && kit + " · "}{data.sharedCount.toLocaleString()} {data.sharedCount === 1 ? "share" : "shares"}
-        {data.artists[0] && <> · <bdi>{data.artists[0].name}</bdi></>}</span>
       {status === "ready" && <span className="cg-drag">
         <svg width="26" height="16" viewBox="0 0 26 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M8 3C-3 5.5 0 12 13 12S29 5.5 18 3M5 6l3-3-4-2m10 8 3 3-3 3" />
@@ -122,7 +115,7 @@ export function FigureCard({ data, previous, onPose, actionRef }: {
       })}>Make my card</button>
     </div> : <div className="cg-controls">
       <button ref={actionRef} type="button" className="cg-action" disabled={status === "loading" || (status === "ready" && step === 4)} onClick={tap}>
-        {status === "loading" ? "Packing your figure…" : status === "flat" ? "Tap to open" : prompts[step]}
+        {status === "loading" ? "Loading…" : status === "flat" ? "Tap to open" : prompts[step]}
       </button>
       {status === "ready" && <button type="button" onClick={() => stage.current?.skip()}>Skip</button>}
     </div>}

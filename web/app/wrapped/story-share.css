@@ -128,8 +128,9 @@
   color: var(--ink);
   font-family: var(--font-allo), Arial, sans-serif;
 }
-.cw-share-artwork-brand { display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 750; }
-.cw-share-artwork-brand .cw-logo { width: 38px; height: 38px; }
+.cw-share-artwork-brand { display: flex; align-items: center; gap: 2px; font-size: 20px; font-weight: 750; line-height: 1.2; }
+/* The disc occupies 55% of the square PNG. Keep the toolbar zoom out of exports. */
+.cw-share-artwork-brand .cw-logo { width: 2em; height: 2em; transform: none; }
 .cw-deck .cw-share-artwork .liner-layout {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: max-content max-content;
@@ -166,10 +167,12 @@
 .cw-project-imprint {
   position: absolute; bottom: 16px; left: 0; right: 0;
   display: flex; align-items: center; justify-content: center; gap: .45em;
-  font-size: 14px; font-weight: 600; color: #fff1f8db; text-shadow: 0 1px 3px #100d13;
+  font-size: 12px; font-weight: 500; color: #fff1f8a6;
 }
-.cw-share-crowd { position: relative; background: #14101b; padding-bottom: 76px; }
-.cw-share-crowd .cw-project-imprint { font-size: 28px; bottom: 20px; }
+.cw-project-imprint svg { width: 1.15em; height: 1.15em; font-size: inherit; color: inherit; }
+.cw-share-crowd { position: relative; background: #14101b; }
+.cw-share-crowd:has(.cw-project-imprint) { padding-bottom: 76px; }
+.cw-share-crowd .cw-project-imprint { font-size: 24px; bottom: 22px; }
 .cw-share-artwork .cw-play-icon,
 .cw-share-artwork .cw-reel-display,
 .cw-deck .cw-share-artwork .cw-play-track:not(.cw-play-cover) { display: none; }
