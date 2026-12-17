@@ -5,7 +5,7 @@ import type { WrappedData } from "../../../lib/wrapped";
 import { create, genres, traits } from "./traits";
 import { musicLook } from "./music";
 import { genrePrint } from "../genre-print";
-import { Concert, Disc, Spark } from "./concert";
+import { Concert, Disc, Spark, scenes, type Scene } from "./concert";
 import { Portrait } from "./portrait";
 
 type Stage = ReturnType<typeof import("./stage").mount>;
@@ -25,7 +25,7 @@ function topGenres(person: ReturnType<typeof profile>) {
   return traits(person).order.slice(0, 3).map((i: number) => genres[i]);
 }
 
-export type Pose = { data: WrappedData; image: string; origin?: DOMRect; yaw: number; pitch: number };
+export type Pose = { scene: Scene; data: WrappedData; image: string; origin?: DOMRect; yaw: number; pitch: number };
 
 export function FigureCard({ data, previous, onPose }: {
   data: WrappedData;
@@ -117,7 +117,7 @@ export function FigureCard({ data, previous, onPose }: {
         </svg>Drag to pose
       </span>}
       <button type="button" className="cg-action" disabled={status === "loading"} onClick={() => onPose({
-        data, origin: canvas.current?.getBoundingClientRect(), image: canvas.current?.toDataURL() ?? "", yaw: stage.current?.yaw ?? -0.32, pitch: stage.current?.pitch ?? 0.08,
+        data, scene: previous?.scene ?? scenes[0], origin: canvas.current?.getBoundingClientRect(), image: canvas.current?.toDataURL() ?? "", yaw: stage.current?.yaw ?? -0.32, pitch: stage.current?.pitch ?? 0.08,
       })}>Make my card</button>
     </div> : <div className="cg-controls">
       <button type="button" className="cg-action" disabled={status === "loading" || (status === "ready" && step === 4)} onClick={tap}>
@@ -147,10 +147,10 @@ export function Crowd() {
   </article>;
 }
 
-export function PersonalCard({ pose, edit, share }: {
-  pose: Pose; edit?: () => void; share?: () => void;
+export function PersonalCard({ pose, edit, share, onStyle }: {
+  pose: Pose; edit?: () => void; share?: () => void; onStyle?: (scene: Scene) => void;
 }) {
-  const { data, image, origin } = pose;
+  const { data, image, origin, scene } = pose;
   const toy = useRef<HTMLImageElement>(null);
   const interactive = !!edit;
   const top = topGenres(profile(data));
@@ -184,10 +184,10 @@ export function PersonalCard({ pose, edit, share }: {
   }, [origin, interactive]);
 
   return <article className="cg-finish">
-    <div className="cg-ticket" data-enter={interactive} style={{ "--cg-ink": color } as CSSProperties}>
+    <div className="cg-ticket" data-scene={scene} data-enter={interactive} style={{ "--cg-ink": color } as CSSProperties}>
       <div className="cg-foil">
         <div className="cg-print">
-          <Concert color={color} second={second} />
+          <Concert scene={scene} color={color} second={second} />
           <div className="cg-billing">
             <div>
               <strong dir="auto" style={{ fontSize: Math.min(9.4, 116 / name.length) + "cqi" }}>{name}</strong>
@@ -207,17 +207,19 @@ export function PersonalCard({ pose, edit, share }: {
             {top.length > 0 && <div className="cg-sounds">
               {top.map((genre: string) => <span key={genre}><i style={{ color: genrePrint(genre).paper }}><Spark /></i>{genre}</span>)}
             </div>}
-            {artist && <div className="cg-credit"><Disc /><div>Top artist<strong dir="auto">{artist.name}</strong></div><b>{artist.count}×</b></div>}
-            {song && <div className="cg-credit"><Disc /><div>Most reacted-to song<strong dir="auto">{song.title}</strong></div><b>♥ {song.reactions}</b></div>}
-            {!artist && !song && <div className="cg-credit"><Disc /><div>First recorded activity<strong>{data.membership?.date || "All time"}</strong></div></div>}
+            {artist && <div className="cg-credit"><Disc /><div><span>Top artist</span><strong dir="auto">{artist.name}</strong></div><b>{artist.count}×</b></div>}
+            {song && <div className="cg-credit"><Disc /><div><span>Most reacted-to song</span><strong dir="auto">{song.title}</strong></div><b>♥ {song.reactions}</b></div>}
+            {!artist && !song && <div className="cg-credit"><Disc /><div><span>First recorded activity</span><strong>{data.membership?.date || "All time"}</strong></div></div>}
           </div>
-          <div className="cg-serial">Compusic <Spark /> All time <b>Nº {String(data.figure!.slot + 1).padStart(3, "0")}</b></div>
+          <div className="cg-serial"><span>Compusic</span><Spark /><span>All time</span><b>Nº {String(data.figure!.slot + 1).padStart(3, "0")}</b></div>
         </div>
       </div>
       {image ? <img ref={toy} className="cg-toy" src={image} alt="" /> : <Portrait slot={data.figure!.slot} full />}
     </div>
     {edit && <div className="cg-controls">
       {image && <button type="button" onClick={edit}>Change pose</button>}
+      {onStyle && <button type="button" aria-label="Change card style" title={scene}
+        onClick={() => onStyle(scenes[(scenes.indexOf(scene) + 1) % scenes.length])}>Style</button>}
       <button type="button" className="cg-action" onClick={share}>Share card</button>
     </div>}
   </article>;

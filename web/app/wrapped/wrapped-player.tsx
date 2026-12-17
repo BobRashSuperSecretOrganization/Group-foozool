@@ -690,6 +690,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   function renderStory(animate: boolean, waiting: boolean) {
     if (personalFinale && data) {
       if (currentPose && !editing) return <PersonalCard pose={currentPose}
+        onStyle={scene => setPose({ ...currentPose, scene })}
         edit={() => setEditing(true)} share={() => setShareOpen(true)} />;
       return <FigureCard key={data.person.id} data={data} previous={currentPose} onPose={next => {
         setPose(next);
@@ -797,9 +798,10 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
           filename={`compusic-${data.scope === 'group' ? 'group-' : ''}${story.id}.png`}
           artwork={result?.id === "crowd" ? <img className="cg-poster" src="/figures/crowd.webp" alt="" /> :
             <div className={`cw-share-artwork story-${chapterId}`}>
+            {personalFinale && currentPose ? <div className="cg-sleeve" data-scene={currentPose.scene} /> :
             <div className="liner-background">
               <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(artworkId)}")` }} />
-            </div>
+            </div>}
             <div className="cw-share-artwork-brand"><Logo /><span>Compusic</span></div>
             <div className={layoutClass}>{personalFinale && currentPose ? <PersonalCard pose={currentPose} /> : renderStory(false, false)}</div>
           </div>} />

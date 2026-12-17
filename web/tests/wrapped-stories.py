@@ -303,8 +303,18 @@ with sync_playwright() as p:
     assert page.locator(".cg-ticket img").get_attribute("src") == before
     expect(page.locator(".cg-ticket .cg-stats")).to_contain_text("Tracks")
     expect(page.locator(".cg-ticket .cg-stats")).to_contain_text("Reactions")
+    ticket = page.locator(".cg-ticket")
+    for style in ["Afterglow", "Orbit", "Groove", "Velvet", "Afterglow"]:
+        expect(ticket).to_have_attribute("data-scene", style)
+        assert ticket.locator("img").get_attribute("src") == before
+        assert ticket.locator(".cg-credit span, .cg-serial span, .cg-serial b").evaluate_all(
+            """labels => labels.every(el => el.scrollWidth <= el.clientWidth + 1 &&
+               el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1)"""
+        )
+        page.get_by_role("button", name="Change card style").click()
     page.get_by_role("button", name="Share card").click()
     expect(page.get_by_alt_text("Preview of the story image")).to_be_visible(timeout=12000)
+    expect(page.locator(".cw-share-artwork .cg-ticket")).to_have_attribute("data-scene", "Orbit")
     page.get_by_role("button", name="Close share sheet").click()
     page.get_by_role("button", name="Change pose").click()
     expect(stage).to_have_accessible_name("Rotate figure")
