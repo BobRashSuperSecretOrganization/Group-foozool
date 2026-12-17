@@ -3,7 +3,6 @@
 import { readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import sharp from 'sharp';
 
 const cache = process.argv[2];
 const archive = readFileSync('data/runtime/wrapped-all-time.json');
@@ -31,22 +30,3 @@ writeFileSync('lib/figure-edition.json', JSON.stringify({ sha256, members }) + '
 for (const [source, dest] of [['atlas','faces'], ['full/atlas','figures'], ['crowd/teaser','crowd']]) {
   copyFileSync(cache + '/' + source + '.webp', 'public/figures/' + dest + '.webp');
 }
-
-// Preserve the picker animation, replacing only its nine embedded JPEGs.
-// These Rive file assets have a two-byte varint length before the JPEG.
-const path = 'public/rive/wrapped-people.riv';
-const file = readFileSync(path);
-const chunks = [];
-let cursor = 0;
-for (const slot of [13, 118, 166, 350, 24, 305, 379, 73, 250]) {
-  const start = file.indexOf(Buffer.from([255, 216, 255]), cursor);
-  const size = (file[start - 2] & 127) + (file[start - 1] << 7);
-  assert(start > cursor && file.readUInt16BE(start + size - 2) === 0xffd9);
-  const jpg = await sharp('public/figures/faces.webp')
-    .extract({ left: slot % 20 * 100, top: Math.floor(slot / 20) * 100, width: 100, height: 100 })
-    .resize(128, 128).jpeg({ quality: 95 }).toBuffer();
-  assert(jpg.length >= 128 && jpg.length < 16384);
-  chunks.push(file.subarray(cursor, start - 2), Buffer.from([128 | (jpg.length & 127), jpg.length >> 7]), jpg);
-  cursor = start + size;
-}
-writeFileSync(path, Buffer.concat([...chunks, file.subarray(cursor)]));

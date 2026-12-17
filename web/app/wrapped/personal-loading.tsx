@@ -1,4 +1,3 @@
-import { Portrait } from "./figure/portrait";
 import { useEffect, useRef, useState } from "react";
 
 const messages = [
@@ -9,7 +8,7 @@ const messages = [
   'Blaming the repeat button.',
 ];
 
-export function PersonalLoading({ name, portrait, onCancel }: { name: string; portrait?: number; onCancel: () => void }) {
+export function PersonalLoading({ name, onCancel }: { name: string; onCancel: () => void }) {
   const [message, setMessage] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -28,6 +27,6 @@ export function PersonalLoading({ name, portrait, onCancel }: { name: string; po
       {message > 0 && <span key={message - 1} className="cw-loading-phrase cw-loading-phrase-out" aria-hidden="true">{messages[(message - 1) % messages.length]}</span>}
       <span key={message} className="cw-loading-phrase cw-loading-phrase-in">{messages[message % messages.length]}</span>
     </h1>
-    <p dir="auto">{portrait !== undefined && <Portrait slot={portrait} />}{name}</p>
+    <p dir="auto">{name}</p>
   </div>;
 }

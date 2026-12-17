@@ -32,10 +32,12 @@ with sync_playwright() as playwright:
 
     held = []
     page.route(recap_api, lambda route: held.append(route), times=1)
+    expect(member.locator(".cg-face")).to_have_count(0)
     selected_at = monotonic()
     with page.expect_request(recap_api):
         member.click()
     expect(loader).to_contain_text(person['name'])
+    expect(loader.locator('.cg-face')).to_have_count(0)
     expect(loader.get_by_role('button')).to_have_count(0)
     expect(loader.get_by_role('heading', name='Preparing your Wrapped')).to_be_focused()
     expect(page.locator('.cw-picker-layout')).to_have_count(0)
@@ -79,6 +81,7 @@ with sync_playwright() as playwright:
     assert monotonic() - selected_at >= 4
     expect(page.locator('.cw-recap-motion')).to_have_attribute('data-motion', 'playing', timeout=20000)
     expect(welcome).to_be_visible(timeout=20000)
+    expect(page.locator(".liner-welcome .cg-face")).to_have_count(0)
     assert requests.count(artwork) == 1, 'The opening story should use the preloaded artwork bytes.'
 
     page.keyboard.press('Escape')

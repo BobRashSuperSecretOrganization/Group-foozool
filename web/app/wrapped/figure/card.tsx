@@ -64,10 +64,10 @@ export function FigureCard({ data, previous, onPose }: {
       cleanup();
       setStatus("flat");
       onRemix("");
-      setOpened(true);
     }
     node.addEventListener("webglcontextlost", fallback);
-    void Promise.all([import("./stage"), document.fonts.load("40px Anton").catch(() => {})])
+    const font = getComputedStyle(document.documentElement).getPropertyValue("--font-anton");
+    void Promise.all([import("./stage"), document.fonts.load("40px " + font).catch(() => {})])
       .then(([{ mount }]) => {
         if (stopped) return;
         stage.current = mount(node, original, traits(original).main[0], previous, () => setOpened(true));
@@ -84,7 +84,8 @@ export function FigureCard({ data, previous, onPose }: {
   }, [person, opened, status]);
 
   function tap() {
-    if (opened) stage.current?.rotate(Math.PI / 4);
+    if (status === "flat") setOpened(true);
+    else if (opened) stage.current?.rotate(Math.PI / 4);
     else if (stage.current) {
       setStep(n => Math.min(4, n + 1));
       stage.current.tap();
@@ -97,7 +98,10 @@ export function FigureCard({ data, previous, onPose }: {
       <h1 dir="auto">{opened ? data.person.name : "Your Comp Guy."}</h1>
     </header>
     <div className="cg-scene">
-      {status === "flat" ? <Portrait slot={slot} full /> :
+      {status === "flat" ? opened ? <Portrait slot={slot} full /> :
+        <button type="button" className="cg-sealed" onClick={() => setOpened(true)} aria-label="Open box">
+          <span dir="auto">{data.person.name}</span>
+        </button> :
         <button type="button" className="cg-stage" aria-label={opened ? "Rotate figure" : prompts[step]}
           disabled={status !== "ready"} onClick={e => { if (!opened || e.detail === 0) tap(); }}
           onPointerDown={e => {
@@ -129,8 +133,8 @@ export function FigureCard({ data, previous, onPose }: {
         data, remix, image: canvas.current?.toDataURL() ?? "", yaw: stage.current?.yaw ?? -0.32, pitch: stage.current?.pitch ?? 0.08,
       })}>Make my card</button>
     </div> : <div className="cg-controls">
-      <button type="button" className="cg-action" disabled={status !== "ready" || step === 4} onClick={tap}>
-        {status === "loading" ? "Packing your figure…" : prompts[step]}
+      <button type="button" className="cg-action" disabled={status === "loading" || (status === "ready" && step === 4)} onClick={tap}>
+        {status === "loading" ? "Packing your figure…" : status === "flat" ? "Tap to open" : prompts[step]}
       </button>
       {status === "ready" && <button type="button" onClick={() => stage.current?.skip()}>Skip</button>}
     </div>}

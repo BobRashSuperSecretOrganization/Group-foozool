@@ -83,7 +83,7 @@ function nameplate(g, w, h, accent, name) {
   const size = extended ? 151 : 173;
   g.font = extended
     ? "900 " + size + "px system-ui, sans-serif"
-    : size + "px Anton, sans-serif";
+    : size + "px " + getComputedStyle(document.documentElement).getPropertyValue("--font-anton") + ", sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
   const m = g.measureText(title);

@@ -131,7 +131,7 @@ function createPersonalStories(data: WrappedData): Chapter[] {
   const { person, artists, tracks, reactionPeople: reactions, biggestHit: hit, twin, standout, persona } = data;
   const name = person.name;
   const recap = `${name}’s Compusic Wrapped · All Time: ${count(data.sharedCount)} music shares, ${count(data.uniqueTracks)} different tracks, ${count(data.reactions)} reactions received.${artists[0] ? ` Top artist: ${artists[0].name}.` : ''}${tracks[0] ? ` Most reacted-to song: ${tracks[0].title}.` : ''}${persona ? ` ${persona.title}.` : ''}${standout ? ` ${standout.value} ${standout.label}.` : ''}${archiveEnd(data)}`;
-  const stories: Chapter[] = [{ id: 'welcome', title: `Welcome,\n${name}`, body: person.portrait !== undefined ? <Portrait slot={person.portrait} /> : null, share: recap }];
+  const stories: Chapter[] = [{ id: 'welcome', title: `Welcome,\n${name}`, body: null, share: recap }];
   function add(id: string, beats: string[], title: StoryContent["title"], body: ReactNode, share: string) {
     stories.push({ id, beats, title, body, share: `${name} · All Time.${archiveEnd(data)}\n${share}` });
   }

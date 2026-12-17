@@ -68,10 +68,13 @@ async function readArchive() {
   }
   for (const item of archive.people) {
     item.figure = members[item.person.id];
-    portrait(item.person);
-    item.reactionPeople?.received.forEach(portrait);
-    item.reactionPeople?.given.forEach(portrait);
-    if (item.twin) portrait(item.twin.person);
+    // Never reveal the recipient in their own story before unboxing.
+    const other = (person: WrappedPerson) => {
+      if (person.id !== item.person.id) portrait(person);
+    };
+    item.reactionPeople?.received.forEach(other);
+    item.reactionPeople?.given.forEach(other);
+    if (item.twin) other(item.twin.person);
   }
   const group = archive.group;
   if (group) {

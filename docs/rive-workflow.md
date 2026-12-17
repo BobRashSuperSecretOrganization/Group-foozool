@@ -71,10 +71,11 @@ panes without overlap, intermediate scales, continuous movement, and return
 to the centered layout. This emulation is not a physical-device keyboard test.
 
 The editable scene uses nine sample photos as placeholders. The shipped
-constellation uses Comp Guy portraits. Their order is decorative. The
-studio import replaces the embedded 128 × 128 JPEGs while preserving the
-animation. The export hashes in `design/rive/wrapped-people/assets/sources.json`
-refer to the original sample scene.
+constellation uses fictional Comp Guy portraits with no link to member data.
+Keep these independent of the member atlas to preserve the unboxing reveal.
+If re-exporting the Rive scene, retain the nine 128 × 128 embedded JPEGs
+from the current runtime asset and recapture the transparent picker canvas
+for `public/rive/wrapped-people-still.png`. Verify reduced motion and playback.
 
 ### Refresh the Wrapped figures
 
@@ -82,15 +83,11 @@ refer to the original sample scene.
    current archive in the local Figure Studio (`feat/character-studio`).
    Keep the same private studio key across editions.
 2. From `web`, run `node scripts/import-figures.mjs /path/to/studio/.cache`.
-   Run this again after exporting the editable Rive scene. The importer
+   The importer
    checks for a unique profile match per listener and expects 420 slots in
    this edition. Only the derived figure settings and the anonymous artwork
    belong in the app. Keep the studio cache and the private key local.
-3. Recapture the transparent picker canvas after its entrance animation for
-   `public/rive/wrapped-people-still.png`. Verify reduced motion as well as
-   playback. The importer expects the current scene's JPEG encoding and
-   length fields. Inspect a new scene before using it.
-4. Run the Wrapped story and member search tests. If the archive hash
+3. Run the Wrapped story and member search tests. If the archive hash
    changes, the server falls back to the original recap and omits portrait
    assignments until the matching edition is imported.
 
