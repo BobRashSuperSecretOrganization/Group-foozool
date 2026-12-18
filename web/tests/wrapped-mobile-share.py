@@ -14,7 +14,7 @@ data["artists"] = [dict(artist, name=f"Fixture {i}", imageUrl=None) for i, artis
 data["genres"] = [dict(genre, topSongs=[]) for genre in archive["group"]["genres"]]
 data.update(classifiedShares=sum(g["count"] for g in data["genres"]), genreCoverage=1)
 assert data["genres"][-1]["count"] * 30 < data["classifiedShares"]
-project = "https://github.com/barbodak/Group-foozool"
+project = "https://github.com/BobRashSuperSecretOrganization/Group-foozool"
 
 with sync_playwright() as pw:
     browser = getattr(pw, engine).launch()
