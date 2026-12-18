@@ -22,6 +22,14 @@ type Chapter = ResultStory & { beats?: string[] };
 
 const personalCredits = { title: 'Choral Chambers', artist: 'Christopher Larkin', deezerId: 3549763351 };
 const groupCredits = { title: 'Outlaws From The West', artist: 'Woody Jackson', deezerId: 710015192 };
+const groupTrackOverrides = new Map<number, StoryTrack & { artist: string }>([
+  [1483825282, { title: 'Exit Music (For A Film)', artist: 'Radiohead', deezerId: 138539977 }],
+  // Use the deluxe remaster's preview because the original catalog entry is excluded.
+  [138539977, { title: 'Nothing Else Matters', artist: 'Metallica', deezerId: 1489944462 }],
+  [1109739, { title: 'Flying', artist: 'Anathema', deezerId: 95960326 }],
+  [1694786047, { title: 'Sweater Weather', artist: 'The Neighbourhood', deezerId: 66506871 }],
+  [66506871, { title: 'Saaghi', artist: 'The Don', deezerId: 1694786047 }],
+]);
 const screensPerTrack = 5;
 const songKey = (song: { title: string; artist: string | null }) =>
   `${song.artist?.trim().toLowerCase() ?? ''} / ${song.title.trim().toLowerCase()}`;
@@ -41,7 +49,10 @@ export function createSoundtrack(data: WrappedData, stories: (LeadStory | Result
   const rankedSongs = data.scope !== 'group' && data.sharedCount === 0
     ? data.groupSoundtrack ?? []
     : data.tracks;
-  for (const song of rankedSongs) addTrack(song);
+  for (const song of rankedSongs) {
+    const groupOverride = data.scope === 'group' && song.deezerId ? groupTrackOverrides.get(song.deezerId) : undefined;
+    addTrack(groupOverride ?? song);
+  }
   // Fill missing slots from the most-reacted genre songs, leaving the displayed
   // ranking intact. Keep the rest as alternatives for unexpected playback errors.
   const rankedSlots = rankedSongs.filter(song => song.deezerId).length;

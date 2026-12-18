@@ -14,7 +14,8 @@ with wave.open(clip, "wb") as audio:
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
-    for failures, title in enumerate(["Flying", "Ma Yademoon Nemire", "Gole Yakh", None]):
+    opening_tracks = [138539977, 1109739, 2993906781]
+    for failures, title in enumerate(["Exit Music (For A Film)", "Mockingbird", "Ma Yademoon Nemire", None]):
         page = browser.new_page(reduced_motion="reduce")
         requested = []
 
@@ -25,8 +26,8 @@ with sync_playwright() as pw:
                 route.fulfill(status=404)
                 return
             requested.append(track)
-            if track in [95960326, 2993906781, 13509421][:failures]:
-                route.fulfill(status=404 if track == 95960326 else 502)
+            if track in opening_tracks[:failures]:
+                route.fulfill(status=404 if track == opening_tracks[0] else 502)
             else:
                 route.fulfill(body=clip.getvalue(), content_type="audio/wav")
 
@@ -39,7 +40,7 @@ with sync_playwright() as pw:
             expect(pill).to_have_accessible_name(f"Pause preview of {title}", timeout=12000)
             page.wait_for_function("document.querySelector('audio').currentTime > .1")
         else:
-            expect(pill).to_have_accessible_name("Retry preview of Gole Yakh", timeout=12000)
+            expect(pill).to_have_accessible_name("Retry preview of Ma Yademoon Nemire", timeout=12000)
         before = requested[:]
         page.locator(".cw-story-progress button").nth(1).click()
         page.wait_for_timeout(350)
