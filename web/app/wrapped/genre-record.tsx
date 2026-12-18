@@ -115,6 +115,16 @@ function Sticker({ name }: { name: string }) {
   </g>;
 }
 
+// Move small stickers toward the rim, where narrow wedges have more room.
+// Fit the artwork between both edges even when the mobile layout rotates it.
+function stickerTransform(name: string, angle: number) {
+  const radius = name === "Hip Hop" || name === "Rock" ? 112 : 96;
+  const distance = 186 + Math.max(0, 52 - angle);
+  const halfWidth = distance * Math.sin(Math.min(angle, 180) * Math.PI / 360);
+  const scale = Math.min(90, 277 - distance, halfWidth * .92) / radius;
+  return `translate(${-distance} 0) scale(${scale})`;
+}
+
 export function recordSlices(genres: WrappedData["genres"]) {
   const total = genres.reduce((sum, genre) => sum + genre.count, 0);
   let edge = 0;
@@ -288,9 +298,9 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
           data-slice={i}>
           <path d={path} fill={paper} />
           <path d={path} fill={`url(#${id}-print-${i})`} stroke={ink} strokeWidth={Math.min(3, angle * .35)} />
-          {angle > 12 && <g transform={`translate(-186 0) scale(${Math.min(name === "Hip Hop" ? .86 : 1, angle / 65)})`}>
+          <g transform={stickerTransform(name, angle)}>
             <g className="mix-sticker"><Sticker name={name} /></g>
-          </g>}
+          </g>
         </g>)}
         <g pointerEvents="none" fill="none" stroke={ink}>
           {Array.from({ length: 30 }, (_, i) => <circle key={i} r={98 + i * 6} opacity={i % 5 ? .12 : .27} />)}
@@ -302,8 +312,8 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
         <circle r="86" fill="none" stroke={cream} strokeOpacity=".55" />
         <circle r="79" fill="none" stroke={cream} strokeOpacity=".28" strokeDasharray="1 4" strokeWidth="4" />
         <text y="12" textAnchor="middle" fill={cream} fontSize="44" fontWeight="800" letterSpacing="-2">{active.percent}%</text>
-        {active.angle <= 12
-          ? <g transform="translate(0 -46) scale(.25)"><Sticker name={active.name} /></g>
+        {active.angle < 22
+          ? <g className="mix-active-icon" transform="translate(0 -49) scale(.3)"><Sticker name={active.name} /></g>
           : <path d={sparkle} fill={active.paper} transform="translate(0 -45) scale(.8)" />}
         <path d="M-25 40H25" stroke={active.paper} strokeWidth="4" strokeLinecap="round" />
       </g>

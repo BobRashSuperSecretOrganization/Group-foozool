@@ -10,8 +10,10 @@ engine = sys.argv[2] if len(sys.argv) > 2 else "webkit"
 archive = json.loads((Path(__file__).resolve().parents[1] / "data/runtime/wrapped-all-time.json").read_text())
 data = next(item for item in archive["people"] if len(item["artists"]) >= 5 and item["genres"])
 data["artists"] = [dict(artist, name=f"Fixture {i}", imageUrl=None) for i, artist in enumerate(data["artists"][:5])]
-data["genres"] = [dict(genre, count=10, percent=6.25, topSongs=[]) for genre in archive["group"]["genres"]]
-data.update(classifiedShares=160, genreCoverage=1)
+# Include narrow wedges that would disappear in an equal-size fixture.
+data["genres"] = [dict(genre, topSongs=[]) for genre in archive["group"]["genres"]]
+data.update(classifiedShares=sum(g["count"] for g in data["genres"]), genreCoverage=1)
+assert data["genres"][-1]["count"] * 30 < data["classifiedShares"]
 project = "https://github.com/barbodak/Group-foozool"
 
 with sync_playwright() as pw:
@@ -131,6 +133,8 @@ with sync_playwright() as pw:
     page.locator(".cw-share-close").click()
     jump_to("genres")
     expect(page.locator(".mix-sticker > *")).to_have_count(len(data["genres"]))
+    page.locator(".mix-record").press("End")
+    expect(page.locator(".mix-label .mix-active-icon")).to_be_visible()
     steps.last.click()
     expect(page.locator(".cw-credits-wrap .cw-project-link")).to_have_attribute("href", project)
     browser.close()

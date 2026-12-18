@@ -76,25 +76,79 @@
   .cg-heading h1 { font-size: 29px; }
 }
 
-/* Keep the reveal intentional on devices without WebGL. */
+/* Keep the same four taps on devices without WebGL. Each face is a plane
+   in a 54 × 68 × 42 box, in hundredths of the stage width. */
 .cg-scene .cg-sealed {
-  width: 52%;
-  aspect-ratio: 4 / 5;
   display: grid;
-  padding: 5% 2% 2%;
-  grid-template-rows: 1fr auto;
-  gap: 7%;
-  color: #fff1d2;
-  background: #fff1d2;
-  box-shadow: 9px 5px #261b26;
-  border: 2px solid #261b26;
+  place-items: center;
+  container-type: inline-size;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: none;
+  border: none;
   cursor: pointer;
 }
-.cg-sealed::before {
-  content: "";
-  background: linear-gradient(118deg, #21192a 20%, #5b5063 21%, #34283e 35%, #21192a 36%, #43384d);
+.cg-carton {
+  position: relative;
+  width: 54cqi;
+  height: 68cqi;
+  --view: translateY(0) scale(1) rotateX(-13deg) rotateY(-27deg);
 }
-.cg-sealed span { padding: 5px; background: #21192a; font-weight: 800; overflow-wrap: anywhere; }
+.cg-carton[data-step="0"] { --view: translateY(0) scale(1) rotateX(-13deg) rotateY(79deg); }
+.cg-carton[data-step="3"] { --view: translateY(11cqi) scale(.74) rotateX(-16deg) rotateY(-27deg); }
+.cg-carton > span {
+  transition: transform .6s ease-in-out;
+  backface-visibility: hidden;
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  background: #fff4dd;
+  border: 1.6cqi solid #fff4dd;
+  color: var(--cg-ink);
+  display: grid;
+  place-items: center;
+}
+.cg-carton svg { width: 86%; height: auto; }
+.cg-carton .cg-carton-record, .cg-carton .cg-side { width: 42cqi; left: 6cqi; }
+.cg-carton .cg-carton-record {
+  transform: var(--view) translateX(-27cqi) rotateY(-90deg);
+  background: repeating-linear-gradient(115deg, var(--cg-ink) 0 6cqi, #21192a 6cqi 11cqi);
+}
+.cg-carton .cg-window, .cg-carton .cg-side {
+  background: linear-gradient(118deg, #21192a 20%, #5b5063 21%, #34283e 35%, #21192a 36%, #43384d);
+  border-top: 6cqi solid #fff4dd;
+}
+.cg-carton[data-step="0"] .cg-side, .cg-carton:not([data-step="0"]) .cg-carton-record { visibility: hidden; }
+.cg-carton .cg-side, .cg-carton .cg-carton-record { transition: transform .6s ease-in-out, visibility 0s .39s; }
+.cg-carton .cg-side { transform: var(--view) translateX(27cqi) rotateY(90deg); filter: brightness(.74); }
+.cg-carton .cg-window { transform: var(--view) translateZ(21cqi); align-items: end; }
+.cg-window span {
+  width: 100%;
+  padding: 1cqi;
+  border-top: 1cqi solid #fff4dd;
+  color: #fff4dd;
+  background: #21192a;
+  font: 6cqi/1.1 var(--font-anton), sans-serif;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.cg-carton::before, .cg-carton .cg-lid {
+  position: absolute;
+  inset: 0;
+  height: 42cqi;
+  transform-origin: 50% 34cqi;
+  transform: var(--view) translateY(-34cqi) translateZ(-21cqi) rotateX(var(--lid, 90deg)) translateY(34cqi);
+  transition: transform .6s ease-in-out;
+  backface-visibility: visible;
+}
+.cg-carton::before { content: ""; background: #21192a; }
+.cg-carton .cg-lid svg { width: 36cqi; }
+.cg-carton[data-step="2"] .cg-lid { --lid: 104deg; }
+.cg-carton[data-step="3"] .cg-lid { --lid: 204deg; }
+@media (prefers-reduced-motion: reduce) {
+  .cg-carton > span, .cg-carton::before { transition: none; }
+}
 
 .cg-drag { display: flex; align-items: center; gap: 7px; }
 .cg-ticket {

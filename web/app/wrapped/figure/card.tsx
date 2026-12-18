@@ -5,6 +5,7 @@ import type { WrappedData } from "../../../lib/wrapped";
 import { create, genres, traits } from "./traits";
 import { genrePrint } from "../genre-print";
 import { Concert, Disc, Spark, scenes, type Scene } from "./concert";
+import { recoverMissingStage } from "./recovery";
 import { Portrait } from "./portrait";
 
 type Stage = ReturnType<typeof import("./stage").mount>;
@@ -26,7 +27,8 @@ function topGenres(person: ReturnType<typeof profile>) {
 
 export type Pose = { scene: Scene; data: WrappedData; image: string; origin?: DOMRect; yaw: number; pitch: number };
 
-export function FigureCard({ data, previous, onPose, actionRef }: {
+export function FigureCard({ data, previous, onPose, actionRef, allowRefresh }: {
+  allowRefresh: boolean;
   actionRef: Ref<HTMLButtonElement>;
   data: WrappedData;
   previous?: Pose;
@@ -37,7 +39,7 @@ export function FigureCard({ data, previous, onPose, actionRef }: {
   const stage = useRef<Stage | null>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const [step, setStep] = useState(0);
-  const [status, setStatus] = useState<"loading" | "ready" | "flat">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "css">("loading");
   const person = useMemo(() => profile(data), [data]);
   const look = traits(person);
   const slot = data.figure!.slot;
@@ -45,37 +47,50 @@ export function FigureCard({ data, previous, onPose, actionRef }: {
   useEffect(() => {
     const node = canvas.current;
     if (!node) return;
-    let stopped = false;
+    const controller = new AbortController();
     function cleanup() {
-      stopped = true;
+      controller.abort();
       stage.current?.dispose();
       stage.current = null;
     }
     function fallback() {
-      if (stopped) return;
+      if (controller.signal.aborted) return;
       cleanup();
-      setStatus("flat");
+      setStep(n => Math.min(n, 3));
+      setStatus("css");
     }
     node.addEventListener("webglcontextlost", fallback);
     const font = getComputedStyle(document.documentElement).getPropertyValue("--font-anton");
-    void Promise.all([import("./stage"), document.fonts.load("40px " + font).catch(() => {})])
-      .then(([{ mount }]) => {
-        if (stopped) return;
-        stage.current = mount(node, person, traits(person).main[0], previous, () => setOpened(true));
+    const loadStage = async () => {
+      try {
+        return await import("./stage");
+      } catch (error) {
+        if (controller.signal.aborted) throw error;
+        if (allowRefresh && await recoverMissingStage(error, data.person.id, controller.signal).catch(() => false)) return;
+        // Webpack clears failed downloads. Retry a transient failure in place.
+        if (controller.signal.aborted) throw error;
+        return import("./stage");
+      }
+    };
+    void Promise.all([loadStage(), document.fonts.load("40px " + font).catch(() => {})])
+      .then(([module]) => {
+        if (!module || controller.signal.aborted) return;
+        stage.current = module.mount(node, person, traits(person).main[0], previous, () => setOpened(true));
         setStatus("ready");
       }).catch(fallback);
     return () => {
       node.removeEventListener("webglcontextlost", fallback);
       cleanup();
     };
-  }, [person, previous]);
+  }, [person, previous, allowRefresh, data.person.id]);
 
   function tap() {
-    if (status === "flat") setOpened(true);
-    else if (opened) stage.current?.rotate(Math.PI / 4);
-    else if (stage.current) {
+    if (status === "loading") return;
+    if (opened) stage.current?.rotate(Math.PI / 4);
+    else if (status === "css" && step >= 3) setOpened(true);
+    else {
       setStep(n => Math.min(4, n + 1));
-      stage.current.tap();
+      stage.current?.tap();
     }
   }
 
@@ -84,9 +99,14 @@ export function FigureCard({ data, previous, onPose, actionRef }: {
       <h1 dir="auto">{opened ? data.person.name : "Your CompGuy"}</h1>
     </header>
     <div className="cg-scene">
-      {status === "flat" ? opened ? <Portrait slot={slot} full /> :
-        <button type="button" className="cg-sealed" onClick={() => setOpened(true)} aria-label="Open box">
-          <span dir="auto">{data.person.name}</span>
+      {status === "css" ? opened ? <Portrait slot={slot} full /> :
+        <button type="button" className="cg-sealed" onClick={tap} aria-label={prompts[step]}>
+          <span className="cg-carton" data-step={step}>
+            <span className="cg-carton-record"><Disc /></span>
+            <span className="cg-side" />
+            <span className="cg-window"><span dir="auto">{data.person.name}</span></span>
+            <span className="cg-lid"><Disc /></span>
+          </span>
         </button> :
         <button type="button" className="cg-stage" aria-label={opened ? "Rotate figure" : prompts[step]}
           disabled={status !== "ready"} onClick={e => { if (!opened || e.detail === 0) tap(); }}
@@ -115,9 +135,9 @@ export function FigureCard({ data, previous, onPose, actionRef }: {
       })}>Make my card</button>
     </div> : <div className="cg-controls">
       <button ref={actionRef} type="button" className="cg-action" disabled={status === "loading" || (status === "ready" && step === 4)} onClick={tap}>
-        {status === "loading" ? "Loading…" : status === "flat" ? "Tap to open" : prompts[step]}
+        {status === "loading" ? "Loading…" : prompts[step]}
       </button>
-      {status === "ready" && <button type="button" onClick={() => stage.current?.skip()}>Skip</button>}
+      {status !== "loading" && <button type="button" onClick={() => status === "css" ? setOpened(true) : stage.current?.skip()}>Skip</button>}
     </div>}
   </article>;
 }

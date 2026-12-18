@@ -18,6 +18,7 @@ import { createStories, storyTrack } from "./stories";
 import { MembershipCard } from "./membership-card";
 import { FirstShareCard } from "./first-share-card";
 import { GenreMix } from "./genre-mix";
+import { resumeBox } from "./figure/recovery";
 import { FigureCard, PersonalCard, Crowd, type Pose } from "./figure/card";
 import { captureArtwork, SharedArtwork } from "./recap-art";
 import { RankingCard } from "./ranking-card";
@@ -192,6 +193,8 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const [storyFontsSettled, setStoryFontsSettled] = useState(false);
   const [motionState, setMotionState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [posterSettled, setPosterSettled] = useState(false);
+  const [resuming, setResuming] = useState(!preview);
+  const [resumedBox, setResumedBox] = useState<Wrapped>();
   const [openingComplete, setOpeningComplete] = useState(Boolean(preview));
   const [openingExpired, setOpeningExpired] = useState(false);
   const fallbackFont = !preview && openingComplete && fontState !== 'ready';
@@ -227,12 +230,33 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     return () => { active = false; clearTimeout(deadline); };
   }, [preview]);
   useEffect(() => {
-    if (openingComplete) return;
+    if (preview) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    // Defer reading the one-use marker until after Strict Mode's effect replay.
+    queueMicrotask(async () => {
+      if (signal.aborted) return;
+      const wrapped = await resumeBox(signal).catch(() => undefined);
+      if (signal.aborted) return;
+      setResuming(false);
+      if (!wrapped) return;
+      const recap = createStories(wrapped).findIndex(story => story.id === "recap");
+      if (recap < 0) return;
+      setResumedBox(wrapped);
+      setData(wrapped);
+      setStep(recap);
+      setOpeningComplete(true);
+    });
+    return () => controller.abort();
+  }, [preview]);
+
+  useEffect(() => {
+    if (openingComplete || resuming) return;
     const visualReady = reducedMotion ? posterSettled : motionState === 'ready' || (motionState === 'failed' && posterSettled);
     if (openingExpired || (fontState !== 'loading' && storyFontsSettled && visualReady)) {
       setOpeningComplete(true);
     }
-  }, [openingComplete, openingExpired, fontState, storyFontsSettled, motionState, reducedMotion, posterSettled]);
+  }, [openingComplete, resuming, openingExpired, fontState, storyFontsSettled, motionState, reducedMotion, posterSettled]);
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -723,7 +747,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       if (currentPose && !editing) return <PersonalCard pose={currentPose}
         onStyle={scene => setPose({ ...currentPose, scene })}
         edit={() => setEditing(true)} share={openShare} />;
-      return <FigureCard key={data.person.id} actionRef={figureAction} data={data} previous={currentPose} onPose={next => {
+      return <FigureCard key={data.person.id} allowRefresh={!preview && data !== resumedBox} actionRef={figureAction} data={data} previous={currentPose} onPose={next => {
         setPose(next);
         setEditing(false);
       }} />;
