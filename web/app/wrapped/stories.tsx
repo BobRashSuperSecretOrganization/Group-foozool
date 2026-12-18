@@ -158,8 +158,10 @@ function Credits({ onHome, exporting }: { onHome?: () => void; exporting?: boole
         </div>
       </li>)}
     </ul>
-    {!exporting && <ProjectLink credits />}
-    {onHome && !exporting && <button className="cw-credits-home" onClick={onHome}>Return home</button>}
+    {!exporting && <div className="cw-credits-actions">
+      <ProjectLink credits />
+      {onHome && <button className="cw-credits-home" onClick={onHome}>Return home</button>}
+    </div>}
   </div>;
 }
 

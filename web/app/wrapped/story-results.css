@@ -233,4 +233,40 @@
 .cw-deck .liner-credits .liner-heading h1 { white-space: nowrap; font-size: clamp(27px, 6.8cqi, 54px); letter-spacing: -.055em; }
 .cw-credit-links a { justify-content: center; width: 36px; min-height: 36px; border-radius: 50%; text-decoration: none; }
 .cw-credit-links svg { width: 19px; height: 19px; }
-.cw-credits-home { min-height: 44px; padding: 0 24px; border: 2px solid #14111b; border-radius: 999px; background: #ffda53; color: #14111b; font: 700 15px var(--font-allo), sans-serif; cursor: pointer; }
+.cw-credits-actions { display: grid; width: min(100%, 292px); gap: 10px; }
+.cw-credits-wrap :is(.cw-project-link, .cw-credits-home) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 1px solid;
+  border-radius: 999px;
+  font: 700 15px var(--font-allo), sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cw-credits-wrap .cw-project-link {
+  border-color: #ffc3eb;
+  background: #ffc3eb;
+  color: #251020;
+  box-shadow: 0 4px 28px #ff40ca18;
+}
+.cw-credits-wrap .cw-project-link svg { color: currentColor; width: 20px; height: 20px; }
+.cw-credits-wrap .cw-project-link:hover { background: #ffdaf3; border-color: #ffe5f6; }
+.cw-credits-wrap .cw-credits-home {
+  border-color: #ffffff26;
+  background: #08080880;
+  color: #e2d3de;
+}
+.cw-credits-wrap .cw-credits-home:hover { background: #ffffff0f; border-color: #ffffff50; }
+.cw-credits-wrap :is(.cw-project-link, .cw-credits-home):active { opacity: .8; }
+
+@media (orientation: landscape) and (max-height: 490px) {
+  .cw-credits-actions:has(.cw-project-link):has(.cw-credits-home) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    width: min(100%, 560px);
+  }
+}

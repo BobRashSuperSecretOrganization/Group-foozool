@@ -219,4 +219,4 @@
   -webkit-text-fill-color: currentColor;
 }
 
-.cw-share-artwork :is(.cw-project-link, .cw-credits-home) { display: none; }
+.cw-share-artwork :is(.cw-credits-actions, .cw-project-link, .cw-credits-home) { display: none; }
