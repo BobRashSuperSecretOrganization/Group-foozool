@@ -9,7 +9,7 @@ Turn the current read-only Next.js/FastAPI migration into a polished, interactiv
 ## Current state
 
 - Python pipeline and analysis modules live under `src/foozool/`.
-- SQLite is the current data store; the committed `shared/foozool.db` contains real names and must remain private.
+- SQLite is the current data store; the local database contains real names and must remain private.
 - FastAPI is in `api/app.py` and currently exposes read-only endpoints for overview, tracks, people, time, graph, theory, and quality.
 - Next.js is in `web/`, using TypeScript, Recharts, and Webpack mode because the local Darwin ARM environment cannot run Turbopack with the available native SWC binary.
 - Shared frontend components and fetch logic are currently concentrated in `web/app/dashboard.tsx` and `web/lib/api.ts`.
@@ -187,7 +187,7 @@ Produce a deployable database that contains only approved public information.
 ### Verify
 
 ```bash
-.venv/bin/foozool publish --source shared/foozool.db --output artifacts/public.db
+.venv/bin/foozool publish --source data/foozool.db --output artifacts/public.db
 .venv/bin/python scripts/audit_public_dataset.py artifacts/public.db
 .venv/bin/pytest -q
 ```

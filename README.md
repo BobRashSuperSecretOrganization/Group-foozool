@@ -114,4 +114,6 @@ Review the generated files before sharing. The Next.js app serves the prepared J
 
 ## Before sharing
 
-Keep raw exports, credentials, session files and private databases out of deployments. The repository already contains a real group snapshot in `shared/foozool.db` and named profiles in the bundled web data. Rebuilding Wrapped alone leaves those files in place. Review the [privacy and release guide](docs/public-privacy-contract.md) before sharing a checkout or publishing a new group’s stories.
+Keep Telegram exports, credentials, session files and SQLite databases on your own machine. The player uses precomputed JSON and never needs a copy of your source database in Git or on Vercel.
+
+The bundled Compusic stories include display names and group activity. Review every generated file before publishing a different community’s recap. Rebuilding Wrapped alone leaves the other dashboard pages unchanged. See the [privacy and release guide](docs/public-privacy-contract.md) for the anonymized build and audit steps.

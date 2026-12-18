@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS chat (
 );
 
 CREATE TABLE IF NOT EXISTS account (
-    id            TEXT PRIMARY KEY,          -- telegram peer id, e.g. "user288898510"
+    id            TEXT PRIMARY KEY,          -- telegram peer id, e.g. "user123"
     display_name  TEXT,
     username      TEXT,                      -- Telegram handle, when available
     is_deleted    INTEGER DEFAULT 0,

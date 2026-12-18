@@ -106,7 +106,7 @@ publication step.
 ## Release procedure
 
 ```bash
-foozool publish --source shared/foozool.db --output artifacts/public.db
+foozool publish --source data/foozool.db --output artifacts/public.db
 python scripts/audit_public_dataset.py artifacts/public.db
 ```
 
