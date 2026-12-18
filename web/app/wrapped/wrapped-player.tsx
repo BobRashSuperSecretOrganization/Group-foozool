@@ -19,7 +19,7 @@ import { MembershipCard } from "./membership-card";
 import { FirstShareCard } from "./first-share-card";
 import { GenreMix } from "./genre-mix";
 import { resumeBox } from "./figure/recovery";
-import { FigureCard, PersonalCard, Crowd, type Pose } from "./figure/card";
+import { FigureCard, PersonalCard, GroupCard, Crowd, type Pose } from "./figure/card";
 import { captureArtwork, SharedArtwork } from "./recap-art";
 import { RankingCard } from "./ranking-card";
 import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
@@ -170,6 +170,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const [editing, setEditing] = useState(false);
   const figureAction = useRef<HTMLButtonElement>(null);
   const personalFinale = story?.id === "recap" && Boolean(data?.figure);
+  const groupFinale = story?.id === "recap" && data?.scope === "group";
   const currentPose = pose?.data === data ? pose : undefined;
   const [sharedArtwork, setSharedArtwork] = useState<Map<string, string> | null>(null);
   const shareOpen = sharedArtwork !== null;
@@ -750,6 +751,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       }} />;
     }
     if (result?.id === "crowd") return <Crowd />;
+    if (groupFinale && data) return <GroupCard data={data} />;
     if (genreMix && data) return !waiting && <GenreMix key={storyId} data={data} animate={animate && !shareOpen}
       index={genreIndex} onChange={setGenreIndex} />;
     if (membership) return <MembershipCard key={storyId} content={membership} />;
@@ -848,9 +850,9 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
         <StoryShareSheet key={`${data.person.id}/${storyId}/${genreMix ? genreIndex : ""}`}
           revision={personalFinale ? currentPose : data} open={shareOpen} onClose={() => setSharedArtwork(null)}
           filename={`compusic-${data.scope === 'group' ? 'group-' : ''}${story.id}.png`}
-          artwork={<SharedArtwork.Provider value={sharedArtwork}>{result?.id === "crowd" ? <div className="cw-share-crowd"><img className="cg-poster" src="/figures/crowd.webp" alt="" /><ProjectImprint /></div> :
+          artwork={<SharedArtwork.Provider value={sharedArtwork}>{result?.id === "crowd" ? <div className="cw-share-crowd"><div className="cg-poster-frame"><img className="cg-poster" src="/figures/crowd.webp" width={2500} height={1855} alt="All 420 Compusic figures standing together" /></div><ProjectImprint /></div> :
             <div className={`cw-share-artwork story-${chapterId}${lead ? " story-lead" : ""}`}>
-            {personalFinale && currentPose ? <div className="cg-sleeve" data-scene={currentPose.scene} /> :
+            {(personalFinale && currentPose) || groupFinale ? <div className="cg-sleeve" data-scene={groupFinale ? "Afterglow" : currentPose?.scene} /> :
             <div className="liner-background">
               <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(artworkId)}")` }} />
             </div>}

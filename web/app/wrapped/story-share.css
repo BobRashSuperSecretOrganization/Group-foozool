@@ -169,7 +169,7 @@
   font-size: 12px; font-weight: 500; color: #fff1f8a6;
 }
 .cw-project-imprint svg { width: 1.15em; height: 1.15em; font-size: inherit; color: inherit; }
-.cw-share-crowd { position: relative; background: #14101b; }
+.cw-share-crowd { position: relative; padding: 28px; background: #14101b; }
 .cw-share-crowd:has(.cw-project-imprint) { padding-bottom: 76px; }
 .cw-share-crowd .cw-project-imprint { font-size: 24px; bottom: 22px; }
 .cw-share-artwork .cw-play-icon,

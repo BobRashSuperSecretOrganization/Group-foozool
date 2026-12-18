@@ -377,6 +377,6 @@ function createGroupStories(data: WrappedData): Chapter[] {
     }
   }
   if (data.crowd) stories.push({ id: 'crowd', title: null, body: null, share: summary });
-  add('recap', ["And that was", "Compusic Wrapped."], null, <RecapCard data={data} />);
+  add('recap', ["And that was", "Compusic Wrapped."], null, null);
   return stories;
 }

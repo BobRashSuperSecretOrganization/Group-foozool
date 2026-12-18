@@ -166,16 +166,28 @@ export function Crowd() {
 export function PersonalCard({ pose, edit, share, onStyle }: {
   pose: Pose; edit?: () => void; share?: () => void; onStyle?: (scene: Scene) => void;
 }) {
-  const { data, image, origin, scene } = pose;
+  return <TicketCard data={pose.data} pose={pose} edit={edit} share={share} onStyle={onStyle} />;
+}
+
+export function GroupCard({ data }: { data: WrappedData }) {
+  return <TicketCard data={data} />;
+}
+
+function TicketCard({ data, pose, edit, share, onStyle }: {
+  data: WrappedData; pose?: Pose; edit?: () => void; share?: () => void; onStyle?: (scene: Scene) => void;
+}) {
+  const { image, origin, scene = scenes[0] } = pose ?? {};
+  const group = data.scope === "group";
+  const Name = group ? "h1" : "strong";
   const toy = useRef<HTMLImageElement>(null);
   const interactive = !!edit;
-  const top = topGenres(profile(data));
+  const top = group ? data.genres.slice(0, 3).map(genre => genre.name) : topGenres(profile(data));
   const color = genrePrint(top[0]).paper;
   const second = genrePrint(top[1] ?? "Indie / Alternative").paper;
   const artist = data.artists[0];
   const song = data.tracks[0];
   const name = data.person.name;
-  const stats = data.sharedCount ? [
+  const stats = group || data.sharedCount ? [
     [data.sharedCount, "Shares"], [data.uniqueTracks, "Tracks"], [data.reactions, "Reactions"],
   ] : [
     [data.reactionPeople.givenCount, "Reactions"], [data.reactionPeople.givenPosts, "Posts"], [data.reactionPeople.givenPeople, "People"],
@@ -200,19 +212,20 @@ export function PersonalCard({ pose, edit, share, onStyle }: {
   }, [origin, interactive]);
 
   return <article className="cg-finish">
-    <div className="cg-ticket" data-scene={scene} data-enter={interactive} style={{ "--cg-ink": color } as CSSProperties}>
+    <div className="cg-ticket" data-group={group || undefined} data-crowd={group && data.crowd || undefined} data-scene={scene} data-enter={interactive} style={{ "--cg-ink": color } as CSSProperties}>
       <div className="cg-foil">
         <div className="cg-print">
           <Concert scene={scene} color={color} second={second} />
           <div className="cg-billing">
             <div>
-              <strong dir="auto" style={{ fontSize: Math.min(9.4, 116 / name.length) + "cqi" }}>{name}</strong>
-              <span>{data.persona?.title || "Listener edition"}</span>
+              <Name dir="auto" style={{ fontSize: Math.min(9.4, 116 / name.length) + "cqi" }}>{name}</Name>
+              <span>{group ? "Group Wrapped" : data.persona?.title || "Listener edition"}</span>
             </div>
             {data.membership && <div className="cg-days">
               <b>{data.membership.days.toLocaleString("en")}</b>Days
             </div>}
           </div>
+          {group && data.crowd && <div className="cg-ticket-photo"><img src="/figures/crowd.webp" width={2500} height={1855} alt="All 420 Compusic figures standing together" /></div>}
           <div className="cg-podium">
             <div className="cg-vinyl" aria-hidden="true" />
             <div className="cg-stats">
@@ -227,10 +240,10 @@ export function PersonalCard({ pose, edit, share, onStyle }: {
             {song && <div className="cg-credit"><Disc /><div><span>Most reacted-to song</span><strong dir="auto">{song.title}</strong></div><b>♥ {song.reactions}</b></div>}
             {!artist && !song && <div className="cg-credit"><Disc /><div><span>First recorded activity</span><strong>{data.membership?.date || "All time"}</strong></div></div>}
           </div>
-          <div className="cg-serial"><span>Compusic</span><Spark /><span>All time</span><b>Nº {String(data.figure!.slot + 1).padStart(3, "0")}</b></div>
+          <div className="cg-serial"><span>Compusic</span><Spark /><span>All time</span><b>{group ? `${(data.memberCount ?? 0).toLocaleString("en")} contributors` : `Nº ${String(data.figure!.slot + 1).padStart(3, "0")}`}</b></div>
         </div>
       </div>
-      {image ? <img ref={toy} className="cg-toy" src={image} alt="" /> : <Portrait slot={data.figure!.slot} full />}
+      {!group && (image ? <img ref={toy} className="cg-toy" src={image} alt="" /> : <Portrait slot={data.figure!.slot} full />)}
     </div>
     {edit && <div className="cg-controls">
       {onStyle && <button type="button" className="cg-style-action" aria-label="Change card style" title={`Change card style · ${scene}`}

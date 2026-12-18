@@ -64,11 +64,23 @@
 .cg-details .cg-action { margin-top: 5px; }
 .cg-finish { gap: 20px; }
 .cw-deck .liner-layout.liner-crowd { grid-template: 'body' auto / minmax(0, 1fr); touch-action: pan-x pan-y pinch-zoom; }
-.cg-crowd { width: min(100%, 82dvh); max-height: 62dvh; overflow: auto; overscroll-behavior: contain; }
+.cg-crowd {
+  width: min(100%, 82dvh);
+  max-height: 62dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: clamp(4px, .7vw, 9px) solid #fff1d2;
+  border-radius: clamp(16px, 2.4vw, 32px);
+  background: #fff1d2;
+  box-shadow: 0 0 0 2px #dca35f, 0 8px 0 #21152b, 0 14px 36px #0007;
+}
 .cg-crowd button { display: block; width: 100%; border: 0; padding: 0; cursor: zoom-in; background: #fff1d2; }
 .cg-crowd img { display: block; width: 100%; height: auto; }
+.cg-crowd button:focus-visible { outline: 3px solid #f69660; outline-offset: -4px; }
 .cg-crowd[data-zoom="true"] button { width: 1800px; cursor: zoom-out; }
-.cw-share-export-stage:has(.cg-poster), .cg-poster { display: block; width: 1250px; }
+.cw-share-export-stage:has(.cg-poster) { display: block; width: 1250px; }
+.cg-poster-frame { border: 10px solid #fff1d2; border-radius: 30px; overflow: hidden; }
+.cg-poster { display: block; width: 100%; height: auto; }
 @media (max-height: 680px) {
   .cg-card { gap: 9px; }
   .cg-finish { padding: 2px 0; gap: 14px; }
@@ -192,7 +204,7 @@
 .cg-ticket .cg-concert { display: block; width: 100%; height: 90cqi; }
 .cg-billing { display: flex; align-items: center; justify-content: space-between; position: absolute; inset: 3cqi 4cqi auto; text-shadow: 0 .65cqi #20132c; }
 .cg-billing > div:first-child { min-width: 0; padding-right: 1cqi; }
-.cg-billing strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 850; line-height: 1.05; letter-spacing: -.05em; overflow-wrap: anywhere; }
+.cg-billing :is(h1, strong) { margin: 0; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 850; line-height: 1.05; letter-spacing: -.05em; overflow-wrap: anywhere; }
 .cg-billing span { font-size: 4.2cqi; line-height: 1.35; color: var(--foil); font-weight: 750; }
 .cg-days, .cg-stats, .cg-credit, .cg-serial { font: bold 3cqi/1.2 "DM Mono", monospace; text-transform: uppercase; letter-spacing: .04em; }
 .cg-days { border-left: .35cqi solid #ffefc275; text-align: center; padding-left: 3cqi; color: var(--foil); white-space: nowrap; }
@@ -261,3 +273,21 @@
 .cw-share-artwork .cg-foil, .cw-share-artwork .cg-print, .cw-share-artwork .cg-podium,
 .cw-share-artwork .cg-vinyl, .cw-share-artwork .cg-vinyl::after { box-shadow: none; }
 .cw-share-artwork .cg-vinyl::after { border: .4cqi solid #ffefce; }
+
+/* Keep the landscape crowd portrait between the billing and the vinyl podium. */
+.cg-ticket[data-group] { width: min(96%, max(230px, 49dvh), 466px); }
+.cw-share-artwork .cg-ticket[data-group] { width: 95%; }
+.cg-ticket[data-crowd] .cg-concert { height: 101cqi; }
+.cg-ticket-photo {
+  position: absolute;
+  top: 21cqi;
+  left: 5%;
+  width: 90%;
+  padding: 1cqi;
+  background: var(--paper);
+  border-radius: 3cqi;
+  box-shadow: 0 0 0 .45cqi var(--foil), 0 1.2cqi #21162e;
+}
+.cg-ticket-photo img { display: block; width: 100%; height: auto; border-radius: 2cqi; }
+.cg-ticket[data-group]:not([data-crowd]) .cg-concert { height: 64cqi; }
+.cg-ticket[data-group] .cg-stats b { font-size: 7.4cqi; }
