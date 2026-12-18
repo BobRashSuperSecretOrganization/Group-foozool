@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { imagePixels } from "./recap-art";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { captureArtwork, imagePixels, SharedArtwork } from "./recap-art";
+import { savingData } from "./preload";
 import Button from "@mui/material/Button";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import IconButton from "@mui/material/IconButton";
@@ -10,29 +11,39 @@ import CloseRounded from "@mui/icons-material/CloseRounded";
 import DownloadRounded from "@mui/icons-material/DownloadRounded";
 import IosShareRounded from "@mui/icons-material/IosShareRounded";
 
+type Preparation = { revision: object | undefined; artwork: Map<string, string | null> };
 type StoryImage = { file: File; url: string; revision: object | undefined };
 const loadRenderer = () => import("modern-screenshot");
 // Capture decoded pixels before the DOM renderer clones the story. In particular,
 // a second request for a catalog redirect can time out even after it was painted.
 async function decodedArtwork(target: HTMLElement, signal: AbortSignal) {
   const sources = new Map<string, HTMLImageElement>();
-  const images = Array.from(target.querySelectorAll("img"));
-  const ready = Promise.all(images.map(async img => {
-    try {
-      await img.decode();
-    } catch (error) {
-      // RankArt removes genuinely unavailable catalog images and prints initials.
-      if (!img.closest(".rank-art, .cw-first-share-avatar") && target.contains(img)) throw error;
-      await new Promise(requestAnimationFrame);
-      return;
+  const ready = async () => {
+    const visited = new Set<HTMLImageElement>();
+    // A failed primary photo can cause RankArt to mount a catalog fallback.
+    // Include that replacement in the same readiness check before cloning.
+    while (true) {
+      signal.throwIfAborted();
+      const images = Array.from(target.querySelectorAll("img")).filter(img => !visited.has(img));
+      if (!images.length) return;
+      await Promise.all(images.map(async img => {
+        visited.add(img);
+        try {
+          await img.decode();
+        } catch (error) {
+          if (!img.closest(".rank-art, .cw-first-share-avatar") && target.contains(img)) throw error;
+          await new Promise(requestAnimationFrame);
+          return;
+        }
+        signal.throwIfAborted();
+        if (img.closest(".rank-art")) img.dataset.loaded = "";
+        sources.set(img.currentSrc || img.src, img);
+      }));
     }
-    signal.throwIfAborted();
-    if (img.closest(".rank-art")) img.dataset.loaded = "";
-    sources.set(img.currentSrc || img.src, img);
-  }));
+  };
   const deadline = AbortSignal.any([signal, AbortSignal.timeout(18000)]);
   await Promise.race([
-    Promise.all([ready, document.fonts.ready]),
+    Promise.all([ready(), document.fonts.ready]),
     new Promise((_, reject) => {
       deadline.throwIfAborted();
       deadline.addEventListener("abort", () => reject(deadline.reason), { once: true });
@@ -51,16 +62,21 @@ export function warmStoryImageRenderer() {
   void loadRenderer().catch(() => {});
 }
 
-export function StoryShareSheet({ open, onClose, filename, artwork, revision }: {
+export function StoryShareSheet({ open, onClose, filename, artwork, revision, source, canPrepare }: {
   open: boolean;
   onClose: () => void;
   filename: string;
   artwork: ReactNode;
   revision?: object;
+  source: RefObject<HTMLDivElement | null>;
+  canPrepare: boolean;
 }) {
   const stage = useRef<HTMLDivElement>(null);
+  const requested = useRef(false);
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [attempt, setAttempt] = useState(0);
+  const [preparation, setPreparation] = useState<Preparation | null>(null);
+  const prepared = preparation?.revision === revision ? preparation : null;
   const [cachedImage, setImage] = useState<StoryImage | null>(null);
   const image = cachedImage?.revision === revision ? cachedImage : null;
   const [error, setError] = useState("");
@@ -71,9 +87,43 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision }: 
     return () => URL.revokeObjectURL(cachedImage.url);
   }, [cachedImage]);
 
+  // Prepare only the current, settled story. Opening the drawer takes priority
+  // over the idle delay and can reuse an in-flight or completed export.
+  useEffect(() => {
+    if (open) {
+      // A speculative failure gets one fresh attempt when the user asks to share.
+      if (!requested.current && error && prepared && !image) {
+        setError("");
+        setAttempt(value => value + 1);
+      }
+      requested.current = true;
+      if (!image && !prepared) {
+        setError("");
+        setPreparation({ revision, artwork: captureArtwork(source.current) });
+      }
+      return;
+    }
+    if (!canPrepare && prepared) setPreparation(null);
+    if (image || prepared || requested.current || !canPrepare || savingData()) return;
+    let idle: number | undefined;
+    const timer = window.setTimeout(() => {
+      const prepare = () => {
+        if (document.hidden || !source.current || Array.from(source.current.querySelectorAll("img")).some(img => !img.complete)) return;
+        setError("");
+        setPreparation({ revision, artwork: captureArtwork(source.current) });
+      };
+      if (typeof requestIdleCallback === "function") idle = requestIdleCallback(prepare);
+      else prepare();
+    }, 2500);
+    return () => {
+      window.clearTimeout(timer);
+      if (idle !== undefined) cancelIdleCallback(idle);
+    };
+  }, [open, canPrepare, image, prepared, revision, source, error]);
+
   useEffect(() => {
     const node = stage.current;
-    if (!open || !node || image) return;
+    if (!prepared || !node || image) return;
     setError("");
     const controller = new AbortController();
     const { signal } = controller;
@@ -84,11 +134,15 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision }: 
 
       const blob = await domToBlob(target, {
         scale: 2,
+        // Keep WebKit’s redraw workaround, with frame-sized waits instead of
+        // the default 100ms delay for every embedded image/gradient.
+        drawImageInterval: 20,
         timeout: 18000,
         fetchFn,
         fetch: { requestInit: { cache: "force-cache", signal } },
         features: { copyScrollbar: false },
         filter: child => !(child instanceof Element && child.matches(".cw-reel-display")),
+        onCloneEachNode: () => signal.throwIfAborted(),
         onCloneNode: () => signal.throwIfAborted(),
         onEmbedNode: () => signal.throwIfAborted(),
       });
@@ -96,16 +150,20 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision }: 
       if (!blob?.size) throw new Error("Image generation failed");
       const file = new File([blob], filename, { type: "image/png" });
       setImage({ file, url: URL.createObjectURL(file), revision });
+      setPreparation(null);
     }
 
     void prepareImage(node).catch((reason) => {
-      if (!signal.aborted) console.warn("Story image generation failed", reason);
-      if (!signal.aborted) setError("Couldn’t create the image. Try again.");
+      if (signal.aborted) return;
+      console.warn("Story image generation failed", reason);
+      setError("Couldn’t create the image. Try again.");
+      controller.abort();
     });
     return () => controller.abort();
-  }, [open, attempt, filename, image, revision]);
+  }, [prepared, attempt, filename, image, revision]);
 
   function closeSheet() {
+    if (!image) setPreparation(null);
     setError("");
     onClose();
   }
@@ -129,8 +187,8 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision }: 
   }
 
   return <>
-    {open && !image && <div className="cw-share-export-stage" aria-hidden="true" inert>
-      <div ref={stage} key={attempt}>{artwork}</div>
+    {prepared && !image && !error && <div className="cw-share-export-stage" aria-hidden="true" inert>
+      <div ref={stage} key={attempt}><SharedArtwork.Provider value={prepared.artwork}>{artwork}</SharedArtwork.Provider></div>
     </div>}
     <SwipeableDrawer anchor="bottom" open={open} onClose={closeSheet} onOpen={() => {}}
       disableSwipeToOpen disableDiscovery ModalProps={{ keepMounted: false }}

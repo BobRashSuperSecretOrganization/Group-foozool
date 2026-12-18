@@ -44,7 +44,7 @@ function artistInitials(name: string) {
   return name.trim().split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('');
 }
 
-export const SharedArtwork = createContext<ReadonlyMap<string, string> | null>(null);
+export const SharedArtwork = createContext<ReadonlyMap<string, string | null> | null>(null);
 
 export function imagePixels(img: HTMLImageElement) {
   const canvas = document.createElement("canvas");
@@ -56,12 +56,18 @@ export function imagePixels(img: HTMLImageElement) {
   return canvas.toDataURL();
 }
 
-// Snapshot only the current slide, only on share. This also handles sites that
+// Snapshot only the current slide when preparing its share image. This handles sites that
 // disallow HTTP caching or drop offline after the slide becomes visible.
 export function captureArtwork(slide: HTMLElement | null) {
-  const ready = new Map<string, string>();
+  const ready = new Map<string, string | null>();
+  // Reuse the visible card’s fallback decisions as well as its loaded pixels.
+  // Failed catalog requests should not start again in the export stage.
+  slide?.querySelectorAll<HTMLElement>("[data-failed-artwork]").forEach(element => {
+    const failed = JSON.parse(element.dataset.failedArtwork ?? "[]") as string[];
+    for (const source of failed) ready.set(new URL(source, document.baseURI).href, null);
+  });
   slide?.querySelectorAll<HTMLImageElement>(".rank-art img").forEach(img => {
-    if (!img.complete || !img.naturalWidth) return;
+    if (!img.complete || !img.naturalWidth || typeof ready.get(img.src) === "string") return;
     try { ready.set(img.src, imagePixels(img)); }
     catch { /* Let the export stage retry the original source. */ }
   });
@@ -75,13 +81,13 @@ function Artwork({ artist, title, imageUrl, catalogUrl, size, blurLoading }: {
   const [failedSources, setFailedSources] = useState<string[]>([]);
   const image = [matchArtwork(artist, title, imageUrl), catalogUrl].find(candidate => {
     const source = typeof candidate === 'string' ? candidate : candidate?.src;
-    return source && !failedSources.includes(source);
+    return source && !failedSources.includes(source) && (!shared || shared.get(new URL(source, document.baseURI).href) !== null);
   });
   const src = typeof image === 'string' ? image : image?.src;
   const snapshot = shared && src ? shared.get(new URL(src, document.baseURI).href) : undefined;
   return <>
-    {blurLoading && src ? <span className="rank-art-blur" data-loading={Boolean(src)} />
-      : <><i /><b className="rank-monogram" dir="auto">{artistInitials(title || artist)}</b></>}
+    {blurLoading && src ? <span className="rank-art-blur" data-loading={Boolean(src)} data-failed-artwork={failedSources.length ? JSON.stringify(failedSources) : undefined} />
+      : <><i data-failed-artwork={failedSources.length ? JSON.stringify(failedSources) : undefined} /><b className="rank-monogram" dir="auto">{artistInitials(title || artist)}</b></>}
     {image && src && <Image key={src} src={snapshot ?? image} alt=""
       width={size} height={size} crossOrigin="anonymous" unoptimized loading="eager"
       onLoad={event => { event.currentTarget.dataset.loaded = ''; }}

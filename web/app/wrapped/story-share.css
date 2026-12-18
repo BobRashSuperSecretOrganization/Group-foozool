@@ -67,7 +67,7 @@
   border-radius: 9px;
   background: #14101b;
   box-shadow: 0 6px 26px #0e080e8c;
-  animation: cw-share-image-in 400ms cubic-bezier(.2,.8,.2,1) both;
+  animation: cw-share-image-in 180ms cubic-bezier(.2,.8,.2,1) both;
 }
 @keyframes cw-share-image-in {
   from { opacity: 0; transform: translateY(10px) scale(.97); }
@@ -128,9 +128,10 @@
   color: var(--ink);
   font-family: var(--font-allo), Arial, sans-serif;
 }
-.cw-share-artwork-brand { display: flex; align-items: center; gap: 2px; font-size: 20px; font-weight: 750; line-height: 1.2; }
-/* The disc occupies 55% of the square PNG. Keep the toolbar zoom out of exports. */
-.cw-share-artwork-brand .cw-logo { width: 2em; height: 2em; transform: none; }
+.cw-share-artwork-brand { display: flex; align-items: center; gap: 0; font-size: 20px; font-weight: 800; letter-spacing: -.055em; line-height: 1.2; }
+/* The transparent padding is part of the logo asset. Give it the full
+   footprint of the scaled toolbar logo without transforming it during capture. */
+.cw-share-artwork-brand .cw-logo { width: 60px; height: 60px; object-fit: contain; transform: none; }
 .cw-deck .cw-share-artwork .liner-layout {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: max-content max-content;

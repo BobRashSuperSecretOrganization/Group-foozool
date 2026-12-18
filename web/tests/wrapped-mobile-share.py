@@ -100,6 +100,9 @@ with sync_playwright() as pw:
     expect(page.locator(".cw-project-imprint svg")).to_have_attribute("data-testid", "GitHubIcon")
     brand = page.locator(".cw-share-artwork-brand")
     logo = brand.locator("img").bounding_box()
+    artwork_box = page.locator(".cw-share-artwork").bounding_box()
+    logo_box = {"x": logo["x"] - artwork_box["x"], "y": logo["y"] - artwork_box["y"],
+                "width": logo["width"], "height": logo["height"]}
     wordmark = brand.locator("span").bounding_box()
     assert logo["x"] + logo["width"] <= wordmark["x"]
     assert logo["height"] <= brand.bounding_box()["height"]
@@ -110,6 +113,32 @@ with sync_playwright() as pw:
     for request in pending:
         request.fulfill(content_type="image/svg+xml", body=green)
     expect(preview).to_be_visible(timeout=15000)
+    # Compare the exported logo with the original asset, including its top and
+    # bottom halves, to catch clipping or partial rasterization in the PNG.
+    logo_coverage = preview.evaluate("""async (img, box) => {
+      await img.decode();
+      const original = new Image();
+      original.src = '/compusic-logo-no-bg.png';
+      await original.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = box.width * 2; canvas.height = box.height * 2;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(original, 0, 0, canvas.width, canvas.height);
+      const expected = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, box.x * 2, box.y * 2, canvas.width, canvas.height,
+        0, 0, canvas.width, canvas.height);
+      const actual = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      const count = [0, 0], matches = [0, 0];
+      for (let i = 0; i < expected.length; i += 4) {
+        if (expected[i+3] < 245) continue;
+        const half = i / 4 < canvas.width * canvas.height / 2 ? 0 : 1;
+        count[half]++;
+        if ([0, 1, 2].every(c => Math.abs(expected[i+c] - actual[i+c]) < 40)) matches[half]++;
+      }
+      return matches.map((n, i) => n / count[i]);
+    }""", logo_box)
+    assert min(logo_coverage) > .85, logo_coverage
     # Verify actual PNG pixels. Each of the five artist images forms one green island.
     areas = preview.evaluate("""async img => {
       await img.decode();
@@ -136,12 +165,35 @@ with sync_playwright() as pw:
       return areas;
     }""")
     assert len(areas) == 5, areas
+    image_url = preview.get_attribute("src")
+    download = page.get_by_role("link", name="Download PNG")
+    expect(download).to_have_attribute("href", image_url)
     page.locator(".cw-share-close").click()
+    page.locator(".cw-story-share").click()
+    expect(preview).to_have_attribute("src", image_url)
+    expect(page.locator(".cw-share-export-stage")).to_have_count(0)
+    page.locator(".cw-share-close").click()
+    # The current story can finish in idle time before its sheet is opened.
+    page.evaluate("""() => {
+      window.genreExports = [];
+      const create = URL.createObjectURL;
+      URL.createObjectURL = function(file) {
+        const url = create.call(this, file);
+        if (file instanceof File && file.name === "compusic-genres.png") window.genreExports.push(url);
+        return url;
+      };
+    }""")
     jump_to("genres")
     expect(page.locator(".mix-sticker > *")).to_have_count(len(data["genres"]))
     page.locator(".mix-record").press("End")
     expect(page.locator(".mix-label .mix-active-icon")).to_be_visible()
+    page.wait_for_function("window.genreExports.length === 1", timeout=15000)
+    genre_url = page.evaluate("window.genreExports[0]")
+    page.locator(".cw-story-share").click()
+    expect(preview).to_have_attribute("src", genre_url)
+    expect(page.locator(".cw-share-export-stage")).to_have_count(0)
+    page.locator(".cw-share-close").click()
     steps.last.click()
     expect(page.locator(".cw-credits-wrap .cw-project-link")).to_have_attribute("href", project)
     browser.close()
-    print("Passed mobile viewport, preload cancellation, five exported photos, genre icons and GitHub links")
+    print("Passed mobile viewport, preload cancellation, five exported photos, cached and idle exports, genre icons and GitHub links")

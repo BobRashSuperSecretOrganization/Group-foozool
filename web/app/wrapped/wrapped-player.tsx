@@ -20,7 +20,6 @@ import { FirstShareCard } from "./first-share-card";
 import { GenreMix } from "./genre-mix";
 import { resumeBox } from "./figure/recovery";
 import { FigureCard, PersonalCard, GroupCard, Crowd, type Pose } from "./figure/card";
-import { captureArtwork, SharedArtwork } from "./recap-art";
 import { RankingCard } from "./ranking-card";
 import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
 import { loadGroup, preloadStories, savingData } from "./preload";
@@ -66,8 +65,10 @@ const storyHeadingBlur: Record<'personal' | 'group', Record<string, Partial<Head
   group: {},
 };
 
-function Logo({ large = false }: { large?: boolean }) {
-  return <Image className={`cw-logo${large ? " cw-logo-large" : ""}`} src="/compusic-logo-no-bg.png" alt="Compusic" width={large ? 160 : 56} height={large ? 160 : 56} priority />;
+function Logo({ large = false, exporting = false }: { large?: boolean; exporting?: boolean }) {
+  const size = large ? 160 : exporting ? 60 : 56;
+  return <Image className={`cw-logo${large ? " cw-logo-large" : ""}`} src="/compusic-logo-no-bg.png" alt="Compusic"
+    width={size} height={size} unoptimized={exporting} priority />;
 }
 function RevealText({ text, className, animate, startDelay, wholeLine = false, settings = defaultHeadingBlur }: {
   text: string;
@@ -172,12 +173,11 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const personalFinale = story?.id === "recap" && Boolean(data?.figure);
   const groupFinale = story?.id === "recap" && data?.scope === "group";
   const currentPose = pose?.data === data ? pose : undefined;
-  const [sharedArtwork, setSharedArtwork] = useState<Map<string, string> | null>(null);
-  const shareOpen = sharedArtwork !== null;
+  const [shareOpen, setShareOpen] = useState(false);
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
   const deck = useRef<HTMLElement>(null);
   const storyContent = useRef<HTMLDivElement>(null);
-  const openShare = () => setSharedArtwork(captureArtwork(storyContent.current));
+  const openShare = () => setShareOpen(true);
   const storyNavigation = useRef<{ controller: AbortController; target: number } | null>(null);
   const closingStory = useRef(false);
   const input = useRef<HTMLInputElement>(null);
@@ -848,18 +848,19 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
           </div>
         </div>
         <StoryShareSheet key={`${data.person.id}/${storyId}/${genreMix ? genreIndex : ""}`}
-          revision={personalFinale ? currentPose : data} open={shareOpen} onClose={() => setSharedArtwork(null)}
+          revision={personalFinale ? currentPose : data} open={shareOpen} onClose={() => setShareOpen(false)}
+          source={storyContent} canPrepare={!waitingForBackground && !leaving && (!personalFinale || Boolean(currentPose && !editing))}
           filename={`compusic-${data.scope === 'group' ? 'group-' : ''}${story.id}.png`}
-          artwork={<SharedArtwork.Provider value={sharedArtwork}>{result?.id === "crowd" ? <div className="cw-share-crowd"><div className="cg-poster-frame"><img className="cg-poster" src="/figures/crowd.webp" width={2500} height={1855} alt="All 420 Compusic figures standing together" /></div><ProjectImprint /></div> :
+          artwork={result?.id === "crowd" ? <div className="cw-share-crowd"><div className="cg-poster-frame"><img className="cg-poster" src="/figures/crowd.webp" width={2500} height={1855} alt="All 420 Compusic figures standing together" /></div><ProjectImprint /></div> :
             <div className={`cw-share-artwork story-${chapterId}${lead ? " story-lead" : ""}`}>
             {(personalFinale && currentPose) || groupFinale ? <div className="cg-sleeve" data-scene={groupFinale ? "Afterglow" : currentPose?.scene} /> :
             <div className="liner-background">
               <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(artworkId)}")` }} />
             </div>}
-            <div className="cw-share-artwork-brand"><Logo /><span>Compusic</span></div>
+            <div className="cw-share-artwork-brand"><Logo exporting /><span>Compusic</span></div>
             <div className={layoutClass}>{personalFinale && currentPose ? <PersonalCard pose={currentPose} /> : renderStory(false, false, true)}</div>
             <ProjectImprint />
-          </div>}</SharedArtwork.Provider>} />
+          </div>} />
       </> : pendingPerson ? <PersonalLoading name={pendingPerson.name} onCancel={cancelLookup} /> : screen === 'home' ? <div className="cw-entry-content">
         <header className="cw-home-header">
           <div className="cw-home-brand"><Logo large /><span>Compusic</span></div>
