@@ -354,10 +354,10 @@ with sync_playwright() as playwright:
             lead_title = title
             stories.nth(step + 1).click()
             expect(pill).to_have_text(lead_title)
-    assert played[-1] == 'Choral Chambers'
+    assert played[-1] == 'Outlaws From The West'
     assert played[:-1] == [data['group']['tracks'][index]['title'] for index in (4, 2, 1, 0)]
     stories.first.click()
-    expect(pill).to_have_text('Choral Chambers')
+    expect(pill).to_have_text('Outlaws From The West')
     browser.close()
 
 print('Passed soundtrack fades, autoplay, continuous chapters, pill controls, loading, switching, errors, and cleanup.')

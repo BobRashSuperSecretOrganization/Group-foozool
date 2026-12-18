@@ -20,13 +20,15 @@ type ResultStory = { id: string; share: string } & (StoryContent | { membership:
 type LeadStory = { id: string; leadsTo: string; beats: string[] };
 type Chapter = ResultStory & { beats?: string[] };
 
-const creditsTrack: StoryTrack = { title: 'Choral Chambers', deezerId: 3549763351 };
+const personalCredits = { title: 'Choral Chambers', artist: 'Christopher Larkin', deezerId: 3549763351 };
+const groupCredits = { title: 'Outlaws From The West', artist: 'Woody Jackson', deezerId: 710015192 };
 const screensPerTrack = 5;
 
 export function createSoundtrack(data: WrappedData, stories: (LeadStory | ResultStory)[]): (StoryTrack | null)[] {
+  const creditsTrack = data.scope === 'group' ? groupCredits : personalCredits;
   const tracks: StoryTrack[] = [];
   const ids = new Set([creditsTrack.deezerId]);
-  const names = new Set(["christopher larkin / choral chambers"]);
+  const names = new Set([`${creditsTrack.artist.toLowerCase()} / ${creditsTrack.title.toLowerCase()}`]);
   const addTrack = (song: { title: string; artist: string; deezerId?: number }) => {
     const name = `${song.artist.trim().toLowerCase()} / ${song.title.trim().toLowerCase()}`;
     if (!song.deezerId || ids.has(song.deezerId) || names.has(name)) return;
