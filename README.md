@@ -4,17 +4,6 @@ Turns a Telegram music-sharing group export into a song / artist / people databa
 enriches every song from music catalogs, and tests whether people react more to
 songs that match their taste. Everything is local: SQLite + a Streamlit dashboard.
 
-## Just look at the results (no export needed)
-
-```bash
-git clone -b feat/pipeline https://github.com/barbodak/Group-foozool && cd Group-foozool
-uv venv --python 3.12 && uv pip install -e .
-.venv/bin/foozool dash --db shared/foozool.db      # opens the dashboard
-```
-
-`shared/foozool.db` is a snapshot of the analysed group (messages, songs, artists, reactions,
-enrichment) without the raw API cache. It contains real names: keep this repo private.
-
 ## Quick start
 
 ```bash
@@ -83,6 +72,4 @@ fields can be recomputed for free (`foozool derive`).
 
 ## Privacy
 
-The export contains classmates' real names. `raw-data/`, `data/`, `*.db`, `config.local.toml` and the
-Telegram session are git-ignored. The one exception is `shared/foozool.db`, a snapshot committed on purpose
-so collaborators can open the dashboard; because of it this repo must stay private.
+Keep exports, Telegram sessions, credentials and local databases out of Git. Review generated data for names and personal details before publishing it.
