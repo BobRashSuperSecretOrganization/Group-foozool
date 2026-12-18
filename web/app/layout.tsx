@@ -29,9 +29,21 @@ const anton = localFont({
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#1c1a1e" };
 
+const title = "Compusic Wrapped · All Time";
+const description = "Your group. Your soundtrack. Relive the music you’ve shared over the years.";
+const preview = {
+  url: "https://compusic.vercel.app/wrapped/compusic-preview.jpg",
+  type: "image/jpeg",
+  width: 1440,
+  height: 900,
+  alt: "Compusic All Time Wrapped with album covers orbiting the personal and group Wrapped options.",
+};
+
 export const metadata: Metadata = {
-  title: "Compusic Wrapped · All Time",
-  description: "Your group. Your soundtrack. Relive the music you’ve shared over the years.",
+  title,
+  description,
+  openGraph: { type: "website", siteName: "Compusic", title, description, images: [preview] },
+  twitter: { card: "summary_large_image", title, description, images: [preview] },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
