@@ -229,7 +229,22 @@
 .cg-serial svg { width: 3cqi; color: var(--cg-ink); }
 .cg-serial b { color: var(--foil); }
 .cg-finish .cg-controls { gap: clamp(5px, 2vw, 12px); }
-.cw-app .cg-finish .cg-controls button { padding: 0 clamp(10px, 3vw, 20px); font-size: clamp(13px, 4vw, 15px); }
+.cw-app .cg-finish .cg-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 clamp(10px, 3vw, 20px);
+  font-size: clamp(13px, 4vw, 15px);
+  white-space: nowrap;
+}
+.cw-app .cg-finish .cg-controls .cg-style-action {
+  width: 44px;
+  flex: 0 0 44px;
+  padding: 0;
+}
+.cg-finish .cg-controls .cg-action svg { width: 18px; height: 18px; }
+.cg-finish .cg-controls .cg-style-action svg { width: 22px; height: 22px; }
 @media (prefers-reduced-motion: no-preference) {
   .cg-ticket[data-enter=true] .cg-foil { animation: cg-press .65s .08s cubic-bezier(.18,.79,.25,1.12) backwards; }
   .cg-ticket[data-enter=true] .cg-podium { animation: cg-lift .48s .18s ease-out backwards; }

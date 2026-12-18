@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from "react";
+import AutoAwesomeRounded from "@mui/icons-material/AutoAwesomeRounded";
+import IosShareRounded from "@mui/icons-material/IosShareRounded";
 import type { WrappedData } from "../../../lib/wrapped";
 import { create, genres, traits } from "./traits";
 import { genrePrint } from "../genre-print";
@@ -231,10 +233,12 @@ export function PersonalCard({ pose, edit, share, onStyle }: {
       {image ? <img ref={toy} className="cg-toy" src={image} alt="" /> : <Portrait slot={data.figure!.slot} full />}
     </div>
     {edit && <div className="cg-controls">
+      {onStyle && <button type="button" className="cg-style-action" aria-label="Change card style" title={`Change card style · ${scene}`}
+        onClick={() => onStyle(scenes[(scenes.indexOf(scene) + 1) % scenes.length])}><AutoAwesomeRounded aria-hidden="true" /></button>}
       {image && <button type="button" onClick={edit}>Change pose</button>}
-      {onStyle && <button type="button" aria-label="Change card style" title={scene}
-        onClick={() => onStyle(scenes[(scenes.indexOf(scene) + 1) % scenes.length])}>Style</button>}
-      <button type="button" className="cg-action" onClick={share}>Share card</button>
+      <button type="button" className="cg-action" aria-haspopup="dialog" onClick={share}>
+        <IosShareRounded aria-hidden="true" />Share card
+      </button>
     </div>}
   </article>;
 }
