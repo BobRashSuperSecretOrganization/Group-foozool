@@ -1,0 +1,7 @@
+/shared/
+/data/
+/raw-data/
+/artifacts/
+.venv/
+config.local.toml
+*.session*
