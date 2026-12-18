@@ -5,14 +5,14 @@ from playwright.sync_api import sync_playwright, expect
 base = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000"
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
-    for mode in ("gpc", "off", "header", "normal"):
+    for mode in ("gpc", "dnt", "header", "normal"):
         page = browser.new_page(reduced_motion="reduce")
         page.add_init_script("""
             Object.defineProperty(navigator, 'webdriver', {get: () => false});
             Object.defineProperty(navigator, 'globalPrivacyControl', {get: () => %s});
-            %s
-        """ % ("true" if mode in ("gpc", "off") else "false",
-               "localStorage.setItem('cw-no-stats', '1')" if mode == "off" else ""))
+            Object.defineProperty(navigator, 'doNotTrack', {get: () => "%s"});
+        """ % ("true" if mode == "gpc" else "false",
+               "1" if mode == "dnt" else "0"))
         events = []
 
         def collect(route):
@@ -24,8 +24,8 @@ with sync_playwright() as pw:
         page.route("**/api/measure", collect)
         page.route("**/api/wrapped/preview?*", lambda route: route.fulfill(status=404))
         page.goto(base, wait_until="domcontentloaded")
-        status = page.locator(".cw-stats-choice")
-        expect(status).to_contain_text({"off": "Turn on", "normal": "slide timing"}.get(mode, "counts only"))
+        expect(page.locator(".cw-secondary-button")).to_be_visible()
+        expect(page.locator(".cw-stats-choice")).to_have_count(0)
         page.locator(".cw-secondary-button").click()
         steps = page.locator(".cw-story-progress button")
         expect(steps.first).to_be_visible(timeout=15000)
@@ -34,10 +34,8 @@ with sync_playwright() as pw:
             expect(steps.nth(i)).to_have_attribute("aria-current", "step")
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         page.keyboard.press("Escape")
-        expect(status).to_be_visible()
-        if mode == "off":
-            assert not events
-        elif mode == "normal":
+        expect(page.locator(".cw-secondary-button")).to_be_visible()
+        if mode == "normal":
             assert {e["kind"] for e in events} == {"visit", "play"}
         else:
             if mode == "header":

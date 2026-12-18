@@ -745,7 +745,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const storyLines = lead?.beats ?? (typeof standardResult?.title === 'string' ? standardResult.title.split('\n') : null);
   const artworkId = artworkFor(chapterId, Boolean(lead));
   const waitingForBackground = entering || (!reducedMotion && !backgroundFailed && readyBackground !== storyId);
-  const stats = useMeasurement(data, stories, story?.id ?? "", waitingForBackground || leaving, shareOpen, !!preview);
+  useMeasurement(data, stories, story?.id ?? "", waitingForBackground || leaving, shareOpen, !!preview);
   const animateStoryText = !waitingForBackground && !reducedMotion;
   const revealPickerTitle = !reducedMotion && pickerEntranceStarted;
   const feature = Boolean(ranking || membership) || chapterId === 'welcome' || chapterId === 'membership' || chapterId === 'shares' || chapterId === 'standout' || chapterId === 'credits'
@@ -885,11 +885,6 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
             <button className="cw-secondary-button" disabled={loading || entering || homeDeparting} onClick={() => void groupWrapped()}>{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</button>
             {error && <p className="cw-error" role="alert">{error}</p>}
           </div>
-          {stats.enabled !== null && <button className="cw-stats-choice" onClick={stats.toggle}>
-            {!stats.enabled ? "Analytics off · Turn on" : stats.delivery === "unavailable"
-              ? "Analytics unavailable · Turn off" : stats.countOnly
-              ? "Anonymous recap counts only · Turn off" : "Recap views & slide timing on · Turn off"}
-          </button>}
         </div>
       </div> : <>
         <header className="cw-story-toolbar"><a href="/" className="cw-brand" aria-label="Compusic home" onClick={e => { e.preventDefault(); home(); }}><Logo /><span className="cw-brand-title">Compusic</span></a></header>

@@ -331,8 +331,3 @@
   color: #251020;
   background: #ffc3eb;
 }
-.cw-home .cw-stats-choice {
-  background: none; color: #ddd2df; font: 500 12px/1.4 var(--font-allo),sans-serif;
-  border: 0; padding: 9px 0; pointer-events: auto; display: block;
-}
-.cw-home button.cw-stats-choice:hover { text-decoration: underline; }

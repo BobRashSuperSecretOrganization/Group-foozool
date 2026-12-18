@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { WrappedData } from "../../lib/wrapped";
 
 type View = [number, string, number, number, number]; // index, screen, visible ms, opens, saves
-const optOut = "cw-no-stats";
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
 const device = () => matchMedia("(pointer: coarse)").matches ? "mobile" : "desktop";
 
@@ -94,20 +93,18 @@ function begin(data: WrappedData, deck: string[], report: (result: Delivery) => 
 
 export function useMeasurement(data: WrappedData | null, stories: {id: string}[], screen: string,
                                waiting: boolean, sheet: boolean, preview: boolean) {
-  const [delivery, setDelivery] = useState<Delivery>("ok");
-  const [enabled, enable] = useState<boolean | null>(null);
+  const [enabled, enable] = useState(false);
   const [countOnly, setCountOnly] = useState(false);
   const counted = useRef<WrappedData | null>(null);
   const play = useRef<ReturnType<typeof begin> | null>(null);
   const report = useCallback((result: Delivery) => {
     if (result === "privacy") setCountOnly(true);
-    setDelivery(result);
   }, []);
   useEffect(() => {
     if (preview || navigator.webdriver) return;
     setCountOnly(navigator.doNotTrack === "1" ||
       Boolean((navigator as Navigator & {globalPrivacyControl?: boolean}).globalPrivacyControl));
-    try { enable(localStorage.getItem(optOut) !== "1"); } catch { enable(false); }
+    enable(true);
   }, [preview]);
   useEffect(() => {
     if (!enabled || countOnly) return;
@@ -139,8 +136,4 @@ export function useMeasurement(data: WrappedData | null, stories: {id: string}[]
   useEffect(() => {
     play.current?.update(screen, waiting, sheet);
   }, [enabled, countOnly, data, stories, screen, waiting, sheet]);
-  return { enabled, delivery, countOnly, toggle() {
-    try { localStorage.setItem(optOut, enabled ? "1" : "0"); } catch { /* session only */ }
-    enable(!enabled);
-  } };
 }
