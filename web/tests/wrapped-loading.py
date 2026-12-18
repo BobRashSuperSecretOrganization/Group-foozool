@@ -46,7 +46,8 @@ with sync_playwright() as p:
             expect(page.get_by_role('heading', name='Songs posted over time')).to_be_visible(timeout=60000)
             expect(page.get_by_role('navigation', name='Main navigation')).to_be_visible()
             assert page.evaluate('document.fonts.check("12px \'DM Mono\'")')
-            page.get_by_role('link', name='Main', exact=True).click()
+            # The Next.js dev tools badge covers the center of this bottom-left link.
+            page.get_by_role('link', name='Main', exact=True).click(position={'x': 60, 'y': 12})
             expect(page.get_by_role('button', name='Get your wrapped')).to_be_visible()
         assert not errors, errors
         page.close()

@@ -5,7 +5,7 @@ import { PersonalMonthChart } from "./personal-month-chart";
 import type { MembershipContent } from "./membership-card";
 import type { FirstShareContent } from "./first-share-card";
 import type { RankingContent } from "./ranking-card";
-import { type StoryTrack } from "./story-audio";
+import { hasPreview, type StoryTrack } from "./story-audio";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import type { WrappedData } from "../../lib/wrapped";
 import { GenrePrint, genrePrint } from "./genre-print";
@@ -26,14 +26,14 @@ const screensPerTrack = 5;
 const songKey = (song: { title: string; artist: string | null }) =>
   `${song.artist?.trim().toLowerCase() ?? ''} / ${song.title.trim().toLowerCase()}`;
 
-export function createSoundtrack(data: WrappedData, stories: (LeadStory | ResultStory)[]): (StoryTrack | null)[] {
+export function createSoundtrack(data: WrappedData, stories: (LeadStory | ResultStory)[]): StoryTrack[][] {
   const creditsTrack = data.scope === 'group' ? groupCredits : personalCredits;
   const tracks: (StoryTrack & { artist: string })[] = [];
   const ids = new Set([creditsTrack.deezerId]);
   const names = new Set([songKey(creditsTrack)]);
   const addTrack = (song: { title: string; artist: string; deezerId?: number }) => {
     const name = songKey(song);
-    if (!song.deezerId || ids.has(song.deezerId) || names.has(name)) return;
+    if (!hasPreview(song.deezerId) || ids.has(song.deezerId) || names.has(name)) return;
     ids.add(song.deezerId);
     names.add(name);
     tracks.push({ title: song.title, artist: song.artist, deezerId: song.deezerId });
@@ -42,15 +42,16 @@ export function createSoundtrack(data: WrappedData, stories: (LeadStory | Result
     ? data.groupSoundtrack ?? []
     : data.tracks;
   for (const song of rankedSongs) addTrack(song);
-  // When the overall ranking has no previews, use the highest-ranked genre songs or top hit.
-  if (!tracks.length) {
-    const alternatives = [...data.genres.flatMap(genre => genre.topSongs ?? []),
-      ...(data.biggestHit ? [data.biggestHit] : [])];
-    for (const song of alternatives.sort((a, b) => b.reactions - a.reactions)) addTrack(song);
-  }
+  // Fill missing slots from the most-reacted genre songs, leaving the displayed
+  // ranking intact. Keep the rest as alternatives for unexpected playback errors.
+  const rankedSlots = rankedSongs.filter(song => song.deezerId).length;
+  const alternatives = [...data.genres.flatMap(genre => genre.topSongs ?? []),
+    ...(data.biggestHit ? [data.biggestHit] : [])];
+  for (const song of alternatives.sort((a, b) => b.reactions - a.reactions)) addTrack(song);
+  const plannedCount = Math.min(rankedSlots || tracks.length, tracks.length);
 
   const first = data.firstShare;
-  const openingTrack = data.scope !== 'group' && first?.title && first.deezerId &&
+  const openingTrack = data.scope !== 'group' && first?.title && hasPreview(first.deezerId) &&
     first.deezerId !== creditsTrack.deezerId &&
     songKey({ title: first.title, artist: first.artist }) !== songKey(creditsTrack)
     ? { title: first.title, artist: first.artist ?? '', deezerId: first.deezerId }
@@ -73,9 +74,9 @@ export function createSoundtrack(data: WrappedData, stories: (LeadStory | Result
   const firstShareChapter = openingTrack
     ? chapters.findIndex(chapter => chapter.some(screen => stories[screen].id === 'first-share'))
     : -1;
-  const blocks = Math.min(5, Math.max(tracks.length, openingTrack ? 1 : 0),
+  const blocks = Math.min(5, Math.max(plannedCount, openingTrack ? 1 : 0),
     chapters.length - Math.max(0, firstShareChapter), Math.max(1, Math.ceil(screenCount / screensPerTrack)));
-  if (!blocks) return soundtrack;
+  if (!blocks) return soundtrack.map(track => track ? [track] : []);
   // Substitute the first shared song for the opening block, then build toward the top remaining song.
   // If that song is already ranked, omit it from the later blocks.
   const orderedTracks = openingTrack
@@ -94,7 +95,16 @@ export function createSoundtrack(data: WrappedData, stories: (LeadStory | Result
     for (const screen of chapter) soundtrack[screen] = orderedTracks[block];
     assigned += chapter.length;
   });
-  return soundtrack;
+  // Reserve two backups per song. Prefer songs outside the planned sequence,
+  // then use another chapter's music if the recap has a small catalog.
+  const planned = new Set(orderedTracks.map(track => track.deezerId));
+  const pool = [...tracks.filter(track => !planned.has(track.deezerId) &&
+    (!openingTrack || songKey(track) !== songKey(openingTrack))), ...orderedTracks];
+  const options = new Map<number, StoryTrack[]>();
+  for (const track of [...orderedTracks, creditsTrack]) {
+    options.set(track.deezerId, [track, ...pool.filter(song => song.deezerId !== track.deezerId).slice(0, 2)]);
+  }
+  return soundtrack.map(track => track ? options.get(track.deezerId)! : []);
 }
 
 function firstShareStory(data: WrappedData): Chapter | null {

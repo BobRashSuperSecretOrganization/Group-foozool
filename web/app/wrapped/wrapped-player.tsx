@@ -22,7 +22,7 @@ import { GenreMix } from "./genre-mix";
 import { resumeBox } from "./figure/recovery";
 import { FigureCard, PersonalCard, GroupCard, Crowd, type Pose } from "./figure/card";
 import { RankingCard } from "./ranking-card";
-import { fadeOutDuration, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
+import { fadeOutDuration, hasPreview, NowPlaying, StoryAudio, type StoryAudioHandle } from "./story-audio";
 import { loadGroup, preloadStories, savingData } from "./preload";
 import { artworkFor, recapArtwork, storyPoster } from "./story-assets";
 import { PersonalLoading } from "./personal-loading";
@@ -130,7 +130,7 @@ function waitForTimeout(duration: number, signal: AbortSignal) {
 }
 
 function genrePreviews(songs?: GenreSong[]) {
-  return (songs ?? []).flatMap(song => song.deezerId ? [{ deezerId: song.deezerId, title: song.title }] : []);
+  return (songs ?? []).flatMap(song => hasPreview(song.deezerId) ? [{ deezerId: song.deezerId, title: song.title }] : []);
 }
 
 export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) {
@@ -536,7 +536,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       if (result.status === 'ok') {
         void preloadStories(result.wrapped, controller.signal);
         if (result.wrapped.figure && !savingData()) void import('./figure/stage').catch(() => {});
-        const previewId = createSoundtrack(result.wrapped, createStories(result.wrapped))[0]?.deezerId;
+        const previewId = createSoundtrack(result.wrapped, createStories(result.wrapped))[0]?.[0]?.deezerId;
         setOpeningPreviewId(previewId);
         const artwork = await preparePersonalRecap(preparationSignal);
         await waitForTimeout(personalLoadingMinimum - (performance.now() - startedAt), controller.signal);
@@ -740,11 +740,11 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   // The needle controls playback only on the wheel. Keep the story cursor for when we leave.
   const wheelTracks = useMemo(() => genreMix ? genrePreviews(data?.genres[genreIndex]?.topSongs) : undefined,
     [genreMix, data, genreIndex]);
-  const currentTrack = wheelTracks ? wheelTracks[0] ?? null : soundtrack[soundtrackIndex] ?? null;
+  const currentTracks = wheelTracks ?? soundtrack[soundtrackIndex];
   const nextGenre = genreMix && data ? (genreIndex + 1) % data.genres.length : 0;
   const nextTrackId = genreMix || lead?.leadsTo === "genres"
     ? genrePreviews(data?.genres[nextGenre]?.topSongs)[0]?.deezerId
-    : soundtrack.slice(soundtrackIndex + 1).find(track => track && track.deezerId !== currentTrack?.deezerId)?.deezerId;
+    : soundtrack.slice(soundtrackIndex + 1).find(tracks => tracks[0] && tracks !== currentTracks)?.[0].deezerId;
   const membership = result && 'membership' in result ? result.membership : null;
   const firstShare = result && 'firstShare' in result ? result.firstShare : null;
   const ranking = result && 'ranking' in result ? result.ranking : null;
@@ -830,7 +830,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       aria-label={data ? `${data.person.name}’s Wrapped` : pendingPerson ? 'Preparing your Wrapped' : 'Find your Compusic Wrapped'}
     >
       <StoryAudio key={data?.scope === 'group' ? 'group' : data?.person.id ?? pendingPerson?.id ?? (loading ? 'group' : undefined)}
-        track={currentTrack} wheelTracks={wheelTracks} nextTrackId={nextTrackId} ref={storyAudio}
+        tracks={currentTracks} nextTrackId={nextTrackId} ref={storyAudio}
         preparing={loading && !data} preloadId={pendingPerson ? openingPreviewId : undefined}
         storyId={genreMix ? `${storyId}/${genreIndex}` : storyId} suspended={entering || leaving}>
       {data && story ? <>

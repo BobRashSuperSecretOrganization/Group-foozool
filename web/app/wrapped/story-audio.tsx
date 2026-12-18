@@ -4,6 +4,12 @@ import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
 import ReplayRounded from "@mui/icons-material/ReplayRounded";
 
 export type StoryTrack = { deezerId: number; title: string };
+// This specific recording of Nothing Else Matters has no Deezer preview.
+// Keep the real ranking and artwork, but don't offer or preload a broken clip.
+export function hasPreview(id?: number): id is number {
+  return !!id && id !== 1483825282;
+}
+
 type PreviewStatus = 'loading' | 'playing';
 type ActivePreview = { id: number; status: PreviewStatus };
 type PreviewStart = 'automatic' | 'opening' | 'manual' | 'retry';
@@ -57,9 +63,8 @@ export type StoryAudioHandle = {
   playOpening: (id: number) => Promise<void>;
 };
 
-export function StoryAudio({ track, wheelTracks, nextTrackId, preloadId, preparing, storyId, suspended, children, ref }: {
-  track: StoryTrack | null;
-  wheelTracks?: StoryTrack[];
+export function StoryAudio({ tracks, nextTrackId, preloadId, preparing, storyId, suspended, children, ref }: {
+  tracks?: StoryTrack[];
   nextTrackId?: number;
   preloadId?: number;
   preparing: boolean;
@@ -79,13 +84,13 @@ export function StoryAudio({ track, wheelTracks, nextTrackId, preloadId, prepari
   const [paused, setPaused] = useState(false);
   const [override, setOverride] = useState<{ storyId?: string; track: StoryTrack }>();
   // A manual song choice only lasts until the next story or genre.
-  const [backup, setBackup] = useState<{ storyId?: string; track: StoryTrack }>();
-  useEffect(() => {
-    setOverride(undefined);
-    setBackup(undefined);
-  }, [storyId]);
+  const [backup, setBackup] = useState<{ tracks: StoryTrack[]; index: number }>();
+  useEffect(() => setOverride(undefined), [storyId]);
+  // Each block shares one list, so crossing a slide boundary keeps a working fallback.
+  useEffect(() => setBackup(undefined), [tracks]);
+  const index = backup && backup.tracks === tracks ? backup.index : 0;
   const manual = Boolean(override && override.storyId === storyId);
-  const selected = manual && override ? override.track : backup && backup.storyId === storyId ? backup.track : track;
+  const selected = manual && override ? override.track : tracks?.[index] ?? null;
   const selectedId = selected?.deezerId;
 
   const bindPlayer = useCallback((audio: HTMLAudioElement | null) => {
@@ -204,14 +209,11 @@ export function StoryAudio({ track, wheelTracks, nextTrackId, preloadId, prepari
     playOpening: id => start(id, 'opening'),
   }), [start]);
 
-  // The catalog can list a track whose audio is no longer available. After the
-  // normal retry, stay in this genre and try the next ranked preview.
+  // Only substitute automatic music. Explicit song choices keep their Retry control.
   useEffect(() => {
-    if (!wheelTracks || manual || paused || !failedId || failedId !== selectedId) return;
-    const index = wheelTracks.findIndex(song => song.deezerId === failedId);
-    const next = index >= 0 && wheelTracks.slice(index + 1).find(song => song.deezerId !== failedId);
-    if (next) setBackup({ storyId, track: next });
-  }, [wheelTracks, storyId, failedId, selectedId, manual, paused]);
+    if (!tracks || manual || paused || suspended || !failedId || failedId !== selectedId) return;
+    if (index + 1 < tracks.length) setBackup({ tracks, index: index + 1 });
+  }, [tracks, index, failedId, selectedId, manual, paused, suspended]);
 
   // Keep the buffered opening clip on the player as the loading screen becomes the first story.
   useEffect(() => {
@@ -284,6 +286,7 @@ export function PlayTrack({ id, title, children, pill = false }: {
   pill?: boolean;
 }) {
   const playback = useContext(Playback);
+  if (!hasPreview(id)) return children ?? null;
   const status = playback?.preview?.id === id ? playback.preview.status : 'idle';
   const loading = status === 'loading';
   const playing = status === 'playing';
