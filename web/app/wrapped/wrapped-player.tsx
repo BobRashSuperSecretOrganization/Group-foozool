@@ -855,7 +855,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
           filename={`compusic-${data.scope === 'group' ? 'group-' : ''}${story.id}.png`}
           artwork={result?.id === "crowd" ? <div className="cw-share-crowd"><div className="cg-poster-frame"><img className="cg-poster" src="/figures/crowd.webp" width={2500} height={1855} alt="All 420 Compusic figures standing together" /></div><ProjectImprint /></div> :
             <div className={`cw-share-artwork story-${chapterId}${lead ? " story-lead" : ""}`}>
-            {(personalFinale && currentPose) || groupFinale ? <div className="cg-sleeve" data-scene={groupFinale ? "Afterglow" : currentPose?.scene} /> :
+            {(personalFinale && currentPose) || groupFinale ? <div className="cg-sleeve" data-scene={groupFinale ? (data.crowd ? "Midnight" : "Afterglow") : currentPose?.scene} /> :
             <div className="liner-background">
               <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(artworkId)}")` }} />
             </div>}

@@ -274,20 +274,15 @@
 .cw-share-artwork .cg-vinyl, .cw-share-artwork .cg-vinyl::after { box-shadow: none; }
 .cw-share-artwork .cg-vinyl::after { border: .4cqi solid #ffefce; }
 
-/* Keep the landscape crowd portrait between the billing and the vinyl podium. */
+/* Midnight is exclusive to the group edition. The transparent ensemble overlaps
+   the record, whose center is 95.3cqi down from the top of the print. */
+[data-scene="Midnight"] { --night: #191335; --light: #f39dd3; --foil: #87f4e5; --paper: #fff1d2; }
+.cg-ticket[data-crowd] .cg-vinyl { border-color: #93fbee; }
+.cg-ticket[data-crowd] .cg-vinyl::after { background: #fc9abe; }
+.cg-ticket[data-crowd] .cg-billing { z-index: 2; }
+.cg-ensemble { width: 100%; height: auto; position: absolute; inset: 0 0 auto; z-index: 1; pointer-events: none; }
 .cg-ticket[data-group] { width: min(96%, max(230px, 49dvh), 466px); }
 .cw-share-artwork .cg-ticket[data-group] { width: 95%; }
 .cg-ticket[data-crowd] .cg-concert { height: 101cqi; }
-.cg-ticket-photo {
-  position: absolute;
-  top: 21cqi;
-  left: 5%;
-  width: 90%;
-  padding: 1cqi;
-  background: var(--paper);
-  border-radius: 3cqi;
-  box-shadow: 0 0 0 .45cqi var(--foil), 0 1.2cqi #21162e;
-}
-.cg-ticket-photo img { display: block; width: 100%; height: auto; border-radius: 2cqi; }
 .cg-ticket[data-group]:not([data-crowd]) .cg-concert { height: 64cqi; }
 .cg-ticket[data-group] .cg-stats b { font-size: 7.4cqi; }

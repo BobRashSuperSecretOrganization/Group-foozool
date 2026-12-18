@@ -50,7 +50,7 @@ export async function preloadStories(data: WrappedData, signal: AbortSignal, pha
   for (const url of backgrounds) images.set(url, false);
   for (const { photo } of creators) images.set(photo, false);
   for (const song of songs) art(song.artist, song.title, undefined, coverSource(song.deezerId));
-  if (data.crowd) images.set("/figures/crowd.webp", false);
+  if (data.crowd) for (const file of ["crowd", "midnight", "ensemble"]) images.set("/figures/" + file + ".webp", false);
 
   // Warm the opening and local art on the home page. Hold the long tail
   // (up to 48 genre covers) until the listener chooses the group story.

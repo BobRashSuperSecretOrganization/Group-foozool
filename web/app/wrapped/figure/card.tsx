@@ -212,10 +212,12 @@ function TicketCard({ data, pose, edit, share, onStyle }: {
   }, [origin, interactive]);
 
   return <article className="cg-finish">
-    <div className="cg-ticket" data-group={group || undefined} data-crowd={group && data.crowd || undefined} data-scene={scene} data-enter={interactive} style={{ "--cg-ink": color } as CSSProperties}>
+    <div className="cg-ticket" data-group={group || undefined} data-crowd={group && data.crowd || undefined} data-scene={group && data.crowd ? "Midnight" : scene} data-enter={interactive} style={{ "--cg-ink": color } as CSSProperties}>
       <div className="cg-foil">
         <div className="cg-print">
-          <Concert scene={scene} color={color} second={second} />
+          {group && data.crowd
+            ? <img className="cg-concert" src="/figures/midnight.webp" width="1800" height="1900" alt="" />
+            : <Concert scene={scene} color={color} second={second} />}
           <div className="cg-billing">
             <div>
               <Name dir="auto" style={{ fontSize: Math.min(9.4, 116 / name.length) + "cqi" }}>{name}</Name>
@@ -225,7 +227,7 @@ function TicketCard({ data, pose, edit, share, onStyle }: {
               <b>{data.membership.days.toLocaleString("en")}</b>Days
             </div>}
           </div>
-          {group && data.crowd && <div className="cg-ticket-photo"><img src="/figures/crowd.webp" width={2500} height={1855} alt="All 420 Compusic figures standing together" /></div>}
+          {group && data.crowd && <img className="cg-ensemble" src="/figures/ensemble.webp" width={2000} height={2160} alt="All 420 Compusic figures on the record stage" />}
           <div className="cg-podium">
             <div className="cg-vinyl" aria-hidden="true" />
             <div className="cg-stats">
