@@ -8,7 +8,7 @@ Compusic is the community we built it for. You can run the same project on your 
 
 [**Play Compusic Wrapped ↗**](https://compusic.vercel.app/wrapped) · [Try it locally](#try-it-locally) · [Build your own](#build-your-own-wrapped)
 
-[![Compusic Wrapped home screen with album covers orbiting the personal and group recap options](docs/compusic-wrapped.png)](https://compusic.vercel.app/wrapped)
+[![Compusic Wrapped home screen with album covers orbiting the personal and group recap options](docs/compusic-wrapped.webp)](https://compusic.vercel.app/wrapped)
 
 ## One chat, two ways to play
 
