@@ -21,6 +21,7 @@ type LeadStory = { id: string; leadsTo: string; beats: string[] };
 type Chapter = ResultStory & { beats?: string[] };
 
 export function storyTrack(data: WrappedData, chapter: string | undefined, genreIndex = 0): StoryTrack | null {
+  if (chapter === 'credits') return { title: 'Choral Chambers', deezerId: 3549763351 };
   if (chapter === 'genres') {
     const song = data.genres[genreIndex]?.topSongs?.find(track => track.deezerId);
     return song?.deezerId ? { title: song.title, deezerId: song.deezerId } : null;
@@ -32,7 +33,7 @@ export function storyTrack(data: WrappedData, chapter: string | undefined, genre
   }
   if (chapter === 'welcome' || chapter === 'shares' || chapter === 'artists') return opener ?? top ?? hit;
   if (chapter === 'hit' || chapter === 'received' || chapter === 'given') return hit ?? top ?? null;
-  if (chapter === 'twin' || chapter === 'standout' || chapter === 'persona' || chapter === 'recap' || chapter === 'credits') return closer ?? opener ?? top ?? hit;
+  if (chapter === 'twin' || chapter === 'standout' || chapter === 'persona' || chapter === 'recap') return closer ?? opener ?? top ?? hit;
   return top ?? hit;
 }
 
