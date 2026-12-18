@@ -73,7 +73,7 @@ function compareTracks(a: GenreSong, b: GenreSong) {
 
 // Released archives include competition ranks and already-truncated lists.
 // Normalize the available entries without rewriting the figure edition's archive.
-function rankWrapped(data: WrappedData) {
+function rankWrapped<T extends WrappedData>(data: T): T {
   data.artists?.sort((a, b) => b.count - a.count || compareNames(a.name, b.name))
     .forEach((artist, index) => { artist.rank = index + 1; });
   data.tracks?.sort(compareTracks).forEach((track, index) => { track.rank = index + 1; });
@@ -87,12 +87,12 @@ function rankWrapped(data: WrappedData) {
 
 // Listener numbers can be reassigned on a fresh archive build. Never attach
 // a previous edition's portraits to new people, even when counts match.
-async function readArchive() {
+async function loadArchive() {
   const raw = await readFile(path.join(process.cwd(), "data/runtime/wrapped-all-time.json"));
   const archive = JSON.parse(raw.toString("utf8")) as {
     people: (WrappedData & { username?: string })[]; group?: WrappedData; cutoff: string | null;
   };
-  if (createHash("sha256").update(raw).digest("hex") !== edition.sha256) return archive;
+  if (createHash("sha256").update(raw).digest("hex") !== edition.sha256) return prepareArchive(archive);
   const members: Record<string, WrappedData["figure"]> = edition.members;
   function portrait(person: WrappedPerson) {
     person.portrait = members[person.id]?.slot;
@@ -114,18 +114,42 @@ async function readArchive() {
     group.reactionLeaders?.receivers.forEach(portrait);
     if (group.firstShare?.sender) portrait(group.firstShare.sender);
   }
-  return archive;
+  return prepareArchive(archive);
+}
+
+function prepareArchive(archive: {
+  people: (WrappedData & { username?: string })[]; group?: WrappedData; cutoff: string | null;
+}) {
+  if (archive.group) rankWrapped(archive.group);
+  const people = archive.people.map(item => ({
+    item: rankWrapped(item),
+    name: normalize(item.person.name),
+    username: normalize(item.username ?? ""),
+  }));
+  return { ...archive, people, byId: new Map(people.map(person => [person.item.person.id, person])) };
+}
+
+// Deployments ship a fixed archive. Share the in-flight load across concurrent
+// requests, while development continues to pick up regenerated files.
+let archivePromise: ReturnType<typeof loadArchive> | undefined;
+function readArchive() {
+  if (process.env.NODE_ENV !== "production") return loadArchive();
+  return archivePromise ??= loadArchive().catch(error => {
+    archivePromise = undefined;
+    throw error;
+  });
 }
 
 export async function findWrapped(query: string, id?: string | null, search = false): Promise<WrappedResponse> {
   if (!id && !canSearchWrapped(query)) return { status: "not_found", message: wrappedSearchMinimumMessage };
-  const data = await readArchive();
   const value = normalize(query);
   if (!id && (!value || value.length > 100)) return { status: "not_found", message: "Enter your Telegram display name (up to 100 characters)." };
+  const data = await readArchive();
   const tokens = value.split(/\s+/);
   const byHandle = query.trimStart().startsWith("@");
-  const matches = data.people.map(item => ({ item, name: normalize(item.person.name), username: normalize(item.username ?? "") }))
-    .filter(({ item, name, username }) => id ? item.person.id === id : tokens.every(token => name.includes(token) || username.includes(token)))
+  const byId = id ? data.byId.get(id) : undefined;
+  const matches = (id ? (byId ? [byId] : []) : data.people
+    .filter(({ name, username }) => tokens.every(token => name.includes(token) || username.includes(token)))
     .sort((a, b) => {
       const rank = ({ name, username }: typeof a) => {
         if (byHandle && username === value) return 0;
@@ -134,7 +158,7 @@ export async function findWrapped(query: string, id?: string | null, search = fa
       };
       return rank(a) - rank(b) || Number(b.item.sharedCount > 0) - Number(a.item.sharedCount > 0)
         || a.item.person.name.localeCompare(b.item.person.name) || a.item.person.id.localeCompare(b.item.person.id);
-    }).map(({ item }) => item);
+    })).map(({ item }) => item);
   if (!matches.length) return { status: "not_found", message: "No matching members. Try part of your Telegram display name." };
   if (!id && (search || matches.length > 1)) return {
     status: "choose", total: matches.length,
@@ -144,13 +168,13 @@ export async function findWrapped(query: string, id?: string | null, search = fa
   if (!wrapped.sharedCount && !wrapped.membership && !wrapped.reactionPeople?.givenCount) return { status: "empty", person: wrapped.person, cutoff: data.cutoff, message: "No activity found for you in the music archive. Try another name." };
   if (!wrapped.sharedCount && data.group?.tracks?.length) {
     // Soundtrack-only fallback: keep the listener's share statistics and rankings personal.
-    wrapped.groupSoundtrack = data.group.tracks.sort(compareTracks).map(({ title, artist, deezerId }) => ({ title, artist, deezerId }));
+    wrapped.groupSoundtrack = data.group.tracks.map(({ title, artist, deezerId }) => ({ title, artist, deezerId }));
   }
-  return { status: "ok", wrapped: rankWrapped(wrapped) };
+  return { status: "ok", wrapped };
 }
 
 export async function findGroupWrapped(): Promise<WrappedResponse> {
   const data = await readArchive();
   if (!data.group) throw new Error('Group Wrapped artifact is missing');
-  return { status: "ok", wrapped: rankWrapped(data.group) };
+  return { status: "ok", wrapped: data.group };
 }

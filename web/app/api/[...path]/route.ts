@@ -7,13 +7,26 @@ type Json = Record<string, any>;
 
 const root = path.join(process.cwd(), "data", "runtime");
 
-async function load(file: string): Promise<Json> {
-  return JSON.parse(await readFile(path.join(root, file), "utf8")) as Json;
+const snapshots = new Map<string, Promise<Json>>();
+
+function load(file: string): Promise<Json> {
+  const read = () => readFile(path.join(root, file), "utf8").then(raw => JSON.parse(raw) as Json);
+  if (process.env.NODE_ENV !== "production") return read();
+  let pending = snapshots.get(file);
+  if (!pending) {
+    pending = read().catch(error => {
+      snapshots.delete(file);
+      throw error;
+    });
+    snapshots.set(file, pending);
+  }
+  return pending;
 }
 
 function numberParam(value: string | null, fallback: number) {
+  if (value === null || !value.trim()) return fallback;
   const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
+  return Number.isFinite(parsed) ? Math.trunc(parsed) : fallback;
 }
 
 function listResponse(data: Json, request: Request) {
@@ -67,13 +80,12 @@ export async function GET(
     const genre = url.searchParams.getAll("genre");
     const language = url.searchParams.getAll("language");
     const match = url.searchParams.get("catalog_match") ?? "all";
-    data.items = data.items.filter((item: Json) =>
+    const items = data.items.filter((item: Json) =>
       (!q || `${item.artists ?? ""} ${item.title ?? ""}`.toLocaleLowerCase().includes(q)) &&
       (!genre.length || genre.includes(item.genre)) &&
       (!language.length || language.includes(item.language) || language.includes(item.language_name)) &&
       (match === "all" || item.match_status === match));
-    data.total = data.items.length;
-    return Response.json(listResponse(data, request));
+    return Response.json(listResponse({ ...data, items, total: items.length }, request));
   }
   if (resource === "artists" && id) {
     const name = decodeURIComponent(id);
@@ -84,6 +96,7 @@ export async function GET(
   }
   if (resource === "people" || resource === "profiles") {
     if (id) {
+      if (!/^listener-\d{1,9}$/.test(id)) return Response.json({ detail: "Person not found" }, { status: 404 });
       try {
         return Response.json(await load(`people/${id}.json`));
       } catch {
@@ -104,7 +117,7 @@ export async function GET(
   if (resource === "insights" || resource === "analytics") {
     const slug = id ?? segments[2];
     const aliases: Record<string, string> = { consensus: "consensus", "taste-evolution": "taste-evolution", lifecycle: "lifecycle", influence: "influence", collaborations: "collaborations", diversity: "diversity" };
-    if (slug && aliases[slug]) return Response.json(await load(`analytics/${aliases[slug]}.json`));
+    if (slug && Object.hasOwn(aliases, slug)) return Response.json(await load(`analytics/${aliases[slug]}.json`));
   }
   return Response.json({ detail: "Not found" }, { status: 404 });
 }
