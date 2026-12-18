@@ -36,7 +36,8 @@ def add_hit_audio(route, opening_id):
     payload = response.json()
     for track in payload['wrapped']['tracks']:
         track.pop('deezerId', None)
-    payload['wrapped']['tracks'][0]['deezerId'] = opening_id
+    payload['wrapped']['tracks'][0]['deezerId'] = opening_id + 1000
+    payload['wrapped']['firstShare']['deezerId'] = opening_id
     payload['wrapped']['biggestHit']['deezerId'] = 100
     route.fulfill(response=response, json=payload)
 

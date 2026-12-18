@@ -23,18 +23,20 @@ type Chapter = ResultStory & { beats?: string[] };
 const personalCredits = { title: 'Choral Chambers', artist: 'Christopher Larkin', deezerId: 3549763351 };
 const groupCredits = { title: 'Outlaws From The West', artist: 'Woody Jackson', deezerId: 710015192 };
 const screensPerTrack = 5;
+const songKey = (song: { title: string; artist: string | null }) =>
+  `${song.artist?.trim().toLowerCase() ?? ''} / ${song.title.trim().toLowerCase()}`;
 
 export function createSoundtrack(data: WrappedData, stories: (LeadStory | ResultStory)[]): (StoryTrack | null)[] {
   const creditsTrack = data.scope === 'group' ? groupCredits : personalCredits;
-  const tracks: StoryTrack[] = [];
+  const tracks: (StoryTrack & { artist: string })[] = [];
   const ids = new Set([creditsTrack.deezerId]);
-  const names = new Set([`${creditsTrack.artist.toLowerCase()} / ${creditsTrack.title.toLowerCase()}`]);
+  const names = new Set([songKey(creditsTrack)]);
   const addTrack = (song: { title: string; artist: string; deezerId?: number }) => {
-    const name = `${song.artist.trim().toLowerCase()} / ${song.title.trim().toLowerCase()}`;
+    const name = songKey(song);
     if (!song.deezerId || ids.has(song.deezerId) || names.has(name)) return;
     ids.add(song.deezerId);
     names.add(name);
-    tracks.push({ title: song.title, deezerId: song.deezerId });
+    tracks.push({ title: song.title, artist: song.artist, deezerId: song.deezerId });
   };
   for (const song of data.tracks) addTrack(song);
   // When the overall ranking has no previews, use the highest-ranked genre songs or top hit.
@@ -43,6 +45,13 @@ export function createSoundtrack(data: WrappedData, stories: (LeadStory | Result
       ...(data.biggestHit ? [data.biggestHit] : [])];
     for (const song of alternatives.sort((a, b) => b.reactions - a.reactions)) addTrack(song);
   }
+
+  const first = data.firstShare;
+  const openingTrack = data.scope !== 'group' && first?.title && first.deezerId &&
+    first.deezerId !== creditsTrack.deezerId &&
+    songKey({ title: first.title, artist: first.artist }) !== songKey(creditsTrack)
+    ? { title: first.title, artist: first.artist ?? '', deezerId: first.deezerId }
+    : null;
 
   // Keep the question and its result together when distributing songs across chapters.
   const chapters: number[][] = [];
@@ -58,16 +67,25 @@ export function createSoundtrack(data: WrappedData, stories: (LeadStory | Result
     }
   });
   const screenCount = chapters.reduce((total, chapter) => total + chapter.length, 0);
-  const blocks = Math.min(5, tracks.length, chapters.length, Math.max(1, Math.ceil(screenCount / screensPerTrack)));
+  const firstShareChapter = openingTrack
+    ? chapters.findIndex(chapter => chapter.some(screen => stories[screen].id === 'first-share'))
+    : -1;
+  const blocks = Math.min(5, Math.max(tracks.length, openingTrack ? 1 : 0),
+    chapters.length - Math.max(0, firstShareChapter), Math.max(1, Math.ceil(screenCount / screensPerTrack)));
   if (!blocks) return soundtrack;
-  // Start with the lowest-ranked selected song and build toward the listener’s number one.
-  const orderedTracks = tracks.slice(0, blocks).reverse();
+  // Substitute the first shared song for the opening block, then build toward the top remaining song.
+  // If that song is already ranked, omit it from the later blocks.
+  const orderedTracks = openingTrack
+    ? [openingTrack, ...tracks.filter(track => track.deezerId !== openingTrack.deezerId &&
+      songKey(track) !== songKey(openingTrack))
+      .slice(0, blocks - 1).reverse()]
+    : tracks.slice(0, blocks).reverse();
   let block = 0;
   let assigned = 0;
   chapters.forEach((chapter, index) => {
     const target = (block + 1) * screenCount / blocks;
     // Pick the chapter boundary nearest the ideal screen count, leaving one chapter per remaining block.
-    if (index > 0 && block < blocks - 1 &&
+    if (index > 0 && (block > 0 || index > firstShareChapter) && block < blocks - 1 &&
       (chapters.length - index === blocks - block - 1 ||
         Math.abs(assigned - target) <= Math.abs(assigned + chapter.length - target))) block++;
     for (const screen of chapter) soundtrack[screen] = orderedTracks[block];
