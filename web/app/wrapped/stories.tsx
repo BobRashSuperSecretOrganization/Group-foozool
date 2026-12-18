@@ -38,7 +38,10 @@ export function createSoundtrack(data: WrappedData, stories: (LeadStory | Result
     names.add(name);
     tracks.push({ title: song.title, artist: song.artist, deezerId: song.deezerId });
   };
-  for (const song of data.tracks) addTrack(song);
+  const rankedSongs = data.scope !== 'group' && data.sharedCount === 0
+    ? data.groupSoundtrack ?? []
+    : data.tracks;
+  for (const song of rankedSongs) addTrack(song);
   // When the overall ranking has no previews, use the highest-ranked genre songs or top hit.
   if (!tracks.length) {
     const alternatives = [...data.genres.flatMap(genre => genre.topSongs ?? []),

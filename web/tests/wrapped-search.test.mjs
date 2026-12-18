@@ -12,9 +12,13 @@ test('member search normalizes names, preserves ambiguity and requires selection
   const person = (id, name, sharedCount = 1) => ({ person: { id, name }, sharedCount, cutoff: '2026-11-10' });
   const people = [person('a', 'Kiyarash NF'), person('b', '𝙰𝙼𝙸𝚁'), person('c', 'علی کیارش'), person('d', 'José • Music'), person('e', 'Kiyarash NF', 0), person('f', 'Amir H'), ...Array.from({ length: 25 }, (_, i) => person(`other-${i}`, `Other Member ${i}`))];
   people.push({ ...person('g', 'Parsa'), username: 'Example_Handle' }, person('h', 'Parsa'));
+  people.push({ ...person('listener', 'Quiet Listener', 0), membership: { date: '2025-01-01' }, tracks: [] });
+  const group = { tracks: [
+    { title: 'Group Song', artist: 'Group Artist', deezerId: 123, count: 10, reactions: 20, rank: 1 },
+  ] };
   try {
     await mkdir(path.join(directory, 'data/runtime'), { recursive: true });
-    await writeFile(path.join(directory, 'data/runtime/wrapped-all-time.json'), JSON.stringify({ people, cutoff: '2026-11-10' }));
+    await writeFile(path.join(directory, 'data/runtime/wrapped-all-time.json'), JSON.stringify({ people, group, cutoff: '2026-11-10' }));
     process.chdir(directory);
     assert.equal(normalize('  @𝙰𝙈𝙄𝙍✨ '), 'amir');
     assert.equal(normalize('عَلِي كيارش'), normalize('علی کیارش'));
@@ -36,7 +40,13 @@ test('member search normalizes names, preserves ambiguity and requires selection
     assert.equal(duplicate.status, 'choose');
     assert.deepEqual(duplicate.candidates.map(p => p.id), ['a', 'e']);
     assert.equal(duplicate.candidates[1].sharedCount, 0);
-    assert.equal((await findWrapped('', 'a')).status, 'ok');
+    const sharer = await findWrapped('', 'a');
+    assert.equal(sharer.status, 'ok');
+    assert.equal(sharer.wrapped.groupSoundtrack, undefined);
+    const listener = await findWrapped('', 'listener');
+    assert.equal(listener.status, 'ok');
+    assert.deepEqual(listener.wrapped.tracks, []);
+    assert.deepEqual(listener.wrapped.groupSoundtrack, [{ title: 'Group Song', artist: 'Group Artist', deezerId: 123 }]);
     assert.equal((await findWrapped('', 'e')).status, 'empty');
     assert.equal((await findWrapped('', 'missing')).status, 'not_found');
     assert.equal((await findWrapped('unmatched')).status, 'not_found');

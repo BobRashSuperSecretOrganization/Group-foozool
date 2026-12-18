@@ -25,6 +25,7 @@ export type WrappedData = {
   genreCoverage: number;
   classifiedShares: number;
   tracks: (GenreSong & { rank: number; coverUrl?: string | null })[];
+  groupSoundtrack?: Pick<GenreSong, "title" | "artist" | "deezerId">[];
   biggestHit: { genre?: string; title: string; artist: string; reactions: number; month: string; tied: boolean; coverUrl?: string | null; deezerId?: number } | null;
   hitMerged: boolean;
   chapters: { start: string; end: string; artist: string; count: number }[];
@@ -111,6 +112,10 @@ export async function findWrapped(query: string, id?: string | null, search = fa
   };
   const { username: _username, ...wrapped } = matches[0];
   if (!wrapped.sharedCount && !wrapped.membership && !wrapped.reactionPeople?.givenCount) return { status: "empty", person: wrapped.person, cutoff: data.cutoff, message: "No activity found for you in the music archive. Try another name." };
+  if (!wrapped.sharedCount && data.group?.tracks?.length) {
+    // Soundtrack-only fallback: keep the listener's share statistics and rankings personal.
+    wrapped.groupSoundtrack = data.group.tracks.map(({ title, artist, deezerId }) => ({ title, artist, deezerId }));
+  }
   return { status: "ok", wrapped };
 }
 
