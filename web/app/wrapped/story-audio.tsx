@@ -41,6 +41,7 @@ function fadeVolume(audio: HTMLAudioElement, volume: number, duration: number, c
 
 const Playback = createContext<{
   paused: boolean;
+  manual: boolean;
   track: StoryTrack | null;
   preview: ActivePreview | null;
   failedId: number | null;
@@ -78,7 +79,8 @@ export function StoryAudio({ track, nextTrackId, preloadId, preparing, storyId, 
   const [override, setOverride] = useState<{ storyId?: string; track: StoryTrack }>();
   // A manual song choice only lasts until the next story or genre.
   useEffect(() => setOverride(undefined), [storyId]);
-  const selected = override && override.storyId === storyId ? override.track : track;
+  const manual = Boolean(override && override.storyId === storyId);
+  const selected = manual && override ? override.track : track;
   const selectedId = selected?.deezerId;
 
   const bindPlayer = useCallback((audio: HTMLAudioElement | null) => {
@@ -233,7 +235,7 @@ export function StoryAudio({ track, nextTrackId, preloadId, preparing, storyId, 
     void start(chosen.deezerId, failedId === chosen.deezerId ? 'retry' : 'manual');
   }
 
-  return <Playback.Provider value={{ track: selected, paused, preview, failedId, toggle }}>
+  return <Playback.Provider value={{ track: selected, paused, manual, preview, failedId, toggle }}>
     {children}
     {(preparing || storyId || preloadId) && <audio hidden loop preload="auto" ref={bindPlayer}
       onPause={event => {

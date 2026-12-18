@@ -20,21 +20,58 @@ type ResultStory = { id: string; share: string } & (StoryContent | { membership:
 type LeadStory = { id: string; leadsTo: string; beats: string[] };
 type Chapter = ResultStory & { beats?: string[] };
 
-export function storyTrack(data: WrappedData, chapter: string | undefined, genreIndex = 0): StoryTrack | null {
-  if (chapter === 'credits') return { title: 'Choral Chambers', deezerId: 3549763351 };
-  if (chapter === 'genres') {
-    const song = data.genres[genreIndex]?.topSongs?.find(track => track.deezerId);
-    return song?.deezerId ? { title: song.title, deezerId: song.deezerId } : null;
+const creditsTrack: StoryTrack = { title: 'Choral Chambers', deezerId: 3549763351 };
+const screensPerTrack = 5;
+
+export function createSoundtrack(data: WrappedData, stories: (LeadStory | ResultStory)[]): (StoryTrack | null)[] {
+  const tracks: StoryTrack[] = [];
+  const ids = new Set([creditsTrack.deezerId]);
+  const names = new Set(["christopher larkin / choral chambers"]);
+  const addTrack = (song: { title: string; artist: string; deezerId?: number }) => {
+    const name = `${song.artist.trim().toLowerCase()} / ${song.title.trim().toLowerCase()}`;
+    if (!song.deezerId || ids.has(song.deezerId) || names.has(name)) return;
+    ids.add(song.deezerId);
+    names.add(name);
+    tracks.push({ title: song.title, deezerId: song.deezerId });
+  };
+  for (const song of data.tracks) addTrack(song);
+  // When the overall ranking has no previews, use the highest-ranked genre songs or top hit.
+  if (!tracks.length) {
+    const alternatives = [...data.genres.flatMap(genre => genre.topSongs ?? []),
+      ...(data.biggestHit ? [data.biggestHit] : [])];
+    for (const song of alternatives.sort((a, b) => b.reactions - a.reactions)) addTrack(song);
   }
-  const [top, opener, closer] = data.tracks.filter((track): track is WrappedData['tracks'][number] & StoryTrack => Boolean(track.deezerId));
-  const hit = data.biggestHit?.deezerId ? { title: data.biggestHit.title, deezerId: data.biggestHit.deezerId } : null;
-  if (chapter === 'first-share' && data.firstShare?.deezerId && data.firstShare.title) {
-    return { title: data.firstShare.title, deezerId: data.firstShare.deezerId };
-  }
-  if (chapter === 'welcome' || chapter === 'shares' || chapter === 'artists') return opener ?? top ?? hit;
-  if (chapter === 'hit' || chapter === 'received' || chapter === 'given') return hit ?? top ?? null;
-  if (chapter === 'twin' || chapter === 'standout' || chapter === 'persona' || chapter === 'recap') return closer ?? opener ?? top ?? hit;
-  return top ?? hit;
+
+  // Keep the question and its result together when distributing songs across chapters.
+  const chapters: number[][] = [];
+  const soundtrack: (StoryTrack | null)[] = stories.map(() => null);
+  stories.forEach((story, index) => {
+    const previous = stories[index - 1];
+    if (story.id === 'credits') {
+      soundtrack[index] = creditsTrack;
+    } else if (previous && 'leadsTo' in previous && previous.leadsTo === story.id) {
+      chapters[chapters.length - 1].push(index);
+    } else {
+      chapters.push([index]);
+    }
+  });
+  const screenCount = chapters.reduce((total, chapter) => total + chapter.length, 0);
+  const blocks = Math.min(5, tracks.length, chapters.length, Math.max(1, Math.ceil(screenCount / screensPerTrack)));
+  if (!blocks) return soundtrack;
+  // Start with the lowest-ranked selected song and build toward the listener’s number one.
+  const orderedTracks = tracks.slice(0, blocks).reverse();
+  let block = 0;
+  let assigned = 0;
+  chapters.forEach((chapter, index) => {
+    const target = (block + 1) * screenCount / blocks;
+    // Pick the chapter boundary nearest the ideal screen count, leaving one chapter per remaining block.
+    if (index > 0 && block < blocks - 1 &&
+      (chapters.length - index === blocks - block - 1 ||
+        Math.abs(assigned - target) <= Math.abs(assigned + chapter.length - target))) block++;
+    for (const screen of chapter) soundtrack[screen] = orderedTracks[block];
+    assigned += chapter.length;
+  });
+  return soundtrack;
 }
 
 function firstShareStory(data: WrappedData): Chapter | null {

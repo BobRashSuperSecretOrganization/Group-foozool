@@ -63,9 +63,7 @@ export function GenreMix({ data, animate, index, onChange }: {
   const trackRows = Math.max(0, ...slices.map(slice => slice.topSongs?.length ?? 0));
   const reactionChars = Math.max(1, ...slices.flatMap(slice =>
     (slice.topSongs ?? []).map(song => format(song.reactions).length)));
-  const firstPreview = active.topSongs?.find(song => song.deezerId);
-  const rotating = animate && !held && slices.length > 1 && !playback?.paused
-    && playback?.track?.deezerId === firstPreview?.deezerId;
+  const rotating = animate && !held && slices.length > 1 && !playback?.paused && !playback?.manual;
 
   function select(next: number, from = rotation) {
     const target = (next + slices.length) % slices.length;

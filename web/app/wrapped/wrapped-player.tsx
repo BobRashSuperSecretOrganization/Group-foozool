@@ -14,7 +14,7 @@ import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import BlurText from "../../components/BlurText";
 import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
 import { canSearchWrapped, wrappedSearchMinimumMessage } from "../../lib/wrapped-search.mjs";
-import { createStories, storyTrack } from "./stories";
+import { createStories, createSoundtrack } from "./stories";
 import { MembershipCard } from "./membership-card";
 import { FirstShareCard } from "./first-share-card";
 import { GenreMix } from "./genre-mix";
@@ -523,7 +523,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       if (result.status === 'ok') {
         void preloadStories(result.wrapped, controller.signal);
         if (result.wrapped.figure && !savingData()) void import('./figure/stage').catch(() => {});
-        const previewId = storyTrack(result.wrapped, 'welcome')?.deezerId;
+        const previewId = createSoundtrack(result.wrapped, createStories(result.wrapped))[0]?.deezerId;
         setOpeningPreviewId(previewId);
         const artwork = await preparePersonalRecap(preparationSignal);
         await waitForTimeout(personalLoadingMinimum - (performance.now() - startedAt), controller.signal);
@@ -716,20 +716,17 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const result = story && "share" in story ? story : null;
   const chapterId = lead?.leadsTo ?? result?.id;
   const genreMix = result && 'genreMix' in result;
-  const currentTrack = data ? storyTrack(data, chapterId, genreMix ? genreIndex : 0) : null;
-  let nextTrackId: number | undefined;
-  if (data && genreMix && data.genres.length > 1) {
-    nextTrackId = storyTrack(data, 'genres', (genreIndex + 1) % data.genres.length)?.deezerId;
-  } else if (data) {
-    for (let index = step - progressStart + 1; index < progressStories.length; index++) {
-      const upcoming = progressStories[index];
-      const upcomingTrack = storyTrack(data, 'leadsTo' in upcoming ? upcoming.leadsTo : upcoming.id);
-      if (upcomingTrack && upcomingTrack.deezerId !== currentTrack?.deezerId) {
-        nextTrackId = upcomingTrack.deezerId;
-        break;
-      }
-    }
-  }
+  const soundtrack = useMemo(() => data ? createSoundtrack(data, progressStories) : [], [data, progressStories]);
+  const soundtrackCursor = useRef<{ plan: typeof soundtrack; index: number } | null>(null);
+  const soundtrackIndex = Math.max(step - progressStart, soundtrackCursor.current?.plan === soundtrack
+    ? soundtrackCursor.current.index : 0);
+  useLayoutEffect(() => {
+    // Browsing backward must not restart a song from an earlier block.
+    soundtrackCursor.current = { plan: soundtrack, index: soundtrackIndex };
+  }, [soundtrack, soundtrackIndex]);
+  const currentTrack = soundtrack[soundtrackIndex] ?? null;
+  const nextTrackId = soundtrack.slice(soundtrackIndex + 1)
+    .find(track => track && track.deezerId !== currentTrack?.deezerId)?.deezerId;
   const membership = result && 'membership' in result ? result.membership : null;
   const firstShare = result && 'firstShare' in result ? result.firstShare : null;
   const ranking = result && 'ranking' in result ? result.ranking : null;
@@ -815,7 +812,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       <StoryAudio key={data?.scope === 'group' ? 'group' : data?.person.id ?? pendingPerson?.id ?? (loading ? 'group' : undefined)}
         track={currentTrack} nextTrackId={nextTrackId} ref={storyAudio}
         preparing={loading && !data} preloadId={pendingPerson ? openingPreviewId : undefined}
-        storyId={genreMix ? `${storyId}/${genreIndex}` : storyId} suspended={entering || leaving}>
+        storyId={storyId} suspended={entering || leaving}>
       {data && story ? <>
         <div className="liner-background" data-background={story.id} data-leaving={leaving} aria-hidden="true">
           <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(artworkId)}")` }} />

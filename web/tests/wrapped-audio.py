@@ -27,6 +27,7 @@ def add_audio(route):
     for index, track in enumerate(payload['wrapped']['tracks'][:3]):
         track['deezerId'] = 100 + index
     payload['wrapped']['tracks'][3].pop('deezerId', None)
+    payload['wrapped']['tracks'][4]['deezerId'] = 105
     route.fulfill(response=response, json=payload)
 
 
@@ -79,7 +80,7 @@ with sync_playwright() as playwright:
       }, true);""")
     page.route('**/api/wrapped?group=1', add_audio)
     page.route('**/api/wrapped/preview?id=*', lambda route: route.fulfill(
-        status=404 if route.request.url.endswith('id=102') else 200,
+        status=404 if route.request.resource_type == 'fetch' or route.request.url.endswith('id=102') else 200,
         body=buffer.getvalue(), content_type='audio/wav',
     ))
     page.goto(f'{url}/wrapped', wait_until='networkidle')
@@ -96,12 +97,13 @@ with sync_playwright() as playwright:
     stories.nth(2).click()
     assert opening_player.evaluate('audio => audio === document.querySelector("audio")')
     assert player.evaluate('audio => audio.currentTime') >= opening_time
-    expect(player).to_have_attribute('src', '/api/wrapped/preview?id=101')
+    expect(player).to_have_attribute('src', '/api/wrapped/preview?id=105')
 
     pill.click()
     stories.nth(9).click()
     expect(page.get_by_role('heading', name='Our top songs.')).to_be_visible()
-    expect(pill).to_have_text(data['group']['tracks'][0]['title'])
+    planned_song = pill.inner_text()
+    assert planned_song in [track['title'] for track in data['group']['tracks']]
     expect(pill).to_have_accessible_name(re.compile(r'^Play preview'))
     page.wait_for_function("document.querySelector('audio').paused")
     for width in (1440, 521, 320):
@@ -136,6 +138,7 @@ with sync_playwright() as playwright:
 
     pending = hold_preview(page, 101, second.click)
     expect(second).to_have_attribute('aria-busy', 'true')
+    expect(second.locator('.cw-play-spinner')).to_be_visible()
     second.click()
     expect(second).to_have_accessible_name(re.compile(r'^Play '))
     assert player.get_attribute('src') is None
@@ -164,6 +167,9 @@ with sync_playwright() as playwright:
     expect(pill).to_have_attribute('aria-busy', 'true')
     pending[0].fulfill(body=buffer.getvalue(), content_type='audio/wav')
     expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    # The catalog has recovered, including future automatic prefetches.
+    page.route('**/api/wrapped/preview?id=102*', lambda route: route.fulfill(
+        body=buffer.getvalue(), content_type='audio/wav'))
     first.click()
     page.wait_for_function("document.querySelector('audio').currentTime > .1")
     stories.nth(5).click()
@@ -182,7 +188,9 @@ with sync_playwright() as playwright:
     wheel = page.locator('.mix-record')
     expect(wheel).to_be_visible()
     expect(page.locator('.mix-slice')).to_have_count(len(genres))
-    expect(pill).to_have_accessible_name('Pause preview of ' + genres[0]['topSongs'][0]['title'])
+    wheel_song = pill.inner_text()
+    assert wheel_song in [track['title'] for track in data['group']['tracks']]
+    expect(pill).to_have_accessible_name(re.compile(r'^(Pause|Retry) preview'))
     assert page.locator('.mix-tracks').evaluate('''element =>
         element.dispatchEvent(new WheelEvent('wheel', {deltaY: 210, bubbles: true, cancelable: true}))
     ''')
@@ -208,7 +216,7 @@ with sync_playwright() as playwright:
         }
     }''')
     expect(page.locator('.mix-result h1')).to_have_text(genres[1]['name'])
-    expect(pill).to_have_accessible_name('Pause preview of ' + genres[1]['topSongs'][0]['title'])
+    expect(pill).to_have_text(wheel_song)
     assert opening_player.evaluate('audio => audio === document.querySelector("audio")')
     pill.click()
     wheel.press('ArrowUp')
@@ -231,7 +239,7 @@ with sync_playwright() as playwright:
     expect(heading).to_have_text(genres[1]['name'])
     wheel.press('ArrowUp')
     wheel.blur()
-    expect(pill).to_have_accessible_name('Play preview of ' + genres[0]['topSongs'][0]['title'])
+    expect(pill).to_have_text(wheel_song)
     page.keyboard.press('ArrowRight')
     expect(page.locator('.liner-lead-month')).to_be_visible()
 
@@ -325,9 +333,31 @@ with sync_playwright() as playwright:
     page.emulate_media(reduced_motion='reduce')
     page.keyboard.press('Escape')
     page.get_by_role('link', name='Compusic home').click()
+    # Allow speculative prefetches for the complete automatic soundtrack check.
+    page.route('**/api/wrapped/preview?id=*', lambda route: route.fulfill(
+        body=buffer.getvalue(), content_type='audio/wav'))
     page.get_by_role('button', name='Compusic’s Wrapped').click()
     expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
-    expect(player).to_have_attribute('src', '/api/wrapped/preview?id=101')
+    expect(player).to_have_attribute('src', '/api/wrapped/preview?id=105')
+    played = []
+    previous_title = None
+    for step in range(stories.count()):
+        stories.nth(step).click()
+        expect(stories.nth(step)).to_have_attribute('aria-current', 'step')
+        expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+        title = pill.inner_text()
+        if title != previous_title:
+            assert title not in played, (title, played)
+            played.append(title)
+            previous_title = title
+        if page.locator('.liner-layout').get_attribute('class').split()[-1].startswith('liner-lead-'):
+            lead_title = title
+            stories.nth(step + 1).click()
+            expect(pill).to_have_text(lead_title)
+    assert played[-1] == 'Choral Chambers'
+    assert played[:-1] == [data['group']['tracks'][index]['title'] for index in (4, 2, 1, 0)]
+    stories.first.click()
+    expect(pill).to_have_text('Choral Chambers')
     browser.close()
 
 print('Passed soundtrack fades, autoplay, continuous chapters, pill controls, loading, switching, errors, and cleanup.')
