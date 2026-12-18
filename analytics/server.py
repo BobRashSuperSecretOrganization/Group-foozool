@@ -30,6 +30,10 @@ def init():
     with closing(connect()) as db:
         db.executescript("""
         PRAGMA journal_mode=WAL;
+        CREATE TABLE IF NOT EXISTS recap_counts (
+          day TEXT, edition TEXT, subject TEXT, count INTEGER NOT NULL,
+          PRIMARY KEY(day,edition,subject)
+        ) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS visits (
           id TEXT PRIMARY KEY, started INTEGER, device TEXT
         ) WITHOUT ROWID;
@@ -50,8 +54,20 @@ def require(test):
         raise ValueError("invalid event")
 
 
+def tehran_day(timestamp):
+    return time.strftime("%Y-%m-%d", time.gmtime(timestamp + 12600))
+
+
 def ingest(db, body, labels, now):
     require(isinstance(body, dict))
+    if body["kind"] == "count":
+        require(set(body) == {"kind", "edition", "subject"})
+        edition, subject = body["edition"], body["subject"]
+        require(isinstance(edition, str) and isinstance(subject, str) and subject in labels.get(edition, {}))
+        db.execute("""INSERT INTO recap_counts VALUES(?,?,?,1)
+            ON CONFLICT(day,edition,subject) DO UPDATE SET count=count+1""",
+            (tehran_day(now), edition, subject))
+        return
     key, device = body["id"], body["device"]
     require(isinstance(key, str) and re.fullmatch("[a-f0-9]{32}", key))
     require(device in ("mobile", "desktop"))
@@ -89,12 +105,16 @@ def ingest(db, body, labels, now):
 
 
 def summary(db, labels, days, selection, now):
-    start = now - days*86400 if days else 0
+    # Align all sources to the same Tehran calendar days as the chart.
+    midnight = now - (now + 12600) % 86400
+    start = midnight - (days - 1)*86400 if days else 0
+    counts = db.execute("SELECT * FROM recap_counts WHERE day>=?", (tehran_day(start),)).fetchall()
     every = db.execute("SELECT * FROM plays WHERE started>=? ORDER BY started", (start,)).fetchall()
     visits = db.execute("SELECT count(*) FROM visits WHERE started>=?", (start,)).fetchone()[0]
-    plays = [p for p in every if selection == "all" or
-             (selection == "personal" and p["subject"] != "group") or
-             selection in (p["subject"], p["edition"]+"/"+p["subject"])]
+    def selected(p):
+        return (selection == "all" or (selection == "personal" and p["subject"] != "group")
+                or selection in (p["subject"], p["edition"]+"/"+p["subject"]))
+    plays = [p for p in every if selected(p)]
     by_id = {p["id"]: {} for p in plays}
     for v in db.execute("""SELECT v.* FROM views v JOIN plays p ON p.id=v.play
                            WHERE p.started>=?""", (start,)):
@@ -104,16 +124,25 @@ def summary(db, labels, days, selection, now):
         for i, value in enumerate((v["ms"], 1, v["opens"], v["saves"])):
             item[i] += value
     def counters():
-        return dict(plays=0, done=0, ms=0, opens=0, saves=0, mobile=0, group=0)
+        return dict(plays=0, measured=0, done=0, ms=0, opens=0, saves=0, mobile=0, group=0)
     total, targets, slides, daily = counters(), {}, {}, {}
-    for p in plays:
-        screens = by_id[p["id"]]
+    def buckets(p, day):
         key = p["edition"]+"/"+p["subject"]
         name = labels.get(p["edition"], {}).get(p["subject"], p["subject"])
         person = targets.setdefault(key, dict(key=key, name=name, **counters()))
-        day = time.strftime("%Y-%m-%d", time.gmtime(p["started"]+12600))
-        for bucket in (total, person, daily.setdefault(day, counters())):
+        return total, person, daily.setdefault(day, counters())
+
+    for p in counts:
+        if selected(p):
+            for bucket in buckets(p, p["day"]):
+                bucket["plays"] += p["count"]
+                if p["subject"] == "group":
+                    bucket["group"] += p["count"]
+    for p in plays:
+        screens = by_id[p["id"]]
+        for bucket in buckets(p, tehran_day(p["started"])):
             bucket["plays"] += 1
+            bucket["measured"] += 1
             bucket["done"] += "recap" in screens
             bucket["mobile"] += p["device"] == "mobile"
             bucket["group"] += p["subject"] == "group"
@@ -138,7 +167,7 @@ def summary(db, labels, days, selection, now):
         s["median"] = statistics.median(times) if times else 0
         s["mean"] = sum(times)/max(1, len(times))
     choices = sorted({(p["edition"]+"/"+p["subject"],labels.get(p["edition"],{}).get(p["subject"],p["subject"]))
-                      for p in every if p["subject"] != "group"}, key=lambda x:x[1].casefold())
+                      for p in every + counts if p["subject"] != "group"}, key=lambda x:x[1].casefold())
     return dict(visits=visits, total=total, choices=choices, days=daily, subjects=sorted(
         targets.values(), key=lambda x:-x["plays"]), slides=list(slides.values()),
         disk=shutil.disk_usage(STATE).free//1048576)

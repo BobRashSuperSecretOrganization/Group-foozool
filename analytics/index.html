@@ -21,13 +21,13 @@ td a{color:#ffcae3;cursor:pointer}a:hover{text-decoration:underline}
 @media(max-width:820px){.cards{grid-template-columns:1fr 1fr}nav{margin-top:15px}.filters{gap:6px}article,.panel{padding:14px}#subject{max-width:53vw}#status{font-size:11px}header{gap:7px}header strong{font-size:18px}header i{width:26px;height:26px}}
 </style></head>
 <body><main><header><i></i><strong>Compusic</strong><span class="caption"> / Analytics</span><small id="status" aria-live="polite">Connecting…</small><button id="refresh" aria-label="Refresh data">↻</button></header>
-<div class="row"><h1>Wrapped analytics</h1><div class="filters"><select id="subject" aria-label="Recap"><option value="all">All recaps</option><option value="group">Group only</option><option value="personal">Personal only</option></select><select id="range" aria-label="Date range"><option value="1">24 hours</option><option selected value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="0">All time</option></select></div></div>
+<div class="row"><h1>Wrapped analytics</h1><div class="filters"><select id="subject" aria-label="Recap"><option value="all">All recaps</option><option value="group">Group only</option><option value="personal">Personal only</option></select><select id="range" aria-label="Date range"><option value="1">Today</option><option selected value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="0">All time</option></select></div></div>
 <nav><button aria-pressed="true">Overview</button><button aria-pressed="false">Recaps</button><button aria-pressed="false">Slides</button></nav>
 <div id="cards" class="cards"></div>
-<section id="trend" class="panel"><div class="row"><h2>Plays by day</h2><div class="caption"><span style="color:#fab6d7">● Started</span>　<span style="color:#80e7c7">● Reached final card</span></div></div><div id="plot"></div><div id="dates" class="row caption"></div></section>
+<section id="trend" class="panel"><div class="row"><h2>Plays by day</h2><div class="caption"><span style="color:#fab6d7">● Started</span>　<span style="color:#80e7c7">● Reached final card (measured)</span></div></div><div id="plot"></div><div id="dates" class="row caption"></div></section>
 <section class="panel" id="results"><div class="row"><h2 id="heading"></h2><input id="search" type="search" placeholder="Find a recap" aria-label="Find a recap"><label id="intro"><input id="leads" type="checkbox"> Show intro slides</label></div><p id="hint"></p><div class="scroll" id="table"></div></section>
 <section class="panel" id="more"></section>
-<footer>Visits count active browser sessions across the site. One visit can include several plays. Recap names describe the story viewed, never the viewer. Active time excludes hidden tabs, sharing overlays and long idle periods. Times use Tehran dates. <span id="warn"></span></footer>
+<footer>Plays include anonymous recap counts. Visits, slide timing, completion and engagement use only measured sessions. One visit can include several plays. Recap names describe the story viewed, never the viewer. Active time excludes hidden tabs, sharing overlays and long idle periods. Times use Tehran dates. <span id="warn"></span></footer>
 </main><script>
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString("en"),pct=(a,b)=>b?Math.round(a*100/b)+"%":"—",dur=ms=>ms>=60000?Math.floor(ms/60000)+"m "+Math.floor(ms%60000/1000)+"s":(ms/1000).toFixed(1)+"s";
 const safe=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -39,9 +39,9 @@ const searchName=value=>value.normalize("NFKC").toLowerCase().trim();
 function render(){
  if(!data)return;
  const {total:t,visits}=data;
- $('cards').innerHTML=card('Visits',fmt(visits),'Site-wide sessions')+card('Plays',fmt(t.plays),fmt(t.group)+' group · '+fmt(t.plays-t.group)+' personal')+card('Completion',pct(t.done,t.plays),fmt(t.done)+' reached final card')+card('Avg. active time',t.plays?dur(t.ms/t.plays):'—','Per play');
+ $('cards').innerHTML=card('Visits',fmt(visits),'Measured sessions')+card('Plays',fmt(t.plays),fmt(t.group)+' group · '+fmt(t.plays-t.group)+' personal')+card('Completion',pct(t.done,t.measured),fmt(t.done)+' of '+fmt(t.measured)+' measured plays')+card('Avg. active time',t.measured?dur(t.ms/t.measured):'—','Per measured play');
  $('trend').hidden=tab!==0;$('more').hidden=tab!==0;$('search').hidden=tab!==1;$('intro').hidden=tab!==2;
- $('more').innerHTML='<h2>Engagement</h2><p>'+fmt(t.opens)+' share sheet opens　·　'+fmt(t.saves)+' downloads requested or successful native shares　·　'+pct(t.mobile,t.plays)+' mobile plays</p>';
+ $('more').innerHTML='<h2>Engagement</h2><p>'+fmt(t.opens)+' share sheet opens　·　'+fmt(t.saves)+' downloads requested or successful native shares　·　'+pct(t.mobile,t.measured)+' mobile among measured plays</p>';
  const days=Object.keys(data.days),max=Math.max(1,...Object.values(data.days).map(x=>x.plays)),d=new Date(Date.now()+12600000);
  let bars=[],start;
  for(let i=0;i<Math.min(90,Number($('range').value)||90);i++){
@@ -51,7 +51,7 @@ function render(){
  $('plot').innerHTML=bars.join('');$('dates').innerHTML='<span>'+start+'</span><span>Peak '+fmt(max===1&&!t.plays?0:max)+' plays · Up to 90 days</span><span>Today</span>';
  const slides=tab===2;
  $('heading').textContent=['Most viewed recaps','Recap performance','Slide retention'][tab];
- $('hint').textContent=slides?'Reach counts eligible plays only. Replays count plays with a return visit. Exits exclude completed plays and the last 30 minutes.':'Select a recap to explore its slides. A play starts on the first visible slide.';
+ $('hint').textContent=slides?'Reach counts eligible plays only. Replays count plays with a return visit. Exits exclude completed plays and the last 30 minutes.':'Select a recap to explore its slides. Plays include anonymous opens. Only measured plays have slide details.';
  let rows=[],head;
  if(slides){
  head=['Slide','Seen','Eligible','Reach','Median','Average','Replays','Exits','Opens','Saves'];
@@ -60,13 +60,13 @@ function render(){
  rows.push([safe(label(s.name)),s.reached,s.eligible,'<span class="track"><i style="width:'+pct(s.reached,s.eligible)+'"></i></span>'+pct(s.reached,s.eligible),s.reached?dur(s.median):'—',s.reached?dur(s.mean):'—',s.replays,s.exits,s.opens,s.saves])
  }
  }else{
- head=['Recap','Plays','Completed','Completion','Avg. time','Opens','Saves'];
+ head=['Recap','Plays','Measured','Completed','Completion','Avg. time','Opens','Saves'];
  for(const s of data.subjects){
  if(tab===1&&!searchName(s.name).includes(searchName($('search').value)))continue;
- rows.push(['<a href="#slides" data-key="'+safe(s.key)+'">'+safe(s.name)+(s.key.endsWith('/group')?' · Group':'')+'</a>',fmt(s.plays),fmt(s.done),pct(s.done,s.plays),dur(s.ms/s.plays),s.opens,s.saves]);
+ rows.push(['<a href="#slides" data-key="'+safe(s.key)+'">'+safe(s.name)+(s.key.endsWith('/group')?' · Group':'')+'</a>',fmt(s.plays),fmt(s.measured),...(s.measured?[fmt(s.done),pct(s.done,s.measured),dur(s.ms/s.measured),s.opens,s.saves]:['—','—','—','—','—'])]);
  if(tab===0&&rows.length===6)break;
  }}
- $('table').innerHTML=rows.length?'<table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<div class="empty">'+(t.plays?'No matching recaps.':'No plays recorded in this selection yet.')+'</div>';
+ $('table').innerHTML=rows.length?'<table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<div class="empty">'+(slides&&t.plays&&!t.measured?'Only anonymous counts are available for this selection.':t.plays?'No matching recaps.':'No plays recorded in this selection yet.')+'</div>';
  $('warn').textContent=data.disk<1024?'Server disk low · '+data.disk+' MB available.':'';
 }
 function show(i){tab=i;document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));render()}

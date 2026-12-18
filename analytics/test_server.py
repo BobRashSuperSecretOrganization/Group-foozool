@@ -5,6 +5,47 @@ from pathlib import Path
 import server
 
 class Playback(unittest.TestCase):
+    def test_daily_counts_stay_separate_from_timed_plays(self):
+        with tempfile.TemporaryDirectory() as directory:
+            server.STATE = Path(directory)
+            server.DB = server.STATE / "test.db"
+            server.init()
+            db = server.connect()
+            labels = {"edition": {"group": "Compusic", "listener-001": "Example"}}
+            packet = dict(kind="count", edition="edition", subject="listener-001")
+            midnight = 86400 - 12600
+            with db:
+                for now in (midnight-1, midnight, midnight+1):
+                    server.ingest(db, packet, labels, now)
+                server.ingest(db, dict(packet, subject="group"), labels, midnight)
+                for invalid in (dict(packet, id="a"*32), dict(packet, subject="other")):
+                    with self.assertRaises(ValueError):
+                        server.ingest(db, invalid, labels, midnight)
+            self.assertEqual(db.execute("SELECT count(*) FROM recap_counts").fetchone()[0], 3)
+            for table in ("plays", "visits", "views"):
+                self.assertEqual(db.execute("SELECT count(*) FROM " + table).fetchone()[0], 0)
+            db.close()
+            server.init()
+            db = server.connect()
+            def summary(days, scope):
+                return server.summary(db, labels, days, scope, midnight+5)
+            self.assertEqual(summary(1,"all")["total"]["plays"], 3)
+            self.assertEqual(summary(1,"personal")["total"]["plays"], 2)
+            self.assertEqual(summary(0,"edition/listener-001")["total"]["plays"], 3)
+            self.assertEqual(summary(0,"group")["total"]["group"], 1)
+            self.assertEqual(summary(0,"all")["choices"], [("edition/listener-001", "Example")])
+            self.assertFalse(summary(0,"all")["slides"])
+            with db:
+                server.ingest(db, dict(packet, kind="play", id="b"*32, device="mobile",
+                    deck=["recap"], views=[[0,"recap",3000,0,0]]), labels, midnight)
+            report = summary(1,"personal")
+            self.assertEqual(report["total"]["plays"], 3)
+            self.assertEqual(report["total"]["measured"], 1)
+            self.assertEqual(report["total"]["done"], 1)
+            self.assertEqual(report["slides"][0]["eligible"], 1)
+            self.assertEqual(report["slides"][0]["mean"], 3000)
+            db.close()
+
     def test_retries_order_and_eligibility(self):
         with tempfile.TemporaryDirectory() as directory:
             server.STATE = Path(directory)

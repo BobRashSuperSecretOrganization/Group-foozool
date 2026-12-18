@@ -885,10 +885,10 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
             <button className="cw-secondary-button" disabled={loading || entering || homeDeparting} onClick={() => void groupWrapped()}>{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</button>
             {error && <p className="cw-error" role="alert">{error}</p>}
           </div>
-          {stats.delivery === "privacy" ? <span className="cw-stats-choice">Analytics off · Browser privacy settings</span>
-          : stats.enabled !== null && <button className="cw-stats-choice" onClick={stats.toggle}>
+          {stats.enabled !== null && <button className="cw-stats-choice" onClick={stats.toggle}>
             {!stats.enabled ? "Analytics off · Turn on" : stats.delivery === "unavailable"
-              ? "Analytics unavailable · Turn off" : "Recap views & slide timing on · Turn off"}
+              ? "Analytics unavailable · Turn off" : stats.countOnly
+              ? "Anonymous recap counts only · Turn off" : "Recap views & slide timing on · Turn off"}
           </button>}
         </div>
       </div> : <>

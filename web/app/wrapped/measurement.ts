@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { WrappedData } from "../../lib/wrapped";
 
 type View = [number, string, number, number, number]; // index, screen, visible ms, opens, saves
@@ -96,34 +96,50 @@ export function useMeasurement(data: WrappedData | null, stories: {id: string}[]
                                waiting: boolean, sheet: boolean, preview: boolean) {
   const [delivery, setDelivery] = useState<Delivery>("ok");
   const [enabled, enable] = useState<boolean | null>(null);
+  const [countOnly, setCountOnly] = useState(false);
+  const counted = useRef<WrappedData | null>(null);
   const play = useRef<ReturnType<typeof begin> | null>(null);
+  const report = useCallback((result: Delivery) => {
+    if (result === "privacy") setCountOnly(true);
+    setDelivery(result);
+  }, []);
   useEffect(() => {
     if (preview || navigator.webdriver) return;
-    if (navigator.doNotTrack === "1" || (navigator as Navigator & {globalPrivacyControl?: boolean}).globalPrivacyControl) {
-      setDelivery("privacy");
-      return;
-    }
+    setCountOnly(navigator.doNotTrack === "1" ||
+      Boolean((navigator as Navigator & {globalPrivacyControl?: boolean}).globalPrivacyControl));
     try { enable(localStorage.getItem(optOut) !== "1"); } catch { enable(false); }
   }, [preview]);
   useEffect(() => {
-    if (!enabled) return;
-    const check = () => void visit().then(result => {
-      setDelivery(result);
-      if (result === "privacy") enable(null);
-    });
+    if (!enabled || countOnly) return;
+    const check = () => void visit().then(report);
     if (!document.hidden) { check(); return; }
     document.addEventListener("visibilitychange", check, { once: true });
     return () => document.removeEventListener("visibilitychange", check);
-  }, [enabled]);
+  }, [enabled, countOnly, report]);
   useEffect(() => {
-    if (!enabled || !data || !data.cutoff) return;
-    play.current = begin(data, stories.map(s => s.id), setDelivery);
+    // One increment on the first visible slide, even across tab switches and replays
+    // of individual slides. Closing the recap resets this in-memory guard.
+    if (!data) counted.current = null;
+    if (!enabled || !countOnly || !data?.cutoff || !screen || waiting || sheet) return;
+    const count = () => {
+      if (document.hidden || counted.current === data) return;
+      counted.current = data;
+      void send({ kind: "count", edition: data.cutoff,
+        subject: data.scope === "group" ? "group" : data.person.id }).then(report);
+    };
+    count();
+    document.addEventListener("visibilitychange", count);
+    return () => document.removeEventListener("visibilitychange", count);
+  }, [enabled, countOnly, data, screen, waiting, sheet, report]);
+  useEffect(() => {
+    if (!enabled || countOnly || !data?.cutoff) return;
+    play.current = begin(data, stories.map(s => s.id), report);
     return () => { play.current?.close(); play.current = null; };
-  }, [enabled, data, stories]);
+  }, [enabled, countOnly, data, stories, report]);
   useEffect(() => {
     play.current?.update(screen, waiting, sheet);
-  }, [enabled, data, stories, screen, waiting, sheet]);
-  return { enabled, delivery, toggle() {
+  }, [enabled, countOnly, data, stories, screen, waiting, sheet]);
+  return { enabled, delivery, countOnly, toggle() {
     try { localStorage.setItem(optOut, enabled ? "1" : "0"); } catch { /* session only */ }
     enable(!enabled);
   } };
