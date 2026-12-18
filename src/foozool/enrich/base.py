@@ -15,7 +15,7 @@ from typing import Callable, Iterable
 
 import httpx
 
-UA = "foozool/0.1 (music-group research; https://github.com/barbodak/Group-foozool)"
+UA = "foozool/0.1 (music-group research; https://github.com/BobRashSuperSecretOrganization/telegram-wrapped-maker)"
 
 
 class RateLimiter:

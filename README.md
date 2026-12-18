@@ -1,123 +1,117 @@
-# Group-foozool
+# Telegram Wrapped Maker
 
-Turns a Telegram music-sharing group export into a song / artist / people database,
-enriches every song from music catalogs, and tests whether people react more to
-songs that match their taste. Python processes the data offline; the public dashboard
-runs as a standalone Next.js app with precomputed analytics.
+**What would your group chat’s Wrapped look like?**
 
-## Just look at the results (no export needed)
+Telegram Wrapped Maker turns a Telegram group’s JSON export into an interactive music recap for the whole community and a personal story for each member. It matches shared songs against Deezer, brings back the album covers and audio previews, and uses the chat’s own reactions to tell you which tracks people loved.
 
-```bash
-git clone -b feat/pipeline https://github.com/barbodak/Group-foozool && cd Group-foozool
-uv venv --python 3.12 && uv pip install -e .
-.venv/bin/foozool dash --db shared/foozool.db      # opens the dashboard
-```
+Compusic is the community we built it for. You can run the same project on your own chat history.
 
-`shared/foozool.db` is a snapshot of the analysed group (messages, songs, artists, reactions,
-enrichment) without the raw API cache. It contains real names: keep this repo private.
+[**Play Compusic Wrapped ↗**](https://compusic.vercel.app/wrapped) · [Try it locally](#try-it-locally) · [Build your own](#build-your-own-wrapped)
 
-## Quick start
+[![Compusic Wrapped home screen with album covers orbiting the personal and group recap options](docs/compusic-wrapped.png)](https://compusic.vercel.app/wrapped)
 
-```bash
-uv venv --python 3.12 && uv pip install -e '.[dev,telethon]'
+## One chat, two ways to play
 
-# 1. Telegram Desktop -> group -> ⋮ -> Export chat history -> Format: "Machine-readable JSON"
-#    (media not needed). Put result.json in raw-data/ (git-ignored).
-foozool ingest raw-data/result.json      # messages, people, posts, reactions
-foozool normalize                        # clean titles, split artists, dedupe -> tracks
-foozool enrich                           # Deezer + MusicBrainz (cached, resumable; ~2-4 h first time)
-foozool events events.yaml               # optional: exam/holiday windows (see events.example.yaml)
-foozool report                           # coverage numbers
-foozool dash                             # dashboard at http://localhost:8501
-```
+**The group’s story** starts with the first song anyone shared. Follow the artists who kept coming back, spin the genre wheel, and find the month everyone hit send. Then see which songs got the most reactions and whose posts brought the chat to life.
 
-`foozool run raw-data/result.json` chains ingest → normalize → enrich → report.
+**Your story** starts with your name. Find your first share, replay your biggest hit, and meet your closest musical match when you have enough artists in common. Save a story as an image to send back to the group.
 
-## Web dashboard runtime
+In our archive, it all started with *Flying* by Anathema on November 14, 2023. By December 17, 2026, the chat looked like this.
 
-The deployed dashboard does not require Python, FastAPI, pandas, or the private
-database. Python is only used to publish the redacted dataset and precompute the
-analytics payloads.
+| People who shared music | Audio posts | Distinct tracks | Reactions on music |
+| ---: | ---: | ---: | ---: |
+| 271 | 12,740 | 9,113 | 56,116 |
 
-```bash
-# From the repository root, after processing data:
-foozool publish --source shared/foozool.db --output artifacts/public.db
+A track can win two different ways. If three people post the same recording and it gets 4, 7 and 2 reactions, that’s **three shares**, **one track** and **13 reactions**. The biggest single post got seven. Telegram gives us shares and reactions. It can’t tell us how many times anyone played the song.
+
+## Try it locally
+
+The repository includes a prebuilt recap. Use Node.js 22 and npm. If you already have a checkout, start with `cd web` from the repository root.
+
+```sh
+git clone https://github.com/BobRashSuperSecretOrganization/telegram-wrapped-maker.git
+cd telegram-wrapped-maker
 cd web
-npm install
-FOOZOOL_DB=../artifacts/public.db npm run build:data
-npm run dev              # dashboard at http://localhost:3000
+npm ci
+npm run dev
 ```
 
-`npm run build:data` is an offline build step. The Next.js runtime reads the
-generated JSON files from `web/data/runtime` and serves the existing `/api/...`
-contract through Next.js route handlers. Deploy the `web` app after generating
-those files; no Python process is needed at runtime.
+Open [localhost:3000/wrapped](http://localhost:3000/wrapped) and choose **Compusic’s Wrapped**. The app reads precomputed JSON, so you can explore the included edition without Python or Telegram credentials.
 
-The generated runtime includes metadata, catalog and people data, graph payloads,
-theory results, quality results, and all insight analytics. Regenerate it whenever
-the published dataset changes.
+## Build your own Wrapped
 
-For the animated Wrapped home screen, see the [Rive artwork workflow](docs/rive-workflow.md): editable source, export, the tested splash-flag modification, React integration, and browser validation.
+Use a fresh checkout for each group. These commands assume a macOS or Linux shell, Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 22 and npm. Start in the repository root.
 
-### Optional: complete reaction data
+### 1. Export one Telegram chat
 
-The export names at most **3 recent reactors per emoji**, so about half of all
-reactions are anonymous counts. To get every reactor (with timestamp):
+In Telegram Desktop, open the group and choose **Export chat history** from the group menu. Select **Machine-readable JSON** and save the export’s `result.json` as `raw-data/result.json`. You can skip downloading the audio files.
 
-1. Create an app at <https://my.telegram.org> → *API development tools*.
-2. `cp config.example.toml config.local.toml` and fill `api_id` / `api_hash`.
-3. `foozool sync <chat id>` (the id is in `result.json` → `"id"`). The first run asks for your phone
-   number and login code. It is resumable and respects Telegram's rate limits.
+The importer reads posts marked `audio_file`. A message containing only a song link won’t count as a music share.
 
-Then open the Theory page and switch on **Use all posts**.
+### 2. Match the music
 
-### Wrapped story previews
+```sh
+uv venv --python 3.12
+uv pip install -e .
+.venv/bin/foozool run raw-data/result.json
+```
 
-Top Songs and Biggest Hit can play 30-second Deezer previews for matched tracks.
-The Wrapped build includes the Deezer track IDs. On play, Next.js looks up the
-preview URL and redirects the browser to Deezer's CDN, which serves the audio.
-The player also preloads the next eligible track preview to reduce the wait
-when you advance to its story.
+The [Python pipeline](src/foozool/cli.py) reads the messages and reactions, cleans up titles and artist credits, and groups repeat shares in `data/foozool.db`. It searches [Deezer](src/foozool/enrich/deezer.py) by artist and title, scores candidates against the track’s duration when available, and adds album, genre and release details. [MusicBrainz](src/foozool/enrich/musicbrainz.py) fills in artist and recording information.
 
-## Pipeline
+The export stays on your machine. Catalog lookups send search terms and music identifiers to the providers. Large archives can take hours. Responses are cached, so you can resume interrupted lookups with `.venv/bin/foozool enrich` and check coverage with `.venv/bin/foozool report`.
 
-| Step | What it does | Source of truth |
-|---|---|---|
-| `ingest` | messages, accounts (stable `user…` ids), audio posts, reaction counts, named reactors with time | export |
-| `normalize` | strips watermarks (`[@channel]`, `( site.ir )`, YouTube junk), splits `feat/ft/x/&/,`, pulls version tags (remix, live, slowed…), folds Finglish spelling variants, groups posts into tracks | rules (`songs/normalize.py`) |
-| `enrich` deezer | name search + scoring (title, artist, duration) → canonical credits, album, release date, ISRC, BPM, popularity rank, album genre, artist fans | Deezer API |
-| `enrich` musicbrainz | artist country / type / genre tags; first-release year and recording tags via ISRC | MusicBrainz API |
-| `derive` | genre + sub-genre tree, language, country, merges tracks that hit the same recording | heuristics, labeled in `field_source` |
-| `sync` | full reactor lists | Telegram API |
+### 3. Play your recap
 
-Every API response is stored in `api_cache`, so re-runs never re-query and derived
-fields can be recomputed for free (`foozool derive`).
+> [!IMPORTANT]
+> The next command replaces the tracked file `web/data/runtime/wrapped-all-time.json`. It includes display names and may include usernames. Keep your test build local and review changes before committing anything.
 
-## Data model (SQLite, `data/foozool.db`)
+```sh
+FOOZOOL_DB=data/foozool.db .venv/bin/python scripts/build_wrapped.py
+cd web
+npm ci
+npm run dev -- --hostname 127.0.0.1
+```
 
-`account`, `message`, `post` (one audio share, raw + parsed fields), `reaction` (who/emoji/when),
-`reaction_count` (totals), `track`, `artist`, `track_artist` (role main/featured), `album`,
-`track_genre`, `artist_genre`, `field_source` (which source set which field), `api_cache`, `calendar_event`.
+Open [your Wrapped](http://127.0.0.1:3000/wrapped). Search for a display name from the export or play the group story. The recap covers the entire export and uses the Tehran time zone. This step rebuilds Wrapped alone. The other dashboard pages still use the bundled data.
 
-## Analyses (dashboard pages)
+The Compusic branding and the collectible **CompGuy** figures belong to the original edition. The [web app](web/lib/wrapped.ts) checks the archive fingerprint before assigning figures, so a fresh export gets the standard recap cards.
 
-- **Overview / Songs & artists**: top tracks, artists, genres, sub-genres, languages, release years.
-- **People**: per-person profile (genres posted vs reacted to, artists, languages, hours) and a taste map of everyone.
-- **Time & events**: weekday × hour heatmap, genre share over months, Jalali months, inside-vs-outside event windows with a day-block permutation test.
-- **Graph**: who-reacts-to-whom network and taste-similarity network, communities (Louvain), reciprocity, clustering, centrality, and a Mantel test of *taste similarity vs mutual reactions*.
-- **Theory**: logistic model of *did person U react to post P* using only information from before P: taste similarity, knows the artist, knows the track, popularity, social tie, base rate. Clustered by person, with a shuffled-profile null.
+## Under the hood
 
-## Known limits
+| Layer | What happens there |
+| --- | --- |
+| [Import](src/foozool/ingest/json_export.py) · [SQLite schema](src/foozool/schema.sql) | Store each audio post, its sender, emoji totals and any named reactions in the export. |
+| [Track matching](src/foozool/songs/) | Strip channel tags, split featured artists and distinguish alternate versions such as live recordings and remixes. |
+| [Story builder](scripts/build_wrapped.py) | Compute group and personal rankings, monthly activity, genre shares and musical matches from shared artists. |
+| [Player](web/app/wrapped/) | Next.js and React turn the JSON into interactive stories. Matched tracks can play Deezer previews when available. [Rive](docs/rive-workflow.md) and Three.js power the animated artwork and figure reveal. |
+| [Analytics](src/foozool/analysis/) | Explore who reacts to whom, how taste changes over time and whether shared taste helps predict a reaction. |
 
-- Spotify stream counts, monthly listeners, and audio features (BPM etc.) are not available through any
-  official API for new apps. Popularity comes from Deezer rank; BPM from Deezer when present (often empty).
-- Persian-script titles rarely match catalogs; they show up in the **Data quality → Review queue**.
-  `songs/resolver.py` is the planned hook for a cheap LLM pass.
-- Language is heuristic (title script, then artist country) and labeled as such in `field_source`.
-- Without `sync`, the theory test uses only posts whose reactions are fully attributed, which skews toward low-reaction posts.
+<details>
+<summary><strong>Reaction coverage and optional Telegram sync</strong></summary>
 
-## Privacy
+Telegram’s export can include the full emoji count while naming only some people who reacted. The song rankings use the totals. Person-to-person stories can only use named reactions.
 
-The export contains classmates' real names. `raw-data/`, `data/`, `*.db`, `config.local.toml` and the
-Telegram session are git-ignored. The one exception is `shared/foozool.db`, a snapshot committed on purpose
-so collaborators can open the dashboard; because of it this repo must stay private.
+For more complete attribution, install `uv pip install -e '.[telethon]'`, copy [config.example.toml](config.example.toml) to `config.local.toml`, and fill in your own [Telegram API credentials](https://my.telegram.org). Run `.venv/bin/foozool sync <chat-id>` with the group ID from the export, then rebuild your recap. Keep the config and session files private.
+
+</details>
+
+<details>
+<summary><strong>Analytics commands and anonymized builds</strong></summary>
+
+From the repository root, run `.venv/bin/foozool dash` for the local Streamlit dashboard or `.venv/bin/foozool analyze` for the reaction model and network summary. To compare activity around specific dates, adapt [events.example.yaml](events.example.yaml) and run `.venv/bin/foozool events events.yaml` first.
+
+For a version with listener labels in place of names, build a separate snapshot and audit it. The final command regenerates the entire tracked `web/data/runtime/` directory, including Wrapped. Run it in a separate checkout with the Python environment and web dependencies installed.
+
+```sh
+.venv/bin/foozool publish --source data/foozool.db --output artifacts/public.db
+.venv/bin/foozool audit-public artifacts/public.db
+FOOZOOL_DB=artifacts/public.db npm --prefix web run build:data
+```
+
+Review the generated files before sharing. The Next.js app serves the prepared JSON without a running Python server.
+
+</details>
+
+## Before sharing
+
+Keep raw exports, credentials, session files and private databases out of deployments. The repository already contains a real group snapshot in `shared/foozool.db` and named profiles in the bundled web data. Rebuilding Wrapped alone leaves those files in place. Review the [privacy and release guide](docs/public-privacy-contract.md) before sharing a checkout or publishing a new group’s stories.

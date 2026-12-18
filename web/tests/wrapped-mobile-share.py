@@ -14,7 +14,7 @@ data["artists"] = [dict(artist, name=f"Fixture {i}", imageUrl=None) for i, artis
 data["genres"] = [dict(genre, topSongs=[]) for genre in archive["group"]["genres"]]
 data.update(classifiedShares=sum(g["count"] for g in data["genres"]), genreCoverage=1)
 assert data["genres"][-1]["count"] * 30 < data["classifiedShares"]
-project = "https://github.com/BobRashSuperSecretOrganization/Group-foozool"
+project = "https://github.com/BobRashSuperSecretOrganization/telegram-wrapped-maker"
 
 with sync_playwright() as pw:
     browser = getattr(pw, engine).launch()
@@ -46,7 +46,7 @@ with sync_playwright() as pw:
     with page.expect_request("**/api/wrapped?group=1"):
         page.goto(base + "/wrapped", wait_until="domcontentloaded")
     expect(page.locator(".cw-home-header .cw-project-link")).to_have_attribute("href", project)
-    github = page.get_by_role("link", name="View Compusic on GitHub")
+    github = page.get_by_role("link", name="View Telegram Wrapped Maker on GitHub")
     expect(github).to_have_text("")
     expect(github.locator("svg")).to_have_count(1)
     expect(page.locator(".cw-home-actions small")).to_have_count(0)
@@ -90,7 +90,13 @@ with sync_playwright() as pw:
     expect(page.locator(".cw-story-content .rank-art img[data-loaded]")).to_have_count(4)
     offline = True  # Previously visible photos can no longer be fetched.
     page.locator(".cw-story-share").click()
-    expect(page.locator(".cw-share-artwork .cw-project-imprint")).to_have_text(project[8:])
+    imprint = page.locator(".cw-share-artwork .cw-project-imprint")
+    expect(imprint).to_have_text(project.removeprefix("https://"))
+    assert imprint.evaluate("""el => {
+      const text = document.createRange();
+      text.selectNodeContents(el.lastChild);
+      return text.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth;
+    }"""), "The full GitHub address must fit on one line in the exported story"
     expect(page.locator(".cw-project-imprint svg")).to_have_attribute("data-testid", "GitHubIcon")
     brand = page.locator(".cw-share-artwork-brand")
     logo = brand.locator("img").bounding_box()
