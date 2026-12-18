@@ -198,7 +198,7 @@ export const creators = [
     photo: "/wrapped/credits/barbod.webp",
     links: [
       ["GitHub", "https://github.com/barbodak"],
-      ["Telegram", "https://t.me/Barbodak"],
+      ["Telegram", "https://t.me/theboblog"],
     ],
   },
   {
@@ -206,7 +206,7 @@ export const creators = [
     photo: "/wrapped/credits/kiyarash.webp",
     links: [
       ["GitHub", "https://github.com/KiyarashFarahani"],
-      ["Telegram", "https://t.me/KiyarashNF"],
+      ["Telegram", "https://t.me/theHanezeveCaradhina"],
     ],
   },
 ];
@@ -225,7 +225,7 @@ function Credits({ onHome, exporting }: { onHome?: () => void; exporting?: boole
         <h2>{name}</h2>
         <div className="cw-credit-links">
           {links.map(([label, href]) => <a key={label} href={href} target="_blank" rel="noopener noreferrer"
-            aria-label={`${name} on ${label}`}><SocialIcon label={label} /></a>)}
+            aria-label={label === "Telegram" ? `${name}’s Telegram channel` : `${name} on ${label}`}><SocialIcon label={label} /></a>)}
         </div>
       </li>)}
     </ul>

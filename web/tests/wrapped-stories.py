@@ -264,7 +264,8 @@ with sync_playwright() as p:
 
     progress.last.click()
     expect(page.get_by_role("heading", name="Brought to you by")).to_be_visible()
-    expect(page.get_by_role("link", name="Kiyarash N. Farahani on Telegram")).to_have_attribute("href", "https://t.me/KiyarashNF")
+    expect(page.get_by_role("link", name="Kiyarash N. Farahani’s Telegram channel")).to_have_attribute("href", "https://t.me/theHanezeveCaradhina")
+    expect(page.get_by_role("link", name="Barbod Coliaie’s Telegram channel")).to_have_attribute("href", "https://t.me/theboblog")
     expect(page.get_by_role("link", name="Barbod Coliaie on GitHub")).to_have_attribute("href", "https://github.com/barbodak")
 
     page.keyboard.press("Escape")
