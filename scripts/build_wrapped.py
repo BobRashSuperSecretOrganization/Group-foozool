@@ -6,6 +6,7 @@ import math
 import os
 import re
 import sqlite3
+import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -16,8 +17,13 @@ TZ = ZoneInfo('Asia/Tehran')
 FILENAME = 'wrapped-all-time.json'
 
 
-def ranked(counter):
-    return sorted(counter, key=lambda key: (-counter[key], str(key)))
+def alphabetical(name):
+    return ''.join(char for char in unicodedata.normalize('NFKD', name.strip()).lower()
+                   if not unicodedata.category(char).startswith('M'))
+
+
+def ranked(counter, name=None):
+    return sorted(counter, key=lambda key: (-counter[key], alphabetical(name(key)) if name else str(key), str(key)))
 
 
 def build_wrapped(database: Path | None = None) -> dict:
@@ -85,7 +91,8 @@ def build_wrapped(database: Path | None = None) -> dict:
         given_posts[reactor].add(reaction['message_id'])
 
     def people_ranking(counts):
-        return [{**identities[key], 'count': counts[key]} for key in ranked(counts)[:3]]
+        order = ranked(counts, lambda key: identities[key]['name'])
+        return [{**identities[key], 'count': counts[key]} for key in order[:3]]
 
     people, profiles, artist_owners, artist_months_by_person = [], {}, defaultdict(set), {}
     group_id = '__compusic_group__'
@@ -162,9 +169,9 @@ def build_wrapped(database: Path | None = None) -> dict:
         if uid != group_id and len(tracks) >= 15 and len(profile) >= 3 and covered / len(tracks) >= .6:
             profiles[uid] = profile
         artist_months_by_person[uid] = artist_months
-        order = sorted(tracks, key=lambda tid: (-tracks[tid]['reactions'], tracks[tid]['title'], tid))
-        crowd = [dict(tracks[tid], rank=1 + sum(tracks[other]['reactions'] > tracks[tid]['reactions'] for other in order))
-                 for tid in order[:5] if tracks[tid]['reactions'] > 0]
+        order = sorted(tracks, key=lambda tid: (-tracks[tid]['reactions'], alphabetical(tracks[tid]['title']),
+                                               alphabetical(tracks[tid]['artist']), tid))
+        crowd = [dict(tracks[tid], rank=rank) for rank, tid in enumerate(order[:5], 1) if tracks[tid]['reactions'] > 0]
         hit_rows = [row for row in posts if row['track_id'] in tracks and row['n_reactions']]
         hit_rows.sort(key=lambda row: (-row['n_reactions'], row['sent_unix'], row['message_id']))
         hit = None
@@ -233,7 +240,7 @@ def build_wrapped(database: Path | None = None) -> dict:
             'membership': membership, 'firstShare': first_share,
             'artists': [{'name': artist_names[key], 'count': artists[key], 'uniqueTracks': len(artist_tracks[key]),
                          'genre': ranked(artist_genres[key])[0] if artist_genres[key] else None,
-                         'rank': 1 + sum(n > artists[key] for n in artists.values())} for key in ranked(artists)[:5]],
+                         'rank': rank} for rank, key in enumerate(ranked(artists, artist_names.__getitem__)[:5], 1)],
             'genres': [{'name': name, 'count': genres[name], 'percent': round(genres[name] / known_genres * 100, 1),
                         'topSongs': genre_songs[name]} for name in ranked(genres)],
             'genreCoverage': round(genre_coverage, 3), 'classifiedShares': known_genres,

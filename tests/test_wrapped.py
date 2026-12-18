@@ -128,10 +128,31 @@ def test_artists_credit_collaborations_and_songs_rank_by_reactions(tmp_path):
         post(con, 6, 'a', 3, 15)
     person = build_wrapped(path)['people'][0]
     assert [(a['name'], a['count'], a['uniqueTracks']) for a in person['artists']] == [('One', 6, 3), ('Two', 4, 1)]
-    assert [(t['title'], t['reactions'], t['rank']) for t in person['tracks']] == [('Song 2', 15, 1), ('Song 3', 15, 1), ('Song 1', 8, 3)]
+    assert [(t['title'], t['reactions'], t['rank']) for t in person['tracks']] == [('Song 2', 15, 1), ('Song 3', 15, 2), ('Song 1', 8, 3)]
     assert person['biggestHit']['reactions'] == 15
     assert person['biggestHit']['tied']
     assert person['hitMerged']
+
+
+def test_tied_rankings_sort_by_displayed_name_before_cutoff(tmp_path):
+    path = database(tmp_path, ('a', 'b', 'c', 'd', 'e'))
+    with sqlite3.connect(path) as con:
+        names = ['Zulu', 'beta', 'Álpha', 'Delta', 'Echo', 'Charlie']
+        con.executemany('INSERT INTO artist VALUES (?, ?)', enumerate(names, 1))
+        for tid, name in enumerate(names, 1):
+            track(con, tid, artist=tid)
+            con.execute('UPDATE track SET title=?, display_artist=? WHERE id=?', (name, name, tid))
+            post(con, tid, 'a', tid, 10)
+        con.executemany('UPDATE account SET display_name=? WHERE id=?',
+                        [('Zulu', 'b'), ('beta', 'c'), ('Álpha', 'd'), ('Charlie', 'e')])
+        con.executemany('INSERT INTO reaction VALUES (1, ?, ?)', [(uid, '🔥') for uid in 'bcde'])
+    data = build_wrapped(path)
+    expected = ['Álpha', 'beta', 'Charlie', 'Delta', 'Echo']
+    for scope in (data['people'][0], data['group']):
+        assert [(a['name'], a['rank']) for a in scope['artists']] == list(zip(expected, range(1, 6)))
+        assert [(t['title'], t['rank']) for t in scope['tracks']] == list(zip(expected, range(1, 6)))
+    assert [p['name'] for p in data['people'][0]['reactionPeople']['received']] == expected[:3]
+    assert [p['name'] for p in data['group']['reactionLeaders']['reactors']] == expected[:3]
 
 
 def test_single_hit_can_differ_from_crowd_favorite(tmp_path):

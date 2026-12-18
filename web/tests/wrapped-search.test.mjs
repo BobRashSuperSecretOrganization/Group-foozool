@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { findWrapped, normalize } from '../lib/wrapped.ts';
+import { findGroupWrapped, findWrapped, normalize } from '../lib/wrapped.ts';
 
 test('member search normalizes names, preserves ambiguity and requires selection', async () => {
   const cwd = process.cwd();
@@ -13,7 +13,17 @@ test('member search normalizes names, preserves ambiguity and requires selection
   const people = [person('a', 'Kiyarash NF'), person('b', '𝙰𝙼𝙸𝚁'), person('c', 'علی کیارش'), person('d', 'José • Music'), person('e', 'Kiyarash NF', 0), person('f', 'Amir H'), ...Array.from({ length: 25 }, (_, i) => person(`other-${i}`, `Other Member ${i}`))];
   people.push({ ...person('g', 'Parsa'), username: 'Example_Handle' }, person('h', 'Parsa'));
   people.push({ ...person('listener', 'Quiet Listener', 0), membership: { date: '2025-01-01' }, tracks: [] });
-  const group = { tracks: [
+  const tiedArtists = [
+    { name: 'Zulu', count: 10, rank: 1 },
+    { name: 'beta', count: 10, rank: 1 },
+    { name: 'Álpha', count: 10, rank: 1 },
+    { name: 'A lower count', count: 2, rank: 4 },
+  ];
+  const tiedSongs = tiedArtists.map(({ name, count, rank }) => ({ title: name, artist: 'Artist', reactions: count, rank }));
+  const tiedPeople = tiedArtists.map(({ name, count }, index) => ({ id: `tied-${index}`, name, count }));
+  Object.assign(people[0], { artists: tiedArtists, tracks: tiedSongs,
+    reactionPeople: { received: tiedPeople, given: tiedPeople }, genres: [{ topSongs: tiedSongs }] });
+  const group = { artists: tiedArtists, reactionLeaders: { reactors: tiedPeople, receivers: tiedPeople }, tracks: [
     { title: 'Group Song', artist: 'Group Artist', deezerId: 123, count: 10, reactions: 20, rank: 1 },
   ] };
   try {
@@ -43,6 +53,17 @@ test('member search normalizes names, preserves ambiguity and requires selection
     const sharer = await findWrapped('', 'a');
     assert.equal(sharer.status, 'ok');
     assert.equal(sharer.wrapped.groupSoundtrack, undefined);
+    const expected = ['Álpha', 'beta', 'Zulu', 'A lower count'];
+    const ranks = [1, 2, 3, 4];
+    assert.deepEqual(sharer.wrapped.artists.map(a => a.name), expected);
+    assert.deepEqual(sharer.wrapped.artists.map(a => a.rank), ranks);
+    assert.deepEqual(sharer.wrapped.tracks.map(t => t.title), expected);
+    assert.deepEqual(sharer.wrapped.tracks.map(t => t.rank), ranks);
+    assert.deepEqual(sharer.wrapped.genres[0].topSongs.map(t => t.title), expected);
+    assert.deepEqual(sharer.wrapped.reactionPeople.received.map(p => p.name), expected);
+    const groupResult = await findGroupWrapped();
+    assert.deepEqual(groupResult.wrapped.artists.map(a => a.rank), ranks);
+    assert.deepEqual(groupResult.wrapped.reactionLeaders.reactors.map(p => p.name), expected);
     const listener = await findWrapped('', 'listener');
     assert.equal(listener.status, 'ok');
     assert.deepEqual(listener.wrapped.tracks, []);

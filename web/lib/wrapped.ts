@@ -55,6 +55,36 @@ export const normalize = (value: string) => value.normalize("NFKD").toLowerCase(
   .replace(/[يى]/g, "ی").replace(/ك/g, "ک")
   .replace(/[\p{M}\p{Cf}]/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+// Keep the comparison consistent with the archive builder: compare names
+// case-insensitively, without accents, in Unicode code-point order.
+function compareNames(left: string, right: string) {
+  const key = (name: string) => Array.from(name.trim().normalize("NFKD").toLowerCase().replace(/\p{M}/gu, ""));
+  const a = key(left), b = key(right);
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const difference = a[i].codePointAt(0)! - b[i].codePointAt(0)!;
+    if (difference) return difference;
+  }
+  return a.length - b.length;
+}
+
+function compareTracks(a: GenreSong, b: GenreSong) {
+  return b.reactions - a.reactions || compareNames(a.title, b.title) || compareNames(a.artist, b.artist);
+}
+
+// Released archives include competition ranks and already-truncated lists.
+// Normalize the available entries without rewriting the figure edition's archive.
+function rankWrapped(data: WrappedData) {
+  data.artists?.sort((a, b) => b.count - a.count || compareNames(a.name, b.name))
+    .forEach((artist, index) => { artist.rank = index + 1; });
+  data.tracks?.sort(compareTracks).forEach((track, index) => { track.rank = index + 1; });
+  data.genres?.forEach(genre => genre.topSongs?.sort(compareTracks));
+  for (const leaders of [data.reactionPeople?.received, data.reactionPeople?.given,
+    data.reactionLeaders?.reactors, data.reactionLeaders?.receivers]) {
+    leaders?.sort((a, b) => b.count - a.count || compareNames(a.name, b.name));
+  }
+  return data;
+}
+
 // Listener numbers can be reassigned on a fresh archive build. Never attach
 // a previous edition's portraits to new people, even when counts match.
 async function readArchive() {
@@ -114,13 +144,13 @@ export async function findWrapped(query: string, id?: string | null, search = fa
   if (!wrapped.sharedCount && !wrapped.membership && !wrapped.reactionPeople?.givenCount) return { status: "empty", person: wrapped.person, cutoff: data.cutoff, message: "No activity found for you in the music archive. Try another name." };
   if (!wrapped.sharedCount && data.group?.tracks?.length) {
     // Soundtrack-only fallback: keep the listener's share statistics and rankings personal.
-    wrapped.groupSoundtrack = data.group.tracks.map(({ title, artist, deezerId }) => ({ title, artist, deezerId }));
+    wrapped.groupSoundtrack = data.group.tracks.sort(compareTracks).map(({ title, artist, deezerId }) => ({ title, artist, deezerId }));
   }
-  return { status: "ok", wrapped };
+  return { status: "ok", wrapped: rankWrapped(wrapped) };
 }
 
 export async function findGroupWrapped(): Promise<WrappedResponse> {
   const data = await readArchive();
   if (!data.group) throw new Error('Group Wrapped artifact is missing');
-  return { status: "ok", wrapped: data.group };
+  return { status: "ok", wrapped: rankWrapped(data.group) };
 }
