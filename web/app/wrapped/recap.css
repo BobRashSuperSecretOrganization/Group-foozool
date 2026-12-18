@@ -732,3 +732,15 @@ html:has(.cw-app[data-safari-bleed]) { overflow: hidden; }
   .liner-layout[data-paused="false"] .cw-months i { transform-origin: bottom; animation: liner-rise .55s .15s cubic-bezier(.22,.72,.28,1) backwards; }
   @keyframes liner-rise { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 }
+
+/* These ambient gradients sit behind detailed interactive foregrounds.
+   Keep the same cover framing with a smaller WebGL drawing buffer. */
+@media (min-resolution: 2dppx) {
+  .liner-background:is([data-background="genres"], [data-background="month"]) .cw-recap-motion {
+    inset: 0 auto auto 0;
+    width: 50%;
+    height: 50%;
+    transform-origin: top left;
+    transform: scale(2);
+  }
+}

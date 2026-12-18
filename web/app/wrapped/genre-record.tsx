@@ -1,4 +1,4 @@
-import { useId, useEffect, useEffectEvent, useRef, useState } from "react";
+import { memo, useId, useLayoutEffect, useMemo, useEffect, useEffectEvent, useRef, useState } from "react";
 import { genrePrint, patterns, sparkle } from "./genre-print";
 import type { WrappedData } from "../../lib/wrapped";
 
@@ -97,7 +97,7 @@ function motif(name: string) {
   }
 }
 
-function Sticker({ name }: { name: string }) {
+const Sticker = memo(function Sticker({ name }: { name: string }) {
   if (name === "Hip Hop") return <Boombox />;
   if (name === "Rock") return <g transform="rotate(12)" stroke={ink} strokeWidth="5" strokeLinejoin="round">
     <path d="M-7 -81H49L8 -14H40L-57 89 -19 12H-52Z" fill={ink} transform="translate(7 5)" />
@@ -113,7 +113,7 @@ function Sticker({ name }: { name: string }) {
   return <g transform="rotate(-10)" fill={cream} stroke={ink} strokeWidth="6" strokeLinejoin="round" strokeLinecap="round">
     {motif(name)}
   </g>;
-}
+});
 
 // Move small stickers toward the rim, where narrow wedges have more room.
 // Fit the artwork between both edges even when the mobile layout rotates it.
@@ -161,8 +161,15 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
 }) {
   const id = useId();
   const drag = useRef<Drag | null>(null);
-  const [angle, setAngle] = useState<number | null>(null);
-  const preview = angle === null ? index : Math.max(0, atNeedle(slices, angle));
+  const rotorRef = useRef<HTMLDivElement>(null);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const preview = dragIndex ?? index;
+  const held = dragIndex !== null;
+  // While held, the pointer owns the transform. Restore snapping after the
+  // transition is enabled again, even if we released on the original slice.
+  useLayoutEffect(() => {
+    if (!held && rotorRef.current) rotorRef.current.style.transform = `rotate(${rotation}deg)`;
+  }, [held, rotation]);
   const active = slices[preview];
   const record = useRef<HTMLDivElement>(null);
   const step = useEffectEvent((direction: number) => select(index + direction));
@@ -196,13 +203,44 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
   function release(id: number) {
     if (drag.current?.id !== id) return;
     drag.current = null;
-    setAngle(null);
+    setDragIndex(null);
     onHold(false);
   }
 
+  const artwork = useMemo(() => (
+    <svg viewBox="-306 -306 612 612" aria-hidden="true">
+      <defs>
+        {slices.map(({ name, color, print }, i) => {
+          const [width, height, shape] = patterns[print];
+          return <pattern key={name} id={`${id}-print-${i}`} width={width} height={height} patternUnits="userSpaceOnUse">
+            <g fill={color}>{shape}</g>
+          </pattern>;
+        })}
+        <linearGradient id={`${id}-glint`} x1="0" x2="1" y1="0" y2="1">
+          <stop stopColor="white" stopOpacity=".22" /><stop offset=".35" stopColor="white" stopOpacity="0" />
+          <stop offset=".61" stopColor={ink} stopOpacity=".08" /><stop offset=".82" stopColor="white" stopOpacity=".16" />
+          <stop offset="1" stopColor={ink} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {slices.map(({ name, path, center, angle, paper }, i) => <g key={name}
+        className="mix-slice" transform={`rotate(${center})`} data-genre={name} data-active={preview === i}
+        data-slice={i}>
+        <path d={path} fill={paper} />
+        <path d={path} fill={`url(#${id}-print-${i})`} stroke={ink} strokeWidth={Math.min(3, angle * .35)} />
+        <g transform={stickerTransform(name, angle)}>
+          <g className="mix-sticker"><Sticker name={name} /></g>
+        </g>
+      </g>)}
+      <g pointerEvents="none" fill="none" stroke={ink}>
+        {Array.from({ length: 30 }, (_, i) => <circle key={i} r={98 + i * 6} opacity={i % 5 ? .12 : .27} />)}
+        <circle r="282" fill={`url(#${id}-glint)`} />
+      </g>
+    </svg>
+  ), [id, slices, preview]);
+
   return <div className="mix-turntable"><div className="mix-record" ref={record}
     role="slider" aria-orientation="vertical" tabIndex={0} aria-label="Genre" aria-valuemin={1} aria-valuemax={slices.length}
-    data-held={angle !== null} aria-valuenow={preview + 1} aria-valuetext={`${active.name}, ${active.percent}%`}
+    data-held={held} aria-valuenow={preview + 1} aria-valuetext={`${active.name}, ${active.percent}%`}
     onKeyDown={event => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       event.stopPropagation();
@@ -219,7 +257,7 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
       const cx = left + width / 2, cy = top + height / 2;
       const { clientX: x, clientY: y } = event;
       // Catch a spinning record exactly where the finger lands.
-      const rotor = event.currentTarget.querySelector(".mix-rotor")!;
+      const rotor = rotorRef.current!;
       const matrix = new DOMMatrixReadOnly(getComputedStyle(rotor).transform);
       const visible = Math.atan2(matrix.b, matrix.a) * 180 / Math.PI;
       const start = visible + 360 * Math.round((rotation - visible) / 360);
@@ -229,7 +267,8 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
         moved: false,
       };
       event.currentTarget.setPointerCapture(event.pointerId);
-      setAngle(start);
+      rotor.style.transform = `rotate(${start}deg)`;
+      setDragIndex(Math.max(0, atNeedle(slices, start)));
       onHold(true);
     }}
     onPointerMove={event => {
@@ -253,7 +292,8 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
       d.last = next;
       d.angle = angle;
       d.time = event.timeStamp;
-      setAngle(angle);
+      rotorRef.current!.style.transform = `rotate(${angle}deg)`;
+      setDragIndex(Math.max(0, atNeedle(slices, angle)));
     }}
     onPointerCancel={event => release(event.pointerId)}
     onLostPointerCapture={event => release(event.pointerId)}
@@ -276,48 +316,25 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
       else if (target === index && flick && Math.abs(turn) > 9 && Math.abs(turn) < 180) target -= Math.sign(turn);
       select(target, d.angle);
     }}>
-    <svg className="mix-disc" viewBox="-306 -306 612 612" aria-hidden="true">
-      <defs>
-        {slices.map(({ name, color, print }, i) => {
-          const [width, height, shape] = patterns[print];
-          return <pattern key={name} id={`${id}-print-${i}`} width={width} height={height} patternUnits="userSpaceOnUse">
-            <g fill={color}>{shape}</g>
-          </pattern>;
-        })}
-        <linearGradient id={`${id}-glint`} x1="0" x2="1" y1="0" y2="1">
-          <stop stopColor="white" stopOpacity=".22" /><stop offset=".35" stopColor="white" stopOpacity="0" />
-          <stop offset=".61" stopColor={ink} stopOpacity=".08" /><stop offset=".82" stopColor="white" stopOpacity=".16" />
-          <stop offset="1" stopColor={ink} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <circle r="301" fill="#121016" stroke="#fef4df" strokeOpacity=".36" strokeWidth="2" />
-      <circle r="293" fill="none" stroke={cream} strokeOpacity=".7" strokeWidth="7" strokeDasharray="1.5 8.09" />
-      <g className="mix-rotor" style={{ transform: `rotate(${angle ?? rotation}deg)` }}>
-        {slices.map(({ name, path, center, angle, paper }, i) => <g key={name}
-          className="mix-slice" transform={`rotate(${center})`} data-genre={name} data-active={preview === i}
-          data-slice={i}>
-          <path d={path} fill={paper} />
-          <path d={path} fill={`url(#${id}-print-${i})`} stroke={ink} strokeWidth={Math.min(3, angle * .35)} />
-          <g transform={stickerTransform(name, angle)}>
-            <g className="mix-sticker"><Sticker name={name} /></g>
-          </g>
-        </g>)}
-        <g pointerEvents="none" fill="none" stroke={ink}>
-          {Array.from({ length: 30 }, (_, i) => <circle key={i} r={98 + i * 6} opacity={i % 5 ? .12 : .27} />)}
-          <circle r="282" fill={`url(#${id}-glint)`} />
+    <div className="mix-disc" aria-hidden="true">
+      <svg viewBox="-306 -306 612 612" aria-hidden="true">
+        <circle r="301" fill="#121016" stroke="#fef4df" strokeOpacity=".36" strokeWidth="2" />
+        <circle r="293" fill="none" stroke={cream} strokeOpacity=".7" strokeWidth="7" strokeDasharray="1.5 8.09" />
+      </svg>
+      <div className="mix-rotor" ref={rotorRef} style={{ transform: `rotate(${rotation}deg)` }}>{artwork}</div>
+      <svg className="mix-center" viewBox="-306 -306 612 612">
+        <g className="mix-label">
+          <circle r="94" fill={ink} />
+          <circle r="86" fill="none" stroke={cream} strokeOpacity=".55" />
+          <circle r="79" fill="none" stroke={cream} strokeOpacity=".28" strokeDasharray="1 4" strokeWidth="4" />
+          <text y="12" textAnchor="middle" fill={cream} fontSize="44" fontWeight="800" letterSpacing="-2">{active.percent}%</text>
+          {active.angle < 22
+            ? <g className="mix-active-icon" transform="translate(0 -49) scale(.3)"><Sticker name={active.name} /></g>
+            : <path d={sparkle} fill={active.paper} transform="translate(0 -45) scale(.8)" />}
+          <path d="M-25 40H25" stroke={active.paper} strokeWidth="4" strokeLinecap="round" />
         </g>
-      </g>
-      <g className="mix-label">
-        <circle r="94" fill={ink} />
-        <circle r="86" fill="none" stroke={cream} strokeOpacity=".55" />
-        <circle r="79" fill="none" stroke={cream} strokeOpacity=".28" strokeDasharray="1 4" strokeWidth="4" />
-        <text y="12" textAnchor="middle" fill={cream} fontSize="44" fontWeight="800" letterSpacing="-2">{active.percent}%</text>
-        {active.angle < 22
-          ? <g className="mix-active-icon" transform="translate(0 -49) scale(.3)"><Sticker name={active.name} /></g>
-          : <path d={sparkle} fill={active.paper} transform="translate(0 -45) scale(.8)" />}
-        <path d="M-25 40H25" stroke={active.paper} strokeWidth="4" strokeLinecap="round" />
-      </g>
-    </svg>
+      </svg>
+    </div>
     <svg className="mix-needle" viewBox="0 0 64 58" aria-hidden="true">
       <path d="M7 3Q3 3 3 9V49Q3 56 10 54L59 32Q64 29 59 26L10 4Z" fill={cream} stroke={ink} strokeWidth="4" />
       <circle cx="19" cy="29" r="7" fill={active.paper} stroke={ink} strokeWidth="3" />

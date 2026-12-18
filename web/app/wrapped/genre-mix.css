@@ -97,6 +97,10 @@
 }
 .mix-record:focus-visible { outline: 2px solid var(--mix-accent); outline-offset: 2px; }
 .mix-turntable .mix-disc { width: 100%; height: 100%; overflow: visible; }
+.mix-disc svg, .mix-rotor { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.mix-rotor { will-change: transform; pointer-events: none; }
+.mix-center { pointer-events: none; }
+.mix-label { pointer-events: visiblePainted; }
 .mix-turntable .mix-needle {
   position: absolute;
   width: 11%;
@@ -106,7 +110,7 @@
   pointer-events: none;
   filter: drop-shadow(0 3px 1px #0006);
 }
-.mix-slice { cursor: pointer; transition: opacity .4s; }
+.mix-slice { pointer-events: visiblePainted; cursor: pointer; transition: opacity .4s; }
 .mix-slice[data-active="false"] { opacity: .84; }
 .mix-slice:hover { opacity: 1; }
 .mix-record { cursor: grab; -webkit-touch-callout: none; }

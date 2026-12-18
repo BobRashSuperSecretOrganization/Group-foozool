@@ -411,9 +411,9 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
           shade.style.opacity = (s.dim * 0.62 * depthT).toFixed(3);
         }
         el.style.cursor = card.phase === 'drag' ? 'grabbing' : card.pos > 0 ? 'pointer' : s.draggable ? 'grab' : '';
-        el.setAttribute('aria-hidden', String(card.pos !== 0));
-        if (card.pos === 0) el.setAttribute('data-front', '');
-        else el.removeAttribute('data-front');
+        const front = card.pos === 0;
+        if (el.hasAttribute('data-front') !== front) el.toggleAttribute('data-front', front);
+        if (el.getAttribute('aria-hidden') !== String(!front)) el.setAttribute('aria-hidden', String(!front));
       };
 
       const writeStage = (s: Settings) => {
@@ -486,10 +486,14 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
 
         for (const card of deck) {
           if (card.phase === 'drag') {
-            busy = true;
+            // Pointer moves wake the engine. A stationary finger needs no frames.
             write(card, s);
             continue;
           }
+          // All positions behind the stack share the same invisible slot.
+          // Rejoin the spring simulation as soon as either endpoint is visible.
+          if (card.phase === 'rest' && card.p === s.visible && card.pos >= s.visible &&
+              card.from >= s.visible && !card.nudge && !card.v.p) continue;
           const target = targetOf(card, s, time);
           const moving = card.phase === 'exit' || card.phase === 'enter';
           integrate(card, target, moving ? exitOmega : restOmega, moving ? 1 : restZeta, dt);
@@ -509,10 +513,17 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
               card.hold = 0;
             }
           }
-          if (card.hold > time || card.phase !== 'rest') busy = true;
+          let movingCard = card.hold > time || card.phase !== 'rest';
           for (const axis of AXES) {
             const limit = axis === 'p' ? 0.001 : 0.02;
-            if (Math.abs(target[axis] - card[axis]) > limit || Math.abs(card.v[axis]) > limit) busy = true;
+            if (Math.abs(target[axis] - card[axis]) > limit || Math.abs(card.v[axis]) > limit) movingCard = true;
+          }
+          if (movingCard) busy = true;
+          else {
+            for (const axis of AXES) {
+              card[axis] = target[axis];
+              card.v[axis] = 0;
+            }
           }
           write(card, s);
         }
@@ -562,7 +573,8 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
           if (card.pos === position) return;
           card.from = card.pos;
           card.pos = position;
-          card.hold = time + Math.max(0, position) * stagger;
+          card.hold = position >= settingsRef.current.visible && card.from >= settingsRef.current.visible
+            ? 0 : time + position * stagger;
         });
       };
 
