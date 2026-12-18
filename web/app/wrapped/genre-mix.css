@@ -44,14 +44,14 @@
   height: min(25cqi, 16dvh);
   margin: 0;
   line-height: 1.08;
-  letter-spacing: -.075em;
   font-weight: 800;
 }
 .mix-result h1 > span {
-  min-width: 0;
-  overflow: hidden;
+  display: inline-block;
+  flex: none;
+  padding-inline: .08em;
   white-space: nowrap;
-  text-overflow: ellipsis;
+  letter-spacing: -.075em;
 }
 .mix-result > span:first-of-type {
   display: block;
@@ -147,6 +147,29 @@
 .mix-rotor { will-change: transform; pointer-events: none; }
 .mix-center { pointer-events: none; }
 .mix-label { pointer-events: visiblePainted; }
+.mix-spin-hint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mix-record .mix-spin-hint svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mix-spin-hint span {
+  position: absolute;
+  /* The midpoint of the 210–240 degree arc is at 225 degrees. */
+  top: 11.87%;
+  left: 11.87%;
+  color: #fff6dc;
+  font: 400 clamp(10px, 4cqi, 18px)/1 var(--font-anton), Impact, sans-serif;
+  letter-spacing: .06em;
+  text-shadow: 1px 1px #16141b, -1px -1px #16141b;
+  transform: translate(-50%, -50%) rotate(-45deg) translateY(calc(-.5em - 4px));
+}
 .mix-turntable .mix-needle {
   position: absolute;
   width: 11%;

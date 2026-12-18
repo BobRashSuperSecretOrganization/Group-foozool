@@ -5,6 +5,12 @@ import type { WrappedData } from "../../lib/wrapped";
 const ink = "#16141b";
 const cream = "#fff6dc";
 
+// A 30-degree arc centered on the record spindle, 29 units beyond the rim.
+const hintRadius = 330;
+const hintHalfRadius = hintRadius / 2;
+const hintDiagonal = hintHalfRadius * Math.sqrt(3);
+const spinArrow = `M${-hintDiagonal} ${-hintHalfRadius} A${hintRadius} ${hintRadius} 0 0 1 ${-hintHalfRadius} ${-hintDiagonal} l-15.6 1 M${-hintHalfRadius} ${-hintDiagonal} l-8.6 13`;
+
 function Boombox() {
   return <g transform="rotate(-13)" stroke={ink} strokeWidth="4" strokeLinejoin="round" fill={cream}>
     <path d="M-48 -26V-54H48V-26M-39 -26V-46H39V-26" />
@@ -240,6 +246,7 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
 
   return <div className="mix-turntable"><div className="mix-record" ref={record}
     role="slider" aria-orientation="vertical" tabIndex={0} aria-label="Genre" aria-valuemin={1} aria-valuemax={slices.length}
+    aria-description={slices.length > 1 ? "Drag to spin the wheel" : undefined}
     data-held={held} aria-valuenow={preview + 1} aria-valuetext={`${active.name}, ${active.percent}%`}
     onKeyDown={event => {
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -335,6 +342,15 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
         </g>
       </svg>
     </div>
+    {slices.length > 1 && <div className="mix-spin-hint" aria-hidden="true">
+      <span>SPIN ME</span>
+      <svg viewBox="-306 -306 612 612">
+        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path d={spinArrow} stroke={ink} strokeWidth="3.5" vectorEffect="non-scaling-stroke" />
+          <path d={spinArrow} stroke={cream} strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
+        </g>
+      </svg>
+    </div>}
     <svg className="mix-needle" viewBox="0 0 64 58" aria-hidden="true">
       <path d="M7 3Q3 3 3 9V49Q3 56 10 54L59 32Q64 29 59 26L10 4Z" fill={cream} stroke={ink} strokeWidth="4" />
       <circle cx="19" cy="29" r="7" fill={active.paper} stroke={ink} strokeWidth="3" />

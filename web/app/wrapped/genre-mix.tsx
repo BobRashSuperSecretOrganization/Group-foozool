@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useMemo, useState, useLayoutEffect, useRef, type CSSProperties } from "react";
 import FavoriteRounded from "@mui/icons-material/FavoriteRounded";
 import type { GenreSong, WrappedData } from "../../lib/wrapped";
 import { GenreRecord, recordSlices } from "./genre-record";
@@ -37,6 +37,29 @@ export function GenreMix({ data, animate, index, onChange }: {
   const [held, setHeld] = useState(false);
   const playback = useStoryPlayback();
   const active = slices[index];
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  useLayoutEffect(() => {
+    const heading = titleRef.current;
+    const label = heading?.firstElementChild as HTMLSpanElement | null;
+    if (!heading || !label) return;
+    const fit = () => {
+      // Measure the actual glyph widths, including the loaded font and tracking.
+      label.style.fontSize = "";
+      const available = heading.clientWidth - 2;
+      if (available <= 0 || label.offsetWidth <= available) return;
+      const fontSize = parseFloat(getComputedStyle(label).fontSize);
+      label.style.fontSize = `${fontSize * available / label.offsetWidth}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(heading);
+    document.fonts.addEventListener("loadingdone", fit);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", fit);
+    };
+  }, [active.name]);
   const trackRows = Math.max(0, ...slices.map(slice => slice.topSongs?.length ?? 0));
   const reactionChars = Math.max(1, ...slices.flatMap(slice =>
     (slice.topSongs ?? []).map(song => format(song.reactions).length)));
@@ -63,7 +86,7 @@ export function GenreMix({ data, animate, index, onChange }: {
     aria-live={rotating ? "off" : "polite"}>
     <div className="mix-info">
       <div className="mix-result" key={active.name}>
-        <h1 style={{ fontSize: `min(1em, ${164 / active.name.length}cqi)` }}><span title={active.name}>{active.name}</span></h1>
+        <h1 ref={titleRef} style={{ fontSize: `min(1em, ${164 / active.name.length}cqi)` }}><span title={active.name}>{active.name}</span></h1>
         <span><b>{format(active.count)}</b> of {format(data.classifiedShares)} classified shares</span>
         <span className="mix-sr">{active.percent}%</span>
       </div>
