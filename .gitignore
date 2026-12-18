@@ -84,3 +84,8 @@ config.local.toml
 *.sqlite3-shm
 *.sqlite3-journal
 /result.json
+
+# Private analytics configuration
+/analytics/labels.json
+/analytics/write-token
+/analytics/*.htpasswd

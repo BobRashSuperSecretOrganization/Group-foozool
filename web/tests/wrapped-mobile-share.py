@@ -14,7 +14,7 @@ data["artists"] = [dict(artist, name=f"Fixture {i}", imageUrl=None) for i, artis
 data["genres"] = [dict(genre, topSongs=[]) for genre in archive["group"]["genres"]]
 data.update(classifiedShares=sum(g["count"] for g in data["genres"]), genreCoverage=1)
 assert data["genres"][-1]["count"] * 30 < data["classifiedShares"]
-project = "https://github.com/BobRashSuperSecretOrganization/telegram-wrapped-maker"
+project = "https://github.com/BobRashSuperSecretOrganization/telegram-wrapped"
 
 with sync_playwright() as pw:
     browser = getattr(pw, engine).launch()
@@ -46,7 +46,7 @@ with sync_playwright() as pw:
     with page.expect_request("**/api/wrapped?group=1"):
         page.goto(base + "/wrapped", wait_until="domcontentloaded")
     expect(page.locator(".cw-home-header .cw-project-link")).to_have_attribute("href", project)
-    github = page.get_by_role("link", name="View Telegram Wrapped Maker on GitHub")
+    github = page.get_by_role("link", name="View Telegram Wrapped on GitHub")
     expect(github).to_have_text("")
     expect(github.locator("svg")).to_have_count(1)
     expect(page.locator(".cw-home-actions small")).to_have_count(0)

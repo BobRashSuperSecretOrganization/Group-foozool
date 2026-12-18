@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compusic · Analytics</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111116;color:#faf5e9;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1230px;margin:auto;padding:0 4vw 70px}header,nav,.row,.filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{height:82px;border-bottom:1px solid #383740}header strong{font-size:21px;letter-spacing:-1px}header i{height:34px;width:34px;border-radius:100%;background:radial-gradient(circle,#14131b 8%,#ffc1da 10% 26%,transparent 27%),repeating-radial-gradient(circle,#12131d88 0 1px,transparent 2px 4px),conic-gradient(#feaccd,#ffd869,#69e1be,#a697ff,#feaccd)}
+small,.caption,p,footer{color:#b3b1bc;font-size:13px;line-height:1.6}small{margin-left:auto}.row{justify-content:space-between}
+h1{font-size:clamp(34px,5vw,56px);letter-spacing:-.065em;line-height:1;margin:34px 0 25px}h2{font-size:20px;letter-spacing:-.6px;margin:0}p{margin:6px 0}
+button,select,input{background:#20212b;color:inherit;border:1px solid #43424b;border-radius:9px;padding:10px 13px;font:inherit;font-size:14px;max-width:100%}button,select{cursor:pointer}
+button:hover,select:hover{border-color:#e0b8ce}button[aria-pressed=true]{background:#ffc2e0;border-color:#ffc2e0;color:#201627;font-weight:650}
+nav{margin:0 0 22px;gap:7px}#subject{max-width:220px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+article,.panel{background:#1b1b23;border:1px solid #32323c;border-radius:16px;padding:21px;min-width:0}article b{display:block;font-size:clamp(25px,4vw,42px);letter-spacing:-.05em;margin:10px 0}article:nth-child(2) b{color:#ffc2e0}article:nth-child(3) b{color:#86edc9}
+.panel{margin-bottom:16px}.scroll{overflow:auto;margin-top:17px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}td,th{text-align:right;border-bottom:1px solid #34343c;padding:13px 10px}
+th{font:11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.04em;color:#c1bbca;background:#24242d}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#1b1b23;max-width:255px;overflow:hidden;text-overflow:ellipsis}td:first-child{font-weight:600}
+td a{color:#ffcae3;cursor:pointer}a:hover{text-decoration:underline}
+.track{display:inline-block;width:94px;background:#3a3848;border-radius:8px;height:7px;margin-right:10px;vertical-align:middle}.track i{height:100%;background:#91eaca;display:block;border-radius:8px}
+#plot{display:flex;height:178px;gap:clamp(2px,.7vw,10px);align-items:end;border-bottom:1px solid #555264;margin:24px 0 8px;background:repeating-linear-gradient(0deg,transparent 0 43px,#ffffff10 43px 44px)}
+#plot div{flex:1;max-width:86px;border-radius:5px 5px 0 0;min-height:2px;display:flex;align-items:end;background:#fab6d7}
+#plot div i{background:#80e7c7;width:100%;border-radius:4px 4px 0 0}#plot div:hover{outline:2px solid white}
+.empty{text-align:center;color:#c1bec9;padding:55px 12px}footer{margin:16px 0}#warn{color:#ffcc7d;font-size:13px}#status{color:#87e8c5}label{color:#c1bec9;font-size:14px}input{accent-color:#ffa9d2} [hidden]{display:none!important}
+@media(max-width:820px){.cards{grid-template-columns:1fr 1fr}nav{margin-top:15px}.filters{gap:6px}article,.panel{padding:14px}#subject{max-width:53vw}#status{font-size:11px}header{gap:7px}header strong{font-size:18px}header i{width:26px;height:26px}}
+</style></head>
+<body><main><header><i></i><strong>Compusic</strong><span class="caption"> / Analytics</span><small id="status" aria-live="polite">Connecting…</small><button id="refresh" aria-label="Refresh data">↻</button></header>
+<div class="row"><h1>Wrapped analytics</h1><div class="filters"><select id="subject" aria-label="Recap"><option value="all">All recaps</option><option value="group">Group only</option><option value="personal">Personal only</option></select><select id="range" aria-label="Date range"><option value="1">24 hours</option><option selected value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="0">All time</option></select></div></div>
+<nav><button aria-pressed="true">Overview</button><button aria-pressed="false">Recaps</button><button aria-pressed="false">Slides</button></nav>
+<div id="cards" class="cards"></div>
+<section id="trend" class="panel"><div class="row"><h2>Plays by day</h2><div class="caption"><span style="color:#fab6d7">● Started</span>　<span style="color:#80e7c7">● Reached final card</span></div></div><div id="plot"></div><div id="dates" class="row caption"></div></section>
+<section class="panel" id="results"><div class="row"><h2 id="heading"></h2><input id="search" type="search" placeholder="Find a recap" aria-label="Find a recap"><label id="intro"><input id="leads" type="checkbox"> Show intro slides</label></div><p id="hint"></p><div class="scroll" id="table"></div></section>
+<section class="panel" id="more"></section>
+<footer>Visits count active browser sessions across the site. One visit can include several plays. Recap names describe the story viewed, never the viewer. Active time excludes hidden tabs, sharing overlays and long idle periods. Times use Tehran dates. <span id="warn"></span></footer>
+</main><script>
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString("en"),pct=(a,b)=>b?Math.round(a*100/b)+"%":"—",dur=ms=>ms>=60000?Math.floor(ms/60000)+"m "+Math.floor(ms%60000/1000)+"s":(ms/1000).toFixed(1)+"s";
+const safe=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let data,tab=0,rev=0;
+const card=(label,value,detail)=>'<article><span>'+label+'</span><b>'+value+'</b><div class="caption">'+detail+'</div></article>';
+const names={'recap':'Final card','first-share':'First song','month':'Busiest month','genres':'Genre wheel','twin':'Musical match','crowd':'Group portrait','received':'Reactions received','given':'Reactions given'};
+const label=n=>names[n]||n.replaceAll('-',' ').replace(/^./,c=>c.toUpperCase());
+function render(){
+ if(!data)return;
+ const {total:t,visits}=data;
+ $('cards').innerHTML=card('Visits',fmt(visits),'Site-wide sessions')+card('Plays',fmt(t.plays),fmt(t.group)+' group · '+fmt(t.plays-t.group)+' personal')+card('Completion',pct(t.done,t.plays),fmt(t.done)+' reached final card')+card('Avg. active time',t.plays?dur(t.ms/t.plays):'—','Per play');
+ $('trend').hidden=tab!==0;$('more').hidden=tab!==0;$('search').hidden=tab!==1;$('intro').hidden=tab!==2;
+ $('more').innerHTML='<h2>Engagement</h2><p>'+fmt(t.opens)+' share sheet opens　·　'+fmt(t.saves)+' downloads requested or successful native shares　·　'+pct(t.mobile,t.plays)+' mobile plays</p>';
+ const days=Object.keys(data.days),max=Math.max(1,...Object.values(data.days).map(x=>x.plays)),d=new Date(Date.now()+12600000);
+ let bars=[],start;
+ for(let i=0;i<Math.min(90,Number($('range').value)||90);i++){
+  let key=d.toISOString().slice(0,10),v=data.days[key]||{plays:0,done:0};start=key;
+  bars.unshift('<div tabindex="0" title="'+key+' · '+v.plays+' plays · '+v.done+' completed" style="height:'+100*v.plays/max+'%"><i style="height:'+100*v.done/(v.plays||1)+'%"></i></div>');d.setUTCDate(d.getUTCDate()-1)
+ }
+ $('plot').innerHTML=bars.join('');$('dates').innerHTML='<span>'+start+'</span><span>Peak '+fmt(max===1&&!t.plays?0:max)+' plays · Up to 90 days</span><span>Today</span>';
+ const slides=tab===2;
+ $('heading').textContent=['Most viewed recaps','Recap performance','Slide retention'][tab];
+ $('hint').textContent=slides?'Reach counts eligible plays only. Replays count plays with a return visit. Exits exclude completed plays and the last 30 minutes.':'Select a recap to explore its slides. A play starts on the first visible slide.';
+ let rows=[],head;
+ if(slides){
+ head=['Slide','Seen','Eligible','Reach','Median','Average','Replays','Exits','Opens','Saves'];
+ for(const s of data.slides){
+ if(!$('leads').checked&&s.name.startsWith('lead-'))continue;
+ rows.push([safe(label(s.name)),s.reached,s.eligible,'<span class="track"><i style="width:'+pct(s.reached,s.eligible)+'"></i></span>'+pct(s.reached,s.eligible),s.reached?dur(s.median):'—',s.reached?dur(s.mean):'—',s.replays,s.exits,s.opens,s.saves])
+ }
+ }else{
+ head=['Recap','Plays','Completed','Completion','Avg. time','Opens','Saves'];
+ for(const s of data.subjects){
+ if(tab===1&&!s.name.toLowerCase().includes($('search').value.toLowerCase()))continue;
+ rows.push(['<a href="#slides" data-key="'+safe(s.key)+'">'+safe(s.name)+(s.key.endsWith('/group')?' · Group':'')+'</a>',fmt(s.plays),fmt(s.done),pct(s.done,s.plays),dur(s.ms/s.plays),s.opens,s.saves]);
+ if(tab===0&&rows.length===6)break;
+ }}
+ $('table').innerHTML=rows.length?'<table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<div class="empty">'+(t.plays?'No matching recaps.':'No plays recorded in this selection yet.')+'</div>';
+ $('warn').textContent=data.disk<1024?'Server disk low · '+data.disk+' MB available.':'';
+}
+function show(i){tab=i;document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));render()}
+async function load(){
+ const id=++rev,sel=$('subject'),v=sel.value;
+ try{
+ const r=await fetch('/report?days='+$('range').value+'&subject='+encodeURIComponent(v),{cache:'no-store'});
+ if(!r.ok)throw Error();
+ const body=await r.json();if(id!==rev)return;data=body;
+ while(sel.length>3)sel.remove(3);
+ for(const [key,name] of data.choices)sel.add(new Option(name+' · '+key.split('/')[1].slice(-3),key));
+ sel.value=v;if(!sel.value){sel.value='all';return load()}
+ $('status').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});render()
+ }catch{$('status').textContent='Refresh failed'}
+}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>show(i));
+$('table').onclick=e=>{if(e.target.dataset.key){e.preventDefault();$('subject').value=e.target.dataset.key.endsWith('/group')?'group':e.target.dataset.key;show(2);load()}};
+$('search').oninput=render;$('leads').onchange=render;$('subject').onchange=$('range').onchange=$('refresh').onclick=load;
+load();setInterval(()=>{if(!document.hidden)load()},30000)
+</script></body></html>

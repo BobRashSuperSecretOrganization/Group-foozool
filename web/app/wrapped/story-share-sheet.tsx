@@ -176,6 +176,7 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision, so
     setError("");
     try {
       await navigator.share({ files: [image.file] });
+      window.dispatchEvent(new Event("cw-saved"));
       closeSheet();
     } catch (reason) {
       if (!(reason instanceof DOMException && reason.name === "AbortError")) {
@@ -215,10 +216,10 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision, so
         {canShare ? <Button variant="contained" className="cw-share-primary" disabled={sharing}
           startIcon={<IosShareRounded />} onClick={() => void shareImage()}>Share image</Button>
           : <Button variant="contained" className="cw-share-primary"
-            component="a" download={filename} href={image?.url} disabled={!image}
+            component="a" onClick={() => window.dispatchEvent(new Event("cw-saved"))} download={filename} href={image?.url} disabled={!image}
             startIcon={<DownloadRounded />}>Download PNG</Button>}
       </div>
-      {canShare && <Button className="cw-share-download" component="a" download={filename}
+      {canShare && <Button className="cw-share-download" component="a" onClick={() => window.dispatchEvent(new Event("cw-saved"))} download={filename}
         href={image.url} disabled={sharing} startIcon={<DownloadRounded />}>Download PNG</Button>}
     </SwipeableDrawer>
   </>;

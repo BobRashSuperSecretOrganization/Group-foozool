@@ -1,8 +1,8 @@
-# Telegram Wrapped Maker
+# Telegram Wrapped
 
 **What would your group chat’s Wrapped look like?**
 
-Telegram Wrapped Maker turns a Telegram group’s JSON export into an interactive music recap for the whole community and a personal story for each member. It matches shared songs against Deezer, brings back the album covers and audio previews, and uses the chat’s own reactions to tell you which tracks people loved.
+Telegram Wrapped turns a Telegram group’s JSON export into an interactive music recap for the whole community and a personal story for each member. It matches shared songs against Deezer, brings back the album covers and audio previews, and uses the chat’s own reactions to tell you which tracks people loved.
 
 Compusic is the community we built it for. You can run the same project on your own chat history.
 
@@ -29,8 +29,8 @@ A track can win two different ways. If three people post the same recording and 
 The repository includes a prebuilt recap. Use Node.js 22 and npm. If you already have a checkout, start with `cd web` from the repository root.
 
 ```sh
-git clone https://github.com/BobRashSuperSecretOrganization/telegram-wrapped-maker.git
-cd telegram-wrapped-maker
+git clone https://github.com/BobRashSuperSecretOrganization/telegram-wrapped.git
+cd telegram-wrapped
 cd web
 npm ci
 npm run dev
