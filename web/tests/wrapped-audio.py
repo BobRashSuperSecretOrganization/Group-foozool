@@ -193,6 +193,17 @@ with sync_playwright() as playwright:
     expect(pill).to_have_text(wheel_song)
     expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
     expect(player).to_have_attribute('src', f"/api/wrapped/preview?id={genres[0]['topSongs'][0]['deezerId']}")
+    # If the lead song has disappeared from Deezer, try the next song in this genre.
+    missing = genres[1]['topSongs'][0]['deezerId']
+    pattern = f'**/api/wrapped/preview?id={missing}*'
+    page.route(pattern, lambda route: route.fulfill(status=404))
+    wheel.press("ArrowDown")
+    expect(pill).to_have_text(genres[1]['topSongs'][1]['title'])
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    page.unroute(pattern)
+    wheel.press("ArrowUp")
+    expect(pill).to_have_text(wheel_song)
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
     # A manual pick must be cleared when the needle moves.
     page.locator('.mix-tracks button').nth(1).click()
     expect(pill).to_have_text(genres[0]['topSongs'][1]['title'])

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alignment, Fit, Layout, RuntimeLoader, useRive } from "@rive-app/react-webgl2";
 import { recapArtwork } from "../app/wrapped/story-assets";
 
@@ -45,8 +45,32 @@ export default function WrappedRecapMotion({ buffer, paused, leaving, storyId, a
     shouldDisableRiveListeners: true,
     layout,
     onLoadError: onError,
-  });
+  }, { customDevicePixelRatio: 1 });
+
+  // The decorative Rive canvas is independent of text, cover art and exported PNGs.
+  // Sample once per deck. Ignore background tabs and isolated stalls during loading.
+  const [lowResolution, setLowResolution] = useState(false);
+  useEffect(() => {
+    if (!rive || paused || lowResolution) return;
+    let previous = 0, frames = 0, slow = 0;
+    let frame = requestAnimationFrame(sample);
+    function sample(time: number) {
+      if (document.hidden) {
+        previous = frames = slow = 0;
+      } else if (previous) {
+        if (time - previous > 35) slow++;
+        if (++frames === 8) {
+          if (slow >= 6) setLowResolution(true);
+          return;
+        }
+      }
+      previous = document.hidden ? 0 : time;
+      frame = requestAnimationFrame(sample);
+    }
+    return () => cancelAnimationFrame(frame);
+  }, [rive, paused, lowResolution]);
   const artboards = useRef(new Map<string, NonNullable<ReturnType<NonNullable<typeof rive>["getBindableArtboard"]>>>());
+  const settled = useRef(false);
   const current = useRef<{ storyId: string; slot: "A" | "B"; artworkId: string } | null>(null);
 
   useLayoutEffect(() => {
@@ -58,11 +82,18 @@ export default function WrappedRecapMotion({ buffer, paused, leaving, storyId, a
     if (!rive || paused || leaving) return;
     const introComplete = rive.viewModelInstance?.trigger("introComplete");
     if (!introComplete) { onError(); return; }
+    let settle: number | undefined;
     const complete = () => {
-      if (current.current?.storyId === storyId) onIntroComplete(storyId);
+      if (current.current?.storyId !== storyId || settle !== undefined) return;
+      onIntroComplete(storyId);
+      // Leave the last frame on screen instead of repainting while someone reads.
+      settle = window.setTimeout(() => { settled.current = true; rive.pause(); }, 1800);
     };
     introComplete.on(complete);
-    return () => introComplete.off(complete);
+    return () => {
+      clearTimeout(settle);
+      introComplete.off(complete);
+    };
   }, [rive, paused, leaving, storyId, artworkId, onIntroComplete, onError]);
 
   useLayoutEffect(() => {
@@ -96,16 +127,17 @@ export default function WrappedRecapMotion({ buffer, paused, leaving, storyId, a
 
   useEffect(() => {
     if (!rive) return;
+    settled.current = false;
     const update = () => {
-      if (paused || document.hidden) rive.pause();
-      else rive.play();
+      if (paused || document.hidden || settled.current) rive.pause();
+      else if (!rive.isPlaying) rive.play();
     };
     update();
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
-  }, [rive, paused]);
+  }, [rive, paused, storyId, leaving]);
 
-  return <div ref={setContainerRef} className="cw-recap-motion" data-motion={rive ? (paused ? "paused" : "playing") : "loading"}>
+  return <div ref={setContainerRef} className="cw-recap-motion" data-low-resolution={lowResolution || undefined} data-motion={rive ? (paused ? "paused" : "playing") : "loading"}>
     <canvas ref={setCanvasRef} />
   </div>;
 }

@@ -18,8 +18,9 @@ export function RollingStat({ value }: { value: number }) {
         return Array.from(text, (digit) => {
           const position = place++;
           const distance = Number(number.slice(0, position + 1).join(""));
-          // Keep the carry on small counts and collapse extra revolutions on large ones.
-          const turns = distance < 10 ? distance : 10 + digits.indexOf(digit);
+          // Sample long rolls so large display digits never need a 20-glyph texture.
+          const travel = distance < 10 ? distance : 10 + digits.indexOf(digit);
+          const turns = Math.min(travel, 6);
           const down = value < 0;
           const style = {
             "--reel-start": down ? `${-turns * 1.12}em` : "0em",
@@ -28,7 +29,7 @@ export function RollingStat({ value }: { value: number }) {
           return <span className="cw-reel-digit" key={`${index}-${position}`}>
             <span className="cw-reel-strip" style={style}>
               {Array.from({ length: turns + 1 }, (_, step) =>
-                <span key={step}>{digits[(down ? turns - step : step) % 10]}</span>
+                <span key={step}>{digits[Math.round((down ? turns - step : step) * travel / (turns || 1)) % 10]}</span>
               )}
             </span>
           </span>;

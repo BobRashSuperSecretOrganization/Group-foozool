@@ -91,7 +91,7 @@ with sync_playwright() as p:
         arg=frame,
     )
     assert canvas.evaluate(grain_patch) == paper_pixels
-    assert canvas.evaluate("el => Math.abs(el.clientWidth - el.closest('section').clientWidth) < 2")
+    assert canvas.evaluate("el => Math.abs(el.getBoundingClientRect().width - el.closest('section').clientWidth) < 2")
     expect_sequential_reveal(page, ".liner-beat")
     expect(page.get_by_role("heading", name="One chat. Everyone who pressed send.")).to_be_visible()
 
@@ -154,15 +154,10 @@ with sync_playwright() as p:
     assert "".join(wheel["end"] for wheel in wheels) == result.replace(",", "")
     expect(reel.locator(".cw-reel-display")).to_have_css("mask-image", re.compile(r"linear-gradient"))
     expect(reel.locator(".cw-reel-strip").first).to_have_css("filter", "none")
-    edge = reel.locator(".cw-reel-display").evaluate("""el => {
-      const style = getComputedStyle(el, '::after');
-      return { blur: style.backdropFilter, mask: style.maskImage };
-    }""")
-    assert edge["blur"].startswith("blur(") and "16%" in edge["mask"] and "84%" in edge["mask"], edge
-    page.wait_for_function("""() => {
-      const reel = document.querySelector('.liner-shares h1 .cw-reel-display');
-      return reel && getComputedStyle(reel, '::after').opacity === '0';
-    }""")
+    assert reel.locator(".cw-reel-display").evaluate(
+        "el => getComputedStyle(el, '::after').backdropFilter") == "none"
+    assert reel.locator(".cw-reel-strip").evaluate_all(
+        "strips => strips.every(el => el.childElementCount <= 7)")
 
     expect(page.locator(".cw-scatter")).to_have_count(0)
 

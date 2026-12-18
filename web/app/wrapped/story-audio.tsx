@@ -57,8 +57,9 @@ export type StoryAudioHandle = {
   playOpening: (id: number) => Promise<void>;
 };
 
-export function StoryAudio({ track, nextTrackId, preloadId, preparing, storyId, suspended, children, ref }: {
+export function StoryAudio({ track, wheelTracks, nextTrackId, preloadId, preparing, storyId, suspended, children, ref }: {
   track: StoryTrack | null;
+  wheelTracks?: StoryTrack[];
   nextTrackId?: number;
   preloadId?: number;
   preparing: boolean;
@@ -78,9 +79,13 @@ export function StoryAudio({ track, nextTrackId, preloadId, preparing, storyId, 
   const [paused, setPaused] = useState(false);
   const [override, setOverride] = useState<{ storyId?: string; track: StoryTrack }>();
   // A manual song choice only lasts until the next story or genre.
-  useEffect(() => setOverride(undefined), [storyId]);
+  const [backup, setBackup] = useState<{ storyId?: string; track: StoryTrack }>();
+  useEffect(() => {
+    setOverride(undefined);
+    setBackup(undefined);
+  }, [storyId]);
   const manual = Boolean(override && override.storyId === storyId);
-  const selected = manual && override ? override.track : track;
+  const selected = manual && override ? override.track : backup && backup.storyId === storyId ? backup.track : track;
   const selectedId = selected?.deezerId;
 
   const bindPlayer = useCallback((audio: HTMLAudioElement | null) => {
@@ -198,6 +203,15 @@ export function StoryAudio({ track, nextTrackId, preloadId, preparing, storyId, 
     },
     playOpening: id => start(id, 'opening'),
   }), [start]);
+
+  // The catalog can list a track whose audio is no longer available. After the
+  // normal retry, stay in this genre and try the next ranked preview.
+  useEffect(() => {
+    if (!wheelTracks || manual || paused || !failedId || failedId !== selectedId) return;
+    const index = wheelTracks.findIndex(song => song.deezerId === failedId);
+    const next = index >= 0 && wheelTracks.slice(index + 1).find(song => song.deezerId !== failedId);
+    if (next) setBackup({ storyId, track: next });
+  }, [wheelTracks, storyId, failedId, selectedId, manual, paused]);
 
   // Keep the buffered opening clip on the player as the loading screen becomes the first story.
   useEffect(() => {

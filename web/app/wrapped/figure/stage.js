@@ -9,12 +9,15 @@ export function mount(canvas, person, color, previous, onOpen) {
     if (box) box.render();
     else view.draw({ yaw, pitch, zoom: 0.915 });
   }
-  function resize() {
-    const size = Math.max(1, Math.min(1080, Math.round(canvas.clientWidth * Math.min(Math.max(devicePixelRatio, 2), 3))));
+  function resize(force = false) {
+    // Animate the box at display size and restore the full image for posing and export.
+    const ratio = box ? Math.min(devicePixelRatio, 1.5) : Math.min(Math.max(devicePixelRatio, 2), 3);
+    const size = Math.max(1, Math.min(box ? 720 : 1080, Math.round(canvas.clientWidth * ratio)));
+    if (!force && canvas.width === size && canvas.height === size) return;
     view.resize(size, size);
     draw();
   }
-  const observer = new ResizeObserver(resize);
+  const observer = new ResizeObserver(() => resize());
   function dispose() {
     disposed = true;
     observer.disconnect();
@@ -27,11 +30,11 @@ export function mount(canvas, person, color, previous, onOpen) {
       box = packageFigure(view, model, person.name, color, () => {
         box = null;
         if (disposed) return;
-        draw();
+        resize(true);
         onOpen();
       });
     }
-    resize();
+    resize(true);
     observer.observe(canvas);
   } catch (error) {
     dispose();

@@ -128,9 +128,8 @@ function waitForTimeout(duration: number, signal: AbortSignal) {
   });
 }
 
-function genrePreview(songs?: GenreSong[]) {
-  const song = songs?.find(song => song.deezerId);
-  return song?.deezerId ? { deezerId: song.deezerId, title: song.title } : null;
+function genrePreviews(songs?: GenreSong[]) {
+  return (songs ?? []).flatMap(song => song.deezerId ? [{ deezerId: song.deezerId, title: song.title }] : []);
 }
 
 export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) {
@@ -732,11 +731,12 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     soundtrackCursor.current = { plan: soundtrack, index: soundtrackIndex };
   }, [soundtrack, soundtrackIndex]);
   // The needle controls playback only on the wheel. Keep the story cursor for when we leave.
-  const currentTrack = genreMix ? genrePreview(data?.genres[genreIndex]?.topSongs)
-    : soundtrack[soundtrackIndex] ?? null;
+  const wheelTracks = useMemo(() => genreMix ? genrePreviews(data?.genres[genreIndex]?.topSongs) : undefined,
+    [genreMix, data, genreIndex]);
+  const currentTrack = wheelTracks ? wheelTracks[0] ?? null : soundtrack[soundtrackIndex] ?? null;
   const nextGenre = genreMix && data ? (genreIndex + 1) % data.genres.length : 0;
   const nextTrackId = genreMix || lead?.leadsTo === "genres"
-    ? genrePreview(data?.genres[nextGenre]?.topSongs)?.deezerId
+    ? genrePreviews(data?.genres[nextGenre]?.topSongs)[0]?.deezerId
     : soundtrack.slice(soundtrackIndex + 1).find(track => track && track.deezerId !== currentTrack?.deezerId)?.deezerId;
   const membership = result && 'membership' in result ? result.membership : null;
   const firstShare = result && 'firstShare' in result ? result.firstShare : null;
@@ -823,7 +823,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       aria-label={data ? `${data.person.name}’s Wrapped` : pendingPerson ? 'Preparing your Wrapped' : 'Find your Compusic Wrapped'}
     >
       <StoryAudio key={data?.scope === 'group' ? 'group' : data?.person.id ?? pendingPerson?.id ?? (loading ? 'group' : undefined)}
-        track={currentTrack} nextTrackId={nextTrackId} ref={storyAudio}
+        track={currentTrack} wheelTracks={wheelTracks} nextTrackId={nextTrackId} ref={storyAudio}
         preparing={loading && !data} preloadId={pendingPerson ? openingPreviewId : undefined}
         storyId={genreMix ? `${storyId}/${genreIndex}` : storyId} suspended={entering || leaving}>
       {data && story ? <>
@@ -845,7 +845,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
         </nav>
         <header className="cw-story-toolbar">
           <a href="/" className="cw-brand" aria-label="Compusic home"><Logo /><span className="cw-brand-title">Compusic</span></a>
-          {!entering && <NowPlaying />}
+          {!entering && (wheelTracks?.length === 0 ? <span className="cw-now-playing">No preview available</span> : <NowPlaying />)}
           <IconButton className="cw-story-share" aria-label="Share this story" aria-haspopup="dialog"
             disabled={entering || leaving || (personalFinale && (!currentPose || editing))}
             onPointerEnter={warmStoryImageRenderer} onFocus={warmStoryImageRenderer}
@@ -860,7 +860,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
         </div>
         <StoryShareSheet key={`${data.person.id}/${storyId}/${genreMix ? genreIndex : ""}`}
           revision={personalFinale ? currentPose : data} open={shareOpen} onClose={() => setShareOpen(false)}
-          source={storyContent} canPrepare={!genreMix && !waitingForBackground && !leaving && (!personalFinale || Boolean(currentPose && !editing))}
+          source={storyContent}
           filename={`compusic-${data.scope === 'group' ? 'group-' : ''}${story.id}.png`}
           artwork={result?.id === "crowd" ? <div className="cw-share-crowd"><div className="cg-poster-frame"><img className="cg-poster" src="/figures/crowd.webp" width={2500} height={1855} alt="All 420 Compusic figures standing together" /></div><ProjectImprint /></div> :
             <div className={`cw-share-artwork story-${chapterId}${lead ? " story-lead" : ""}`}>

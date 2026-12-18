@@ -72,7 +72,7 @@ export function PersonalMonthChart({ months, busiest }: {
       if (canCycle && (event.target as Element).closest(".card-swap-slot")) event.stopPropagation();
     }}>
       <CardSwap {...tower} {...size}
-        autoplay={false} draggable={canCycle} intro={false} parallax={0} hoverSpread={0}>
+        speed={1.35} autoplay={false} draggable={canCycle} intro={false} parallax={0} hoverSpread={0}>
         {cards}
       </CardSwap>
     </div>

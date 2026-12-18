@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { captureArtwork, imagePixels, SharedArtwork } from "./recap-art";
-import { savingData } from "./preload";
 import Button from "@mui/material/Button";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import IconButton from "@mui/material/IconButton";
@@ -62,17 +61,15 @@ export function warmStoryImageRenderer() {
   void loadRenderer().catch(() => {});
 }
 
-export function StoryShareSheet({ open, onClose, filename, artwork, revision, source, canPrepare }: {
+export function StoryShareSheet({ open, onClose, filename, artwork, revision, source }: {
   open: boolean;
   onClose: () => void;
   filename: string;
   artwork: ReactNode;
   revision?: object;
   source: RefObject<HTMLDivElement | null>;
-  canPrepare: boolean;
 }) {
   const stage = useRef<HTMLDivElement>(null);
-  const requested = useRef(false);
   const mobile = useMediaQuery("(pointer: coarse), (max-width: 700px)");
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [attempt, setAttempt] = useState(0);
@@ -88,39 +85,13 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision, so
     return () => URL.revokeObjectURL(cachedImage.url);
   }, [cachedImage]);
 
-  // Prepare only the current, settled story. Opening the drawer takes priority
-  // over the idle delay and can reuse an in-flight or completed export.
+  // Rendering a PNG clones and paints the whole slide. Only do it on request.
   useEffect(() => {
-    if (open) {
-      // A speculative failure gets one fresh attempt when the user asks to share.
-      if (!requested.current && error && prepared && !image) {
-        setError("");
-        setAttempt(value => value + 1);
-      }
-      requested.current = true;
-      if (!image && !prepared) {
-        setError("");
-        setPreparation({ revision, artwork: captureArtwork(source.current) });
-      }
-      return;
+    if (open && !image && !prepared) {
+      setError("");
+      setPreparation({ revision, artwork: captureArtwork(source.current) });
     }
-    if (!canPrepare && prepared) setPreparation(null);
-    if (image || prepared || requested.current || !canPrepare || savingData()) return;
-    let idle: number | undefined;
-    const timer = window.setTimeout(() => {
-      const prepare = () => {
-        if (document.hidden || !source.current || Array.from(source.current.querySelectorAll("img")).some(img => !img.complete)) return;
-        setError("");
-        setPreparation({ revision, artwork: captureArtwork(source.current) });
-      };
-      if (typeof requestIdleCallback === "function") idle = requestIdleCallback(prepare);
-      else prepare();
-    }, 2500);
-    return () => {
-      window.clearTimeout(timer);
-      if (idle !== undefined) cancelIdleCallback(idle);
-    };
-  }, [open, canPrepare, image, prepared, revision, source, error]);
+  }, [open, image, prepared, revision, source]);
 
   useEffect(() => {
     const node = stage.current;

@@ -71,8 +71,9 @@ export function packageFigure(view, model, name, color, finish) {
         }
         lastSpin = now;
         // Start after the first visible frame, independent of GPU warm-up.
-        root.rotation.y = startingYaw - turnRate * Math.max(0, now - spinStart) / 1000;
-        moving = true;
+        const turn = turnRate * Math.max(0, now - spinStart) / 1000;
+        root.rotation.y = startingYaw - Math.min(tau, turn);
+        moving = turn < tau;
       }
     } else if (step === 1) {
       const t = reduced ? 1 : Math.min(1, elapsed / 620);
@@ -165,7 +166,7 @@ export function packageFigure(view, model, name, color, finish) {
     }
     tick(at);
   }
-  render();
+  // The stage draws the first frame after sizing the canvas.
   const spinStart = performance.now() + 450;
   if (!reduced) frame = requestAnimationFrame(tick);
   return { tap, close, render };
