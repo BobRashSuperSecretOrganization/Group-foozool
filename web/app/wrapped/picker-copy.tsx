@@ -11,7 +11,8 @@ export function PickerCopy({ entering, children }: { entering: boolean; children
     const search = pane?.querySelector<HTMLDivElement>(".cw-search-content");
     const results = search?.querySelector<HTMLDivElement>(".cw-search-results");
     const body = results?.firstElementChild;
-    if (!pane || !layout || !search || !results || !body || entering) return;
+    if (!pane || !layout || !search || !results || !body || entering
+      || typeof ResizeObserver === "undefined" || typeof Element.prototype.animate !== "function") return;
 
     const motion = matchMedia("(prefers-reduced-motion: no-preference)");
     const desktop = matchMedia("(width > 700px)");

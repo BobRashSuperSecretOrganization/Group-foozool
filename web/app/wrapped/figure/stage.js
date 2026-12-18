@@ -3,6 +3,7 @@ import { packageFigure } from "./reveal.js";
 
 // This module and its WebGL dependencies load only on the personal reveal.
 export function mount(canvas, person, color, previous, onOpen) {
+  if (typeof ResizeObserver === "undefined") throw new Error("ResizeObserver is unavailable");
   const view = setup(canvas);
   let box, disposed = false, yaw = previous?.yaw ?? -0.32, pitch = previous?.pitch ?? 0.08;
   function draw() {

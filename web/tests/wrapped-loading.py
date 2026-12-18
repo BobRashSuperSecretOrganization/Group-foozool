@@ -10,8 +10,20 @@ with sync_playwright() as p:
     for fallback in [False, True]:
         page = browser.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=3)
         requests, errors = [], []
+        page.add_init_script('''(() => {
+          const getContext = HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+            const context = getContext.call(this, type, ...args);
+            if (type === 'webgl2' && args[0]?.failIfMajorPerformanceCaveat) {
+              performance.mark('wrapped-graphics-checked');
+            }
+            return context;
+          };
+        })()''')
         page.on('request', lambda request: requests.append(request.url))
         page.on('pageerror', lambda error: errors.append(str(error)))
+        # Group catalog warmup is separate from the local Rive startup.
+        page.route('**/api/wrapped?group=1', lambda route: route.fulfill(status=503))
         if fallback:
             page.route('**/rive/rive.wasm', lambda route: route.fulfill(content_type='application/wasm', body=b'invalid wasm for fallback test'))
         page.goto(base, wait_until='domcontentloaded', timeout=60000)
@@ -23,11 +35,12 @@ with sync_playwright() as p:
             assert any(urlparse(url).path == '/rive/rive_fallback.wasm' for url in requests)
         else:
             timings = page.evaluate('''() => ({
-              domReady: performance.getEntriesByType('navigation')[0].domContentLoadedEventStart,
+              graphicsChecked: performance.getEntriesByName('wrapped-graphics-checked')[0]?.startTime,
               assets: performance.getEntriesByType('resource').filter(r => ['/rive/rive.wasm', '/rive/wrapped-covers.riv'].includes(new URL(r.name).pathname)).map(r => ({path: new URL(r.name).pathname, start: r.startTime}))
             })''')
             assert len(timings['assets']) == 2, 'Preloaded runtime and artwork must each be fetched once.'
-            assert all(asset['start'] < timings['domReady'] for asset in timings['assets']), timings
+            assert timings['graphicsChecked'] is not None, 'The graphics probe must run before asset requests.'
+            assert all(asset['start'] >= timings['graphicsChecked'] for asset in timings['assets']), timings
             # The dashboard still gets its own shell, charts, and local font when opened.
             page.goto(base + '/statistics', wait_until='domcontentloaded')
             expect(page.get_by_role('heading', name='Songs posted over time')).to_be_visible(timeout=60000)
@@ -38,4 +51,4 @@ with sync_playwright() as p:
         assert not errors, errors
         page.close()
     browser.close()
-    print('Passed: local-only loading, early single asset requests, local compatibility fallback, dashboard shell and return navigation')
+    print('Passed: local-only loading, single asset requests after graphics check, local compatibility fallback, dashboard shell and return navigation')

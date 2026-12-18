@@ -195,7 +195,7 @@ function TicketCard({ data, pose, edit, share, onStyle }: {
 
   useLayoutEffect(() => {
     const node = toy.current;
-    if (!interactive || !node || !origin || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!interactive || !node || !origin || typeof node.animate !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const dest = node.getBoundingClientRect();
     if (!dest.width || !origin.width) return;
     // The story viewport can itself be scaled on short screens.

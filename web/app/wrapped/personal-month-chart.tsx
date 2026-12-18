@@ -33,6 +33,10 @@ export function PersonalMonthChart({ months, busiest }: {
       setSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
     };
     measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     observer.observe(content);

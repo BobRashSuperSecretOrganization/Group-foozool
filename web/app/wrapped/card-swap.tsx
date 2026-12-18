@@ -826,8 +826,9 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
       deck.forEach(card => write(card, s0));
       wake();
 
-      const resizeObserver = new ResizeObserver(fit);
-      resizeObserver.observe(root);
+      const resizeObserver = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(fit);
+      resizeObserver?.observe(root);
+      if (!resizeObserver) window.addEventListener('resize', fit);
       const intersectionObserver = new IntersectionObserver(entries => {
         state.inView = entries[entries.length - 1]?.isIntersecting ?? true;
         schedule();
@@ -846,7 +847,8 @@ const CardSwap = forwardRef<CardSwapHandle, CardSwapProps>(
         cancelAnimationFrame(state.raf);
         clearTimeout(state.timer);
         state.queue.forEach(clearTimeout);
-        resizeObserver.disconnect();
+        resizeObserver?.disconnect();
+        if (!resizeObserver) window.removeEventListener('resize', fit);
         intersectionObserver.disconnect();
         root.removeEventListener('pointermove', onMove);
         root.removeEventListener('pointerleave', onLeave);

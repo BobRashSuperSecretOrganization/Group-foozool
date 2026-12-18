@@ -1,5 +1,7 @@
+import { supportsWrappedGraphics } from "./graphics";
+
 export function storyMotionEnabled() {
-  return !matchMedia("(prefers-reduced-motion: reduce)").matches && typeof Element.prototype.animate === "function";
+  return !matchMedia("(prefers-reduced-motion: reduce)").matches && supportsWrappedGraphics();
 }
 
 export async function playStoryOutro(outgoing: Element[], signal: AbortSignal, duration = 340) {

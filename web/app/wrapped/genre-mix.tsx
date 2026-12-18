@@ -52,11 +52,13 @@ export function GenreMix({ data, animate, index, onChange }: {
       label.style.fontSize = `${fontSize * available / label.offsetWidth}px`;
     };
     fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(heading);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(fit);
+    observer?.observe(heading);
+    if (!observer) window.addEventListener("resize", fit);
     document.fonts.addEventListener("loadingdone", fit);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
+      if (!observer) window.removeEventListener("resize", fit);
       document.fonts.removeEventListener("loadingdone", fit);
     };
   }, [active.name]);

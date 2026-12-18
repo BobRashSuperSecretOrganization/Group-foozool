@@ -28,6 +28,7 @@ import { artworkFor, recapArtwork, storyPoster } from "./story-assets";
 import { PersonalLoading } from "./personal-loading";
 import { PickerCopy } from "./picker-copy";
 import { playStoryOutro, storyMotionEnabled, waitForStorySplice } from "./story-transition";
+import { supportsWrappedGraphics } from "./graphics";
 import "./wrapped.css";
 import "./recap.css";
 import { StoryShareSheet, warmStoryImageRenderer } from "./story-share-sheet";
@@ -191,7 +192,9 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
   const selection = useRef<AbortController | null>(null);
   const groupRequest = useRef<{ controller: AbortController; result: Promise<Wrapped> } | null>(null);
   const searchVersion = useRef(0);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const [motionMode, setMotionMode] = useState<'pending' | 'animated' | 'static'>('pending');
+  const reducedMotion = motionMode === 'static';
+  const graphicsEnabled = motionMode === 'animated';
   const [homeDeparting, setHomeDeparting] = useState(false);
   const [artworkVersion, setArtworkVersion] = useState(0);
   const [transitionFrame, setTransitionFrame] = useState<{ width: number; height: number } | null>(null);
@@ -258,11 +261,11 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
 
   useEffect(() => {
     if (openingComplete || resuming) return;
-    const visualReady = reducedMotion ? posterSettled : motionState === 'ready' || (motionState === 'failed' && posterSettled);
+    const visualReady = reducedMotion ? posterSettled : graphicsEnabled && (motionState === 'ready' || (motionState === 'failed' && posterSettled));
     if (openingExpired || (fontState !== 'loading' && storyFontsSettled && visualReady)) {
       setOpeningComplete(true);
     }
-  }, [openingComplete, resuming, openingExpired, fontState, storyFontsSettled, motionState, reducedMotion, posterSettled]);
+  }, [openingComplete, resuming, openingExpired, fontState, storyFontsSettled, motionState, reducedMotion, graphicsEnabled, posterSettled]);
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -287,14 +290,14 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     };
   }, []);
   useEffect(() => {
-    if (!preview && openingComplete && !reducedMotion) void import('../../components/wrapped-people-motion');
-  }, [preview, openingComplete, reducedMotion]);
+    if (!preview && openingComplete && graphicsEnabled) void import('../../components/wrapped-people-motion');
+  }, [preview, openingComplete, graphicsEnabled]);
   useEffect(() => {
     if (active >= 0) document.getElementById(`cw-member-${active}`)?.scrollIntoView({ block: 'nearest' });
   }, [active]);
   useEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => setReducedMotion(media.matches);
+    const update = () => setMotionMode(media.matches || !supportsWrappedGraphics() ? 'static' : 'animated');
     update(); media.addEventListener('change', update);
     return () => {
       media.removeEventListener('change', update);
@@ -377,10 +380,14 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
         layout.style.setProperty("--story-scale", scale);
       }
     };
+    fit();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', fit);
+      return () => window.removeEventListener('resize', fit);
+    }
     const observer = new ResizeObserver(fit);
     observer.observe(viewport);
     for (const part of layout.children) observer.observe(part, { box: "border-box" });
-    fit();
     return () => observer.disconnect();
   });
   useLayoutEffect(() => {
@@ -564,9 +571,9 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       else setScreen('search');
     };
     const focusDestination = () => {
-      if (!wrapped && matchMedia('(prefers-reduced-motion: reduce)').matches) focusSearchAfterEntrance();
+      if (!wrapped && reducedMotion) focusSearchAfterEntrance();
     };
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (reducedMotion) {
       reveal();
       setTimeout(focusDestination, 0);
       return;
@@ -779,12 +786,12 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       {standardResult?.body && <div className="liner-body" key={'body-' + storyId}>{standardResult.body}</div>}
     </>;
   }
-  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${pendingPerson ? ' cw-preparing' : ''}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete}>
-    <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />
-    {!preview && <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" media="(prefers-reduced-motion: no-preference)" />}
+  return <main className={`cw-app${!data && screen === 'home' ? ' cw-home cw-home-collection' : data ? ' cw-deck' : ' cw-deck cw-picker-deck'}${pendingPerson ? ' cw-preparing' : ''}${entering ? ' cw-cinema' : ''}${openingComplete ? ' cw-opening-ready' : ' cw-opening-pending'}${fallbackFont ? ' cw-font-fallback' : ''}`} ref={app} aria-busy={!openingComplete} data-ready={openingComplete} data-graphics={motionMode}>
+    {graphicsEnabled && <link rel="preload" href="/rive/rive.wasm" as="fetch" type="application/wasm" crossOrigin="anonymous" />}
+    {graphicsEnabled && !preview && <link rel="preload" href="/rive/wrapped-covers.riv" as="fetch" crossOrigin="anonymous" />}
     {((!data && screen === 'home') || entering) && <div ref={artwork} className="cw-home-art" aria-hidden="true" style={transitionFrame ? { position: 'fixed', ...transitionFrame, left: 0, top: 0, right: 'auto', transform: 'none', zIndex: 40, pointerEvents: 'none' } : undefined}>
       <Image src="/rive/wrapped-covers-still.png" alt="" width={950} height={950} priority className="cw-home-poster" onLoad={() => setPosterSettled(true)} onError={() => setPosterSettled(true)} />
-      {!reducedMotion && <HomeMotion key={artworkVersion} departing={homeDeparting} start={openingComplete} onReady={motionPrepared} onError={motionFailed} />}
+      {graphicsEnabled && <HomeMotion key={artworkVersion} departing={homeDeparting} start={openingComplete} onReady={motionPrepared} onError={motionFailed} />}
     </div>}
     <div className="cw-opening" aria-hidden={openingComplete}>
       <div className="cw-opening-top" aria-hidden="true" />
@@ -829,7 +836,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       {data && story ? <>
         <div className="liner-background" data-background={story.id} data-leaving={leaving} aria-hidden="true">
           <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(artworkId)}")` }} />
-          {!reducedMotion && !backgroundFailed && <RecapMotion buffer={recapBuffer} paused={entering} leaving={leaving} storyId={storyId!} artworkId={artworkId}
+          {graphicsEnabled && !backgroundFailed && <RecapMotion buffer={recapBuffer} paused={entering} leaving={leaving} storyId={storyId!} artworkId={artworkId}
             onIntroComplete={setReadyBackground} onError={recapFailed} />}
         </div>
         {preview && <label className="cw-preview-control">
@@ -914,7 +921,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
           <div className="cw-picker-art" aria-hidden="true">
             {reducedMotion
               ? <img className="cw-people-poster" src={process.env.NEXT_PUBLIC_WRAPPED_PEOPLE_POSTER || "/rive/wrapped-people-still.png"} alt="" />
-              : <PeopleMotion arriving={entering} onEntranceStart={startPickerEntrance} onEntranceComplete={focusSearchAfterEntrance} />}
+              : graphicsEnabled && <PeopleMotion arriving={entering} onEntranceStart={startPickerEntrance} onEntranceComplete={focusSearchAfterEntrance} />}
           </div>
         </div>
       </>}
