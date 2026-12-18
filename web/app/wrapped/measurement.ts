@@ -6,11 +6,16 @@ const optOut = "cw-no-stats";
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
 const device = () => matchMedia("(pointer: coarse)").matches ? "mobile" : "desktop";
 
-function send(body: object) {
+type Delivery = "ok" | "privacy" | "unavailable";
+async function send(body: object): Promise<Delivery> {
   const data = JSON.stringify(body);
-  if (document.hidden && navigator.sendBeacon?.("/api/measure", new Blob([data], {type:"application/json"}))) return;
-  void fetch("/api/measure", { method: "POST", keepalive: true, credentials: "omit", referrerPolicy: "no-referrer",
-    headers: { "Content-Type": "application/json" }, body: data }).catch(() => {});
+  if (document.hidden && navigator.sendBeacon?.("/api/measure", new Blob([data], {type:"application/json"}))) return "ok";
+  try {
+    const response = await fetch("/api/measure", { method: "POST", keepalive: true, credentials: "omit", referrerPolicy: "no-referrer",
+      headers: { "Content-Type": "application/json" }, body: data });
+    if (response.headers.get("X-Measurement") === "privacy") return "privacy";
+    return response.status === 204 ? "ok" : "unavailable";
+  } catch { return "unavailable"; }
 }
 
 function visit() {
@@ -21,10 +26,10 @@ function visit() {
     if (prev && now - Number(prev[1]) < 1800000) id = prev[0];
     sessionStorage.setItem("cw-visit", id + ":" + now);
   } catch { /* Private browsing may disable storage. */ }
-  send({ kind: "visit", id, device: device() });
+  return send({ kind: "visit", id, device: device() });
 }
 
-function begin(data: WrappedData, deck: string[]) {
+function begin(data: WrappedData, deck: string[], report: (result: Delivery) => void) {
   // A play has its own random key, deliberately independent of the browser visit.
   const meta = { kind: "play", id: newId(), device: device(), deck,
     edition: data.cutoff, subject: data.scope === "group" ? "group" : data.person.id };
@@ -43,7 +48,7 @@ function begin(data: WrappedData, deck: string[]) {
   }
   function flush() {
     accrue();
-    if (dirty) send({ ...meta, views });
+    if (dirty) void send({ ...meta, views }).then(report);
     dirty = false;
     // Replay recent cumulative values so later checkpoints repair lost requests.
     if (views.length > 12) views.splice(0, views.length - 12);
@@ -89,28 +94,36 @@ function begin(data: WrappedData, deck: string[]) {
 
 export function useMeasurement(data: WrappedData | null, stories: {id: string}[], screen: string,
                                waiting: boolean, sheet: boolean, preview: boolean) {
+  const [delivery, setDelivery] = useState<Delivery>("ok");
   const [enabled, enable] = useState<boolean | null>(null);
   const play = useRef<ReturnType<typeof begin> | null>(null);
   useEffect(() => {
-    if (preview || navigator.webdriver || navigator.doNotTrack === "1" ||
-        (navigator as Navigator & {globalPrivacyControl?: boolean}).globalPrivacyControl) return;
+    if (preview || navigator.webdriver) return;
+    if (navigator.doNotTrack === "1" || (navigator as Navigator & {globalPrivacyControl?: boolean}).globalPrivacyControl) {
+      setDelivery("privacy");
+      return;
+    }
     try { enable(localStorage.getItem(optOut) !== "1"); } catch { enable(false); }
   }, [preview]);
   useEffect(() => {
     if (!enabled) return;
-    if (!document.hidden) { visit(); return; }
-    document.addEventListener("visibilitychange", visit, { once: true });
-    return () => document.removeEventListener("visibilitychange", visit);
+    const check = () => void visit().then(result => {
+      setDelivery(result);
+      if (result === "privacy") enable(null);
+    });
+    if (!document.hidden) { check(); return; }
+    document.addEventListener("visibilitychange", check, { once: true });
+    return () => document.removeEventListener("visibilitychange", check);
   }, [enabled]);
   useEffect(() => {
     if (!enabled || !data || !data.cutoff) return;
-    play.current = begin(data, stories.map(s => s.id));
+    play.current = begin(data, stories.map(s => s.id), setDelivery);
     return () => { play.current?.close(); play.current = null; };
   }, [enabled, data, stories]);
   useEffect(() => {
     play.current?.update(screen, waiting, sheet);
   }, [enabled, data, stories, screen, waiting, sheet]);
-  return { enabled, toggle() {
+  return { enabled, delivery, toggle() {
     try { localStorage.setItem(optOut, enabled ? "1" : "0"); } catch { /* session only */ }
     enable(!enabled);
   } };

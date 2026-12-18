@@ -184,7 +184,7 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
     if (!element || slices.length < 2) return;
     let last = -Infinity;
     let distance = 0;
-    let stepped = false;
+    let lastStep: number | undefined;
     function wheel(event: WheelEvent) {
       // A page scroll may have already moved the record under the pointer.
       if (drag.current || !event.cancelable || event.ctrlKey || event.metaKey) return;
@@ -193,14 +193,16 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
       // Trackpads emit a long tail of inertial events after a single flick.
       if (event.timeStamp - last > 160 || (distance * delta < 0 && Math.abs(delta) > 4)) {
         distance = 0;
-        stepped = false;
+        lastStep = undefined;
       }
       last = event.timeStamp;
-      if (stepped) return;
+      // Allow sustained scrolling and successive mouse notches, ignoring inertial tails.
+      if (lastStep !== undefined && (last - lastStep < 110 || (!event.deltaMode && Math.abs(delta) < 5))) return;
       distance += delta;
-      if (Math.abs(distance) >= (event.deltaMode ? 1 : 16)) {
+      if (Math.abs(distance) >= (event.deltaMode ? 1 : lastStep === undefined ? 16 : 60)) {
         step(Math.sign(distance));
-        stepped = true;
+        lastStep = last;
+        distance = 0;
       }
     }
     element.addEventListener("wheel", wheel, { passive: false });
@@ -229,7 +231,7 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
         </linearGradient>
       </defs>
       {slices.map(({ name, path, center, angle, paper }, i) => <g key={name}
-        className="mix-slice" transform={`rotate(${center})`} data-genre={name} data-active={preview === i}
+        className="mix-slice" transform={`rotate(${center})`} data-genre={name}
         data-slice={i}>
         <path d={path} fill={paper} />
         <path d={path} fill={`url(#${id}-print-${i})`} stroke={ink} strokeWidth={Math.min(3, angle * .35)} />
@@ -242,7 +244,7 @@ export function GenreRecord({ slices, index, rotation, select, onHold }: {
         <circle r="282" fill={`url(#${id}-glint)`} />
       </g>
     </svg>
-  ), [id, slices, preview]);
+  ), [id, slices]);
 
   return <div className="mix-turntable"><div className="mix-record" ref={record}
     role="slider" aria-orientation="vertical" tabIndex={0} aria-label="Genre" aria-valuemin={1} aria-valuemax={slices.length}

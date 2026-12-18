@@ -13,7 +13,7 @@ import IconButton from "@mui/material/IconButton";
 import IosShareRounded from "@mui/icons-material/IosShareRounded";
 import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import BlurText from "../../components/BlurText";
-import type { WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
+import type { GenreSong, WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
 import { canSearchWrapped, wrappedSearchMinimumMessage } from "../../lib/wrapped-search.mjs";
 import { createStories, createSoundtrack } from "./stories";
 import { MembershipCard } from "./membership-card";
@@ -126,6 +126,11 @@ function waitForTimeout(duration: number, signal: AbortSignal) {
     }
     signal.addEventListener('abort', finish, { once: true });
   });
+}
+
+function genrePreview(songs?: GenreSong[]) {
+  const song = songs?.find(song => song.deezerId);
+  return song?.deezerId ? { deezerId: song.deezerId, title: song.title } : null;
 }
 
 export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) {
@@ -726,9 +731,13 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
     // Browsing backward must not restart a song from an earlier block.
     soundtrackCursor.current = { plan: soundtrack, index: soundtrackIndex };
   }, [soundtrack, soundtrackIndex]);
-  const currentTrack = soundtrack[soundtrackIndex] ?? null;
-  const nextTrackId = soundtrack.slice(soundtrackIndex + 1)
-    .find(track => track && track.deezerId !== currentTrack?.deezerId)?.deezerId;
+  // The needle controls playback only on the wheel. Keep the story cursor for when we leave.
+  const currentTrack = genreMix ? genrePreview(data?.genres[genreIndex]?.topSongs)
+    : soundtrack[soundtrackIndex] ?? null;
+  const nextGenre = genreMix && data ? (genreIndex + 1) % data.genres.length : 0;
+  const nextTrackId = genreMix || lead?.leadsTo === "genres"
+    ? genrePreview(data?.genres[nextGenre]?.topSongs)?.deezerId
+    : soundtrack.slice(soundtrackIndex + 1).find(track => track && track.deezerId !== currentTrack?.deezerId)?.deezerId;
   const membership = result && 'membership' in result ? result.membership : null;
   const firstShare = result && 'firstShare' in result ? result.firstShare : null;
   const ranking = result && 'ranking' in result ? result.ranking : null;
@@ -816,7 +825,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
       <StoryAudio key={data?.scope === 'group' ? 'group' : data?.person.id ?? pendingPerson?.id ?? (loading ? 'group' : undefined)}
         track={currentTrack} nextTrackId={nextTrackId} ref={storyAudio}
         preparing={loading && !data} preloadId={pendingPerson ? openingPreviewId : undefined}
-        storyId={storyId} suspended={entering || leaving}>
+        storyId={genreMix ? `${storyId}/${genreIndex}` : storyId} suspended={entering || leaving}>
       {data && story ? <>
         <div className="liner-background" data-background={story.id} data-leaving={leaving} aria-hidden="true">
           <div className="liner-poster" style={{ backgroundImage: `url("${storyPoster(artworkId)}")` }} />
@@ -851,7 +860,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
         </div>
         <StoryShareSheet key={`${data.person.id}/${storyId}/${genreMix ? genreIndex : ""}`}
           revision={personalFinale ? currentPose : data} open={shareOpen} onClose={() => setShareOpen(false)}
-          source={storyContent} canPrepare={!waitingForBackground && !leaving && (!personalFinale || Boolean(currentPose && !editing))}
+          source={storyContent} canPrepare={!genreMix && !waitingForBackground && !leaving && (!personalFinale || Boolean(currentPose && !editing))}
           filename={`compusic-${data.scope === 'group' ? 'group-' : ''}${story.id}.png`}
           artwork={result?.id === "crowd" ? <div className="cw-share-crowd"><div className="cg-poster-frame"><img className="cg-poster" src="/figures/crowd.webp" width={2500} height={1855} alt="All 420 Compusic figures standing together" /></div><ProjectImprint /></div> :
             <div className={`cw-share-artwork story-${chapterId}${lead ? " story-lead" : ""}`}>
@@ -876,8 +885,10 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
             <button className="cw-secondary-button" disabled={loading || entering || homeDeparting} onClick={() => void groupWrapped()}>{loading ? 'Unwrapping the group…' : "Compusic’s Wrapped"}</button>
             {error && <p className="cw-error" role="alert">{error}</p>}
           </div>
-          {stats.enabled !== null && <button className="cw-stats-choice" onClick={stats.toggle}>
-            {stats.enabled ? "Recap views & slide timing on · Turn off" : "Analytics off · Turn on"}
+          {stats.delivery === "privacy" ? <span className="cw-stats-choice">Analytics off · Browser privacy settings</span>
+          : stats.enabled !== null && <button className="cw-stats-choice" onClick={stats.toggle}>
+            {!stats.enabled ? "Analytics off · Turn on" : stats.delivery === "unavailable"
+              ? "Analytics unavailable · Turn off" : "Recap views & slide timing on · Turn off"}
           </button>}
         </div>
       </div> : <>

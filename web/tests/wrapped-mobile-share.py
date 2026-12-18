@@ -20,6 +20,10 @@ with sync_playwright() as pw:
     browser = getattr(pw, engine).launch()
     page = browser.new_page(viewport={"width": 390, "height": 680}, is_mobile=True,
                             has_touch=True, reduced_motion="reduce")
+    page.add_init_script("""Object.defineProperties(navigator, {
+      canShare: {value: ({files}) => files[0].type === 'image/png'},
+      share: {value: async ({files}) => { window.sharedFile = files[0].name; }}
+    })""")
     page.route("**/api/wrapped/preview?*", lambda r: r.fulfill(status=404))
     page.route("**/api/wrapped/cover?*", lambda r: r.fulfill(status=404))
     page.route("**/api/wrapped?search=1&*", lambda r: r.fulfill(
@@ -169,13 +173,16 @@ with sync_playwright() as pw:
     assert len(areas) == 5, areas
     image_url = preview.get_attribute("src")
     download = page.get_by_role("link", name="Download PNG")
-    expect(download).to_have_attribute("href", image_url)
-    page.locator(".cw-share-close").click()
+    expect(download).to_have_count(0)
+    share = page.get_by_role("button", name="Share image")
+    share.tap()
+    page.wait_for_function("window.sharedFile === 'compusic-artists.png'")
+    expect(preview).to_have_count(0)
     page.locator(".cw-story-share").click()
     expect(preview).to_have_attribute("src", image_url)
     expect(page.locator(".cw-share-export-stage")).to_have_count(0)
     page.locator(".cw-share-close").click()
-    # The current story can finish in idle time before its sheet is opened.
+    # Do not export a fresh PNG in the background on every turn of the wheel.
     page.evaluate("""() => {
       window.genreExports = [];
       const create = URL.createObjectURL;
@@ -189,13 +196,16 @@ with sync_playwright() as pw:
     expect(page.locator(".mix-sticker > *")).to_have_count(len(data["genres"]))
     page.locator(".mix-record").press("End")
     expect(page.locator(".mix-label .mix-active-icon")).to_be_visible()
-    page.wait_for_function("window.genreExports.length === 1", timeout=15000)
-    genre_url = page.evaluate("window.genreExports[0]")
+    page.wait_for_timeout(3000)
+    assert page.evaluate("window.genreExports.length") == 0
     page.locator(".cw-story-share").click()
-    expect(preview).to_have_attribute("src", genre_url)
+    expect(preview).to_be_visible(timeout=15000)
+    assert preview.get_attribute("src") == page.evaluate("window.genreExports[0]")
+    expect(download).to_have_count(0)
+    expect(share).to_be_enabled()
     expect(page.locator(".cw-share-export-stage")).to_have_count(0)
     page.locator(".cw-share-close").click()
     steps.last.click()
     expect(page.locator(".cw-credits-wrap .cw-project-link")).to_have_attribute("href", project)
     browser.close()
-    print("Passed mobile viewport, preload cancellation, five exported photos, cached and idle exports, genre icons and GitHub links")
+    print("Passed mobile viewport, preload cancellation, five exported photos, native sharing and on-demand wheel exports, genre icons and GitHub links")

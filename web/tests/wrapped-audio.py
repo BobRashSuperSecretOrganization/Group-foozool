@@ -189,9 +189,13 @@ with sync_playwright() as playwright:
     wheel = page.locator('.mix-record')
     expect(wheel).to_be_visible()
     expect(page.locator('.mix-slice')).to_have_count(len(genres))
-    wheel_song = pill.inner_text()
-    assert wheel_song in [track['title'] for track in data['group']['tracks']]
-    expect(pill).to_have_accessible_name(re.compile(r'^(Pause|Retry) preview'))
+    wheel_song = genres[0]['topSongs'][0]['title']
+    expect(pill).to_have_text(wheel_song)
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
+    expect(player).to_have_attribute('src', f"/api/wrapped/preview?id={genres[0]['topSongs'][0]['deezerId']}")
+    # A manual pick must be cleared when the needle moves.
+    page.locator('.mix-tracks button').nth(1).click()
+    expect(pill).to_have_text(genres[0]['topSongs'][1]['title'])
     assert page.locator('.mix-tracks').evaluate('''element =>
         element.dispatchEvent(new WheelEvent('wheel', {deltaY: 210, bubbles: true, cancelable: true}))
     ''')
@@ -217,7 +221,9 @@ with sync_playwright() as playwright:
         }
     }''')
     expect(page.locator('.mix-result h1')).to_have_text(genres[1]['name'])
-    expect(pill).to_have_text(wheel_song)
+    expect(pill).to_have_text(genres[1]['topSongs'][0]['title'])
+    expect(player).to_have_attribute('src', f"/api/wrapped/preview?id={genres[1]['topSongs'][0]['deezerId']}")
+    expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
     assert opening_player.evaluate('audio => audio === document.querySelector("audio")')
     pill.click()
     wheel.press('ArrowUp')
@@ -320,7 +326,7 @@ with sync_playwright() as playwright:
     }, {once: true, capture: true})''')
     with page.expect_request(preview_pattern):
         option.click()
-    page.wait_for_function("() => document.querySelector('.cw-story-progress button')?.checkVisibility()", timeout=10500)
+    page.wait_for_function("() => document.querySelector('.cw-story-progress button')?.checkVisibility()", timeout=11000)
     elapsed = page.evaluate('performance.now() - window.recapStartedAt') / 1000
     expect(stories.first).to_be_visible()
     assert 9.5 <= elapsed < 11, f'The recap revealed after {elapsed:.2f} seconds.'
@@ -347,6 +353,9 @@ with sync_playwright() as playwright:
         expect(stories.nth(step)).to_have_attribute('aria-current', 'step')
         expect(pill).to_have_accessible_name(re.compile(r'^Pause preview'))
         title = pill.inner_text()
+        if page.locator('.mix-record').count():
+            assert title == wheel_song
+            continue
         if title != previous_title:
             assert title not in played, (title, played)
             played.append(title)
@@ -354,7 +363,7 @@ with sync_playwright() as playwright:
         if page.locator('.liner-layout').get_attribute('class').split()[-1].startswith('liner-lead-'):
             lead_title = title
             stories.nth(step + 1).click()
-            expect(pill).to_have_text(lead_title)
+            expect(pill).to_have_text(wheel_song if page.locator('.mix-record').count() else lead_title)
     assert played[-1] == 'Outlaws From The West'
     assert played[:-1] == [data['group']['tracks'][index]['title'] for index in (4, 2, 1, 0)]
     stories.first.click()

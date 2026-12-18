@@ -73,6 +73,7 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision, so
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const requested = useRef(false);
+  const mobile = useMediaQuery("(pointer: coarse), (max-width: 700px)");
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [attempt, setAttempt] = useState(0);
   const [preparation, setPreparation] = useState<Preparation | null>(null);
@@ -180,7 +181,7 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision, so
       closeSheet();
     } catch (reason) {
       if (!(reason instanceof DOMException && reason.name === "AbortError")) {
-        setError("Couldn’t share the image. You can download it below.");
+        setError(mobile ? "Couldn’t share. Press and hold the preview to save it." : "Couldn’t share the image. You can download it below.");
       }
     } finally {
       setSharing(false);
@@ -213,13 +214,14 @@ export function StoryShareSheet({ open, onClose, filename, artwork, revision, so
       </div>
       {error && <p className="cw-share-error" role="status">{error}</p>}
       <div className="cw-share-actions">
-        {canShare ? <Button variant="contained" className="cw-share-primary" disabled={sharing}
+        {canShare || (mobile && !image) ? <Button variant="contained" className="cw-share-primary" disabled={sharing || !image}
           startIcon={<IosShareRounded />} onClick={() => void shareImage()}>Share image</Button>
+          : mobile ? <p role="status">Press and hold the image to save or share it.</p>
           : <Button variant="contained" className="cw-share-primary"
             component="a" onClick={() => window.dispatchEvent(new Event("cw-saved"))} download={filename} href={image?.url} disabled={!image}
             startIcon={<DownloadRounded />}>Download PNG</Button>}
       </div>
-      {canShare && <Button className="cw-share-download" component="a" onClick={() => window.dispatchEvent(new Event("cw-saved"))} download={filename}
+      {!mobile && canShare && <Button className="cw-share-download" component="a" onClick={() => window.dispatchEvent(new Event("cw-saved"))} download={filename}
         href={image.url} disabled={sharing} startIcon={<DownloadRounded />}>Download PNG</Button>}
     </SwipeableDrawer>
   </>;

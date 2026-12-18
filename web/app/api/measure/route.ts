@@ -3,10 +3,11 @@ export async function POST(request: Request) {
   const url = process.env.COMPUSIC_COLLECT_URL;
   const token = process.env.COMPUSIC_WRITE_TOKEN;
   const origin = request.headers.get("origin");
-  if (!url || !token || origin !== new URL(request.url).origin ||
-      request.headers.get("sec-gpc") === "1" || request.headers.get("dnt") === "1") {
-    return new Response(null, { status: 204 });
+  if (request.headers.get("sec-gpc") === "1" || request.headers.get("dnt") === "1") {
+    return new Response(null, { status: 204, headers: { "X-Measurement": "privacy" } });
   }
+  if (origin !== new URL(request.url).origin) return new Response(null, { status: 403 });
+  if (!url || !token) return new Response(null, { status: 503 });
   const size = Number(request.headers.get("content-length"));
   if (size < 1 || size > 8192 || !request.headers.get("content-type")?.startsWith("application/json")) {
     return new Response(null, { status: 400 });
