@@ -13,6 +13,7 @@ test('member search normalizes names, preserves ambiguity and requires selection
   const people = [person('a', 'Kiyarash NF'), person('b', '𝙰𝙼𝙸𝚁'), person('c', 'علی کیارش'), person('d', 'José • Music'), person('e', 'Kiyarash NF', 0), person('f', 'Amir H'), ...Array.from({ length: 25 }, (_, i) => person(`other-${i}`, `Other Member ${i}`))];
   people.push({ ...person('g', 'Parsa'), username: 'Example_Handle' }, person('h', 'Parsa'));
   people.push({ ...person('listener', 'Quiet Listener', 0), membership: { date: '2025-01-01' }, tracks: [] });
+  people.push(person('smile', ': )'), person('moon', '🪐'), person('letter', 'A'), person('other-smile', 'Hello :)'));
   const tiedArtists = [
     { name: 'Zulu', count: 10, rank: 1 },
     { name: 'beta', count: 10, rank: 1 },
@@ -73,11 +74,16 @@ test('member search normalizes names, preserves ambiguity and requires selection
     assert.equal((await findWrapped('unmatched')).status, 'not_found');
     assert.equal((await findWrapped('✨', null, true)).status, 'not_found');
     assert.equal((await findWrapped('x'.repeat(101))).status, 'not_found');
-    for (const query of ['a', '  am  ']) {
-      assert.deepEqual(await findWrapped(query, null, true), {
-        status: 'not_found', message: 'Enter at least 3 characters to search.',
-      });
+    for (const query of ['', '   ', '\u200D', '\uFE0F']) {
+      assert.equal((await findWrapped(query, null, true)).status, 'not_found');
     }
+    for (const [query, id] of [['a', 'letter'], ['  am  ', 'b'], [':', 'smile'], [':)', 'smile'],
+                               [': )', 'smile'], ['🪐', 'moon']]) {
+      const result = await findWrapped(query, null, true);
+      assert.equal(result.status, 'choose', query);
+      assert.equal(result.candidates[0].id, id, query);
+    }
+    assert.equal((await findWrapped(':)', null, true)).total, 2);
     assert.equal((await findWrapped('ami', null, true)).status, 'choose');
     const many = await findWrapped('Other', null, true);
     assert.equal(many.total, 25);

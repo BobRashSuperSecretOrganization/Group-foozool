@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import edition from "./figure-edition.json" with { type: "json" };
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { canSearchWrapped, wrappedSearchMinimumMessage } from "./wrapped-search.mjs";
+import { canSearchWrapped } from "./wrapped-search.mjs";
 
 export type WrappedPerson = { id: string; name: string; portrait?: number; sharedCount?: number; username?: string };
 type ReactionLeader = WrappedPerson & { count: number };
@@ -54,6 +54,10 @@ export type WrappedResponse =
 export const normalize = (value: string) => value.normalize("NFKD").toLowerCase()
   .replace(/[يى]/g, "ی").replace(/ك/g, "ک")
   .replace(/[\p{M}\p{Cf}]/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+// Keep punctuation and emoji searchable, including names like ": )" typed as ":)".
+const compactName = (value: string) => value.normalize("NFKC").toLowerCase()
+  .replace(/[\s\p{Cf}\uFE0E\uFE0F]/gu, "");
 
 // Keep the comparison consistent with the archive builder: compare names
 // case-insensitively, without accents, in Unicode code-point order.
@@ -124,6 +128,7 @@ function prepareArchive(archive: {
   const people = archive.people.map(item => ({
     item: rankWrapped(item),
     name: normalize(item.person.name),
+    compact: compactName(item.person.name),
     username: normalize(item.username ?? ""),
   }));
   return { ...archive, people, byId: new Map(people.map(person => [person.item.person.id, person])) };
@@ -141,18 +146,24 @@ function readArchive() {
 }
 
 export async function findWrapped(query: string, id?: string | null, search = false): Promise<WrappedResponse> {
-  if (!id && !canSearchWrapped(query)) return { status: "not_found", message: wrappedSearchMinimumMessage };
+  if (!id && (!canSearchWrapped(query) || Array.from(query.trim()).length > 100)) {
+    return { status: "not_found", message: "Enter your Telegram display name (up to 100 characters)." };
+  }
   const value = normalize(query);
-  if (!id && (!value || value.length > 100)) return { status: "not_found", message: "Enter your Telegram display name (up to 100 characters)." };
+  const compact = compactName(query);
   const data = await readArchive();
   const tokens = value.split(/\s+/);
   const byHandle = query.trimStart().startsWith("@");
   const byId = id ? data.byId.get(id) : undefined;
   const matches = (id ? (byId ? [byId] : []) : data.people
-    .filter(({ name, username }) => tokens.every(token => name.includes(token) || username.includes(token)))
+    .filter(person => value
+      ? tokens.every(token => person.name.includes(token) || person.username.includes(token))
+      : person.compact.includes(compact))
     .sort((a, b) => {
-      const rank = ({ name, username }: typeof a) => {
+      const rank = ({ name, username, compact: display }: typeof a) => {
+        if (!value) return display === compact ? 0 : display.startsWith(compact) ? 1 : 2;
         if (byHandle && username === value) return 0;
+        if (!byHandle && display === compact) return 0;
         if (name === value || username === value) return 1;
         return name.startsWith(value) || username.startsWith(value) ? 2 : 3;
       };

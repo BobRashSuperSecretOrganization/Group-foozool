@@ -14,7 +14,7 @@ import IosShareRounded from "@mui/icons-material/IosShareRounded";
 import GraphicEqRounded from "@mui/icons-material/GraphicEqRounded";
 import BlurText from "../../components/BlurText";
 import type { GenreSong, WrappedData as Wrapped, WrappedPerson as Person, WrappedResponse } from "../../lib/wrapped";
-import { canSearchWrapped, wrappedSearchMinimumMessage } from "../../lib/wrapped-search.mjs";
+import { canSearchWrapped } from "../../lib/wrapped-search.mjs";
 import { createStories, createSoundtrack } from "./stories";
 import { MembershipCard } from "./membership-card";
 import { FirstShareCard } from "./first-share-card";
@@ -910,7 +910,7 @@ export default function WrappedPlayer({ preview }: { preview?: PreviewDeck[] }) 
                 }} placeholder="Telegram display name" maxLength={100} />{name && <button type="button" className="cw-icon-button" aria-label="Clear search" onClick={clearSearch}><CloseRounded /></button>}</div>
                 <div className="cw-search-results">
                   <div className="cw-picker-results-body">
-                    <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError || (name.trim() && !canSearchWrapped(name) ? wrappedSearchMinimumMessage : '')}</p>
+                    <p id="cw-search-status" className="cw-search-status" role="status">{loading ? 'Unwrapping your history…' : searching ? 'Finding your name…' : searchError}</p>
                     <ul id="cw-members" role="listbox" aria-label="Matching members" aria-busy={searching || loading}>{candidates.map((person, i) => <li key={person.id} id={`cw-member-${i}`} role="option" aria-selected={active === i} onMouseDown={e => e.preventDefault()}><button type="button" className={active === i ? 'is-active' : ''} disabled={loading} onClick={() => void lookup(person)}><span className="cw-avatar" aria-hidden="true"><GraphicEqRounded /></span><span className="cw-member-copy"><strong dir="auto" data-has-username={person.username ? "" : undefined}><bdi>{person.name}</bdi>{person.username && <> <bdi dir="ltr">(@{person.username})</bdi></>}</strong><small>{person.sharedCount ? `${count(person.sharedCount)} music ${person.sharedCount === 1 ? 'share' : 'shares'} all time` : 'No music shares'}</small></span><ArrowForwardRounded /></button></li>)}</ul>
                     {error && <p className="cw-error" role="alert">{error}</p>}
                   </div>

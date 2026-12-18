@@ -65,12 +65,12 @@ with sync_playwright() as pw:
       visualViewport.dispatchEvent(new Event('scroll'));
     }""")
     expect(page.locator("#cw-search-status")).to_be_empty()
-    field.fill("ab")
-    expect(page.locator("#cw-search-status")).to_have_text("Enter at least 3 characters to search.")
+    field.fill(":")
+    expect(page.locator("#cw-members button").first).to_be_visible()
     for selector in ("#telegram-name", "#cw-search-status"):
         box = page.locator(selector).bounding_box()
         assert 140 <= box["y"] and box["y"] + box["height"] <= 450, box
-    field.fill("abc")
+    field.fill(":)")
     member = page.locator("#cw-members button").first
     expect(member).to_be_visible()
     assert member.bounding_box()["y"] < 450
