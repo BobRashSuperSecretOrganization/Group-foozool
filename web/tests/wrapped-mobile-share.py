@@ -60,7 +60,9 @@ with sync_playwright() as pw:
       visualViewport.dispatchEvent(new Event('resize'));
       visualViewport.dispatchEvent(new Event('scroll'));
     }""")
-    expect(page.locator("#cw-search-status")).to_contain_text("public display name")
+    expect(page.locator("#cw-search-status")).to_be_empty()
+    field.fill("ab")
+    expect(page.locator("#cw-search-status")).to_have_text("Enter at least 3 characters to search.")
     for selector in ("#telegram-name", "#cw-search-status"):
         box = page.locator(selector).bounding_box()
         assert 140 <= box["y"] and box["y"] + box["height"] <= 450, box
