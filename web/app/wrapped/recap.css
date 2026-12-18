@@ -187,7 +187,6 @@ html:has(.cw-app[data-safari-bleed]) { overflow: hidden; }
 .liner-body { grid-area: body; min-width: 0; overflow-wrap: anywhere; }
 .cw-deck .liner-body h2 { font-size: clamp(29px, 3.6vw, 68px); font-weight: 700; margin: 0 0 8px; line-height: 1; letter-spacing: -.055em; }
 .cw-deck .liner-body p { margin: 10px 0; font-size: clamp(16px, 1.45vw, 24px); color: var(--subtle); line-height: 1.4; }
-.cw-deck .liner-body .cw-footnote { font: 12px/1.5 var(--font-allo), Arial, sans-serif; color: var(--subtle); margin: 16px 0 0; max-width: 65ch; }
 .cw-deck .liner-feature { text-align: center; row-gap: 12px; }
 .cw-deck .liner-lead { grid-template-areas: 'heading'; grid-template-rows: auto; text-align: center; }
 .liner-lead .liner-heading { width: min(100%, 1050px); margin-inline: auto; }
@@ -302,7 +301,6 @@ html:has(.cw-app[data-safari-bleed]) { overflow: hidden; }
 .cw-ranked-list:not([data-kind="people"]) .cw-ranked-stat {
   color: color-mix(in srgb, var(--genre-paper) 72%, white);
 }
-.cw-ranked-card .cw-footnote { margin-inline: auto; }
 .cw-deck .cw-play-track { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 12px; color: var(--ink); background: transparent; border: 1px solid var(--rule); font: inherit; cursor: pointer; }
 .cw-deck .cw-play-cover { padding: 0; border: 0; }
 .cw-deck .cw-hit .cw-play-track { margin-top: 16px; }
@@ -393,7 +391,6 @@ html:has(.cw-app[data-safari-bleed]) { overflow: hidden; }
 .cw-deck .cw-play-spinner { width: 15px; height: 15px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: cw-play-spin .7s linear infinite; }
 @keyframes cw-play-spin { to { transform: rotate(1turn); } }
 .cw-deck .cw-play-track:hover .cw-play-icon { background: #fff1f7; }
-.cw-deck .cw-footnote a { text-decoration: underline; text-underline-offset: .15em; }
 .cw-deck .rank-art img {
   position: absolute;
   inset: 0;

@@ -23,14 +23,13 @@ export type RankingContent = {
   kind: "artists" | "songs" | "people";
   heading?: string;
   entries: RankedEntry[];
-  note?: string;
   compact?: boolean;
 };
 
 export function RankingCard({ content, animate, staticArtwork = false }: {
   content: RankingContent; animate: boolean; staticArtwork?: boolean;
 }) {
-  const { kind, entries, heading, note, compact } = content;
+  const { kind, entries, heading, compact } = content;
   const [phase, setPhase] = useState(0);
   const title = heading ?? `Your top ${kind}.`;
   const people = kind === "people";
@@ -75,7 +74,6 @@ export function RankingCard({ content, animate, staticArtwork = false }: {
           </li>;
         })}
       </ol>
-      {note && <p className="cw-footnote" style={{ visibility: animate && phase <= entries.length ? "hidden" : undefined }}>{note}</p>}
     </div>
   </>;
 }
