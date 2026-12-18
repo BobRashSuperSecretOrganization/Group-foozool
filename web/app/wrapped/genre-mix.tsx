@@ -8,10 +8,10 @@ import { PlayTrack, useStoryPlayback } from "./story-audio";
 const interval = 7000;
 const format = (count: number) => count.toLocaleString("en");
 
-function GenreSongs({ songs }: { songs: GenreSong[] }) {
-  return <div className="mix-tracks">
+function GenreSongs({ songs, rows }: { songs: GenreSong[]; rows: number }) {
+  return <div className="mix-tracks" data-empty={!songs.length || undefined}>
     <div className="mix-caption"><span>Top songs</span><span>Reactions</span></div>
-    <ol>
+    <ol style={{ "--mix-track-rows": rows } as CSSProperties}>
       {songs.map(({ title, artist, reactions, deezerId }, i) => {
         const cover = <RankArt artist={artist} title={title}
           catalogUrl={coverSource(deezerId)} />;
@@ -37,6 +37,9 @@ export function GenreMix({ data, animate, index, onChange }: {
   const [held, setHeld] = useState(false);
   const playback = useStoryPlayback();
   const active = slices[index];
+  const trackRows = Math.max(0, ...slices.map(slice => slice.topSongs?.length ?? 0));
+  const reactionChars = Math.max(1, ...slices.flatMap(slice =>
+    (slice.topSongs ?? []).map(song => format(song.reactions).length)));
   const firstPreview = active.topSongs?.find(song => song.deezerId);
   const rotating = animate && !held && slices.length > 1 && !playback?.paused
     && playback?.track?.deezerId === firstPreview?.deezerId;
@@ -56,16 +59,16 @@ export function GenreMix({ data, animate, index, onChange }: {
     return () => window.clearTimeout(timer);
   }, [rotating, index]);
 
-  return <div className="genre-mix" style={{ "--mix-accent": active.paper } as CSSProperties}
+  return <div className="genre-mix" style={{ "--mix-accent": active.paper, "--mix-reaction-chars": reactionChars } as CSSProperties}
     aria-live={rotating ? "off" : "polite"}>
     <div className="mix-info">
       <div className="mix-result" key={active.name}>
-        <h1 style={{ fontSize: `min(1em, ${164 / active.name.length}cqi)` }}>{active.name}</h1>
+        <h1 style={{ fontSize: `min(1em, ${164 / active.name.length}cqi)` }}><span title={active.name}>{active.name}</span></h1>
         <span><b>{format(active.count)}</b> of {format(data.classifiedShares)} classified shares</span>
         <span className="mix-sr">{active.percent}%</span>
       </div>
     </div>
     <GenreRecord slices={slices} index={index} rotation={rotation} select={select} onHold={setHeld} />
-    {!!active.topSongs?.length && <GenreSongs key={active.name} songs={active.topSongs} />}
+    {trackRows > 0 && <GenreSongs key={active.name} songs={active.topSongs ?? []} rows={trackRows} />}
   </div>;
 }

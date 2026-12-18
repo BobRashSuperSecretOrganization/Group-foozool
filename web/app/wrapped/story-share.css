@@ -196,12 +196,15 @@
   gap: 20px;
 }
 .cw-share-artwork .mix-result { display: block; margin: 0; font-size: 78px; text-align: center; }
-.cw-share-artwork .mix-result h1 { display: block; min-height: 0; max-width: none; overflow-wrap: anywhere; }
+.cw-share-artwork .mix-result h1 { display: block; height: auto; min-height: 0; max-width: none; overflow-wrap: anywhere; }
 .cw-share-artwork .mix-result > span:first-of-type { margin-top: 6px; font-size: 18px; }
 .cw-share-artwork .mix-turntable { width: 94%; aspect-ratio: 1; height: auto; margin: 20px auto 0; }
 .cw-share-artwork .mix-disc { transform: rotate(90deg); }
 .cw-share-artwork :is(.mix-label, .mix-sticker) { transform: rotate(-90deg); }
 .cw-share-artwork .mix-turntable .mix-needle { transform: rotate(90deg); left: 44.5%; top: -7%; }
+.cw-share-artwork .mix-result h1 > span { white-space: normal; }
+.cw-share-artwork .mix-tracks[data-empty] { display: none; }
+.cw-share-artwork .mix-tracks ol { display: block; }
 .cw-share-artwork .mix-tracks .rank-art { width: var(--art); height: var(--art); }
 .cw-share-artwork .mix-tracks li { padding-block: 6px; gap: 12px; }
 .cw-share-artwork .mix-track-title strong { font-size: 19px; }

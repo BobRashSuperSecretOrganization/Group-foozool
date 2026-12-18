@@ -4,8 +4,19 @@
   text-align: start;
   width: min(100%, 1310px);
 }
+/* The preview pill also changes when the wheel selects another genre. */
+.cw-deck .story-genres:not(.story-lead) .cw-now-playing bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .genre-mix {
   --art: clamp(44px, min(5vw, 7.5dvh), 66px);
+  --track-title-size: clamp(16px, 1.65vw, 25px);
+  --track-artist-size: clamp(13px, 1.12vw, 17px);
+  --track-artist-gap: 3px;
+  --track-padding: clamp(7px, 1.3dvh, 14px);
+  --track-height: calc(max(var(--art), 2.32 * var(--track-title-size) + 1.2 * var(--track-artist-size) + var(--track-artist-gap)) + 2 * var(--track-padding) + 1px);
   display: grid;
   align-self: safe center;
   grid-template-columns: minmax(0, 42fr) minmax(0, 51fr);
@@ -30,11 +41,17 @@
 .mix-result h1 {
   display: flex;
   align-items: center;
-  min-height: min(25cqi, 16dvh);
+  height: min(25cqi, 16dvh);
   margin: 0;
   line-height: 1.08;
   letter-spacing: -.075em;
   font-weight: 800;
+}
+.mix-result h1 > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .mix-result > span:first-of-type {
   display: block;
@@ -42,19 +59,29 @@
   font-size: clamp(15px, 4.2cqi, 22px);
   color: #d7d1d2;
   line-height: 1.3;
+  white-space: nowrap;
 }
 .mix-result b { color: var(--mix-accent); }
 .mix-sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .mix-tracks { grid-area: tracks; align-self: start; min-width: 0; }
 .mix-caption { color: #c8c0c6; margin-bottom: 5px; }
-.mix-tracks ol { list-style: none; padding: 0; margin: 0; }
+.mix-tracks[data-empty] .mix-caption { visibility: hidden; }
+.mix-tracks ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-rows: repeat(var(--mix-track-rows), var(--track-height));
+  overflow: clip;
+}
 .mix-tracks li {
   display: grid;
   align-items: center;
   grid-template-columns: auto var(--art) minmax(0, 1fr) auto;
   gap: clamp(10px, 1.25vw, 20px);
   border-bottom: 1px solid #fff8f026;
-  padding-block: clamp(7px, 1.3dvh, 14px);
+  padding-block: var(--track-padding);
+  min-height: 0;
 }
 .mix-position { color: var(--mix-accent); }
 .mix-tracks .rank-art, .mix-tracks .cw-play-cover {
@@ -73,11 +100,29 @@
 }
 .cw-deck .mix-tracks .cw-play-icon svg { width: 19px; height: 19px; }
 .cw-deck .mix-tracks .cw-play-cover:hover .cw-play-icon { background: var(--mix-accent); color: #18141a; }
-.mix-track-title > * { display: block; overflow-wrap: anywhere; }
-.mix-track-title strong { font-size: clamp(16px, 1.65vw, 25px); letter-spacing: -.035em; line-height: 1.16; }
-.mix-track-title span { margin-top: 3px; color: #cec6cb; font-size: clamp(13px, 1.12vw, 17px); }
-.mix-reactions { gap: 6px; font-size: clamp(16px, 1.4vw, 21px); font-weight: 700; }
-.mix-reactions svg { width: 16px; height: 16px; color: var(--mix-accent); }
+.mix-track-title { min-width: 0; }
+.mix-track-title strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--track-title-size);
+  letter-spacing: -.035em;
+  line-height: 1.16;
+}
+.mix-track-title span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-top: var(--track-artist-gap);
+  color: #cec6cb;
+  font-size: var(--track-artist-size);
+  line-height: 1.2;
+}
+.mix-reactions { gap: 6px; font-size: clamp(16px, 1.4vw, 21px); font-weight: 700; justify-content: end; white-space: nowrap; font-variant-numeric: tabular-nums; width: calc(22px + var(--mix-reaction-chars) * 1ch); }
+.mix-reactions svg { flex: none; width: 16px; height: 16px; color: var(--mix-accent); }
 
 .mix-turntable {
   grid-area: record;
@@ -96,7 +141,8 @@
   touch-action: pinch-zoom;
 }
 .mix-record:focus-visible { outline: 2px solid var(--mix-accent); outline-offset: 2px; }
-.mix-turntable .mix-disc { width: 100%; height: 100%; overflow: visible; }
+/* Keep the rotating square SVG bounds from affecting the story’s scroll height. */
+.mix-turntable .mix-disc { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; }
 .mix-disc svg, .mix-rotor { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .mix-rotor { will-change: transform; pointer-events: none; }
 .mix-center { pointer-events: none; }
@@ -138,25 +184,24 @@
     padding-top: clamp(10px, 3cqh, 35px);
     grid-template-rows: auto minmax(145px, 1fr) auto;
     --art: clamp(44px, 5.8dvh, 56px);
+    --track-padding: clamp(4px, .7dvh, 9px);
+    --track-title-size: clamp(15px, 4vw, 20px);
+    --track-artist-gap: 1px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "info" "record" "tracks";
     row-gap: clamp(10px, 2.4cqh, 28px);
   }
   .mix-result { margin-top: 0; font-size: min(19cqi, 8.6dvh); text-align: center; }
-  .mix-result h1 { justify-content: center; min-height: min(21cqi, 9.5dvh); }
+  .mix-result h1 { justify-content: center; height: min(21cqi, 9.5dvh); }
   .mix-result > span:first-of-type { margin-top: 4px; font-size: clamp(13px, 3.9cqi, 18px); }
   .mix-turntable { height: auto; align-self: stretch; margin-top: 2.5dvh; }
   .mix-turntable .mix-disc { transform: rotate(90deg); }
   .mix-label, .mix-sticker { transform: rotate(-90deg); }
   .mix-turntable .mix-needle { transform: rotate(90deg); left: 44.5%; top: -7%; }
-  .mix-tracks li { padding-block: clamp(4px, .7dvh, 9px); }
   .mix-caption { font-size: 10px; }
-  .mix-track-title strong { font-size: clamp(15px, 4vw, 20px); }
-  .mix-track-title span { margin-top: 1px; }
 }
 @media (max-height: 700px) {
-  .genre-mix { row-gap: 8px; --art: 44px; }
-  .mix-tracks li { padding-block: 3px; }
+  .genre-mix { row-gap: 8px; --art: 44px; --track-padding: 3px; }
   .mix-result { margin-top: 0; }
   .mix-result > span:first-of-type { margin-top: 3px; }
 }
@@ -164,18 +209,15 @@
 @container (height < 510px) and (width < 560px) {
   .mix-turntable { margin-top: 12px; }
   .mix-result { font-size: 41px; }
-  .mix-result h1 { min-height: 44px; }
+  .mix-result h1 { height: 44px; }
 }
 @media (orientation: landscape) and (max-height: 490px) {
-  .cw-deck .story-genres:not(.story-lead) .cw-story-toolbar { min-height: 44px; }
-  .genre-mix { grid-template-columns: minmax(0, 49fr) minmax(0, 44fr); row-gap: 5px; }
+  .cw-deck .story-genres:not(.story-lead) .cw-story-toolbar { min-height: 56px; padding-block: 4px; }
+  .genre-mix { grid-template-columns: minmax(0, 49fr) minmax(0, 44fr); row-gap: 5px; --track-title-size: 14px; --track-artist-size: 12px; --track-artist-gap: 0px; --track-padding: 0px; }
   .mix-result { display: flex; align-items: center; gap: 10px; font-size: 11dvh; }
-  .mix-result h1 { min-height: 13dvh; flex-shrink: 0; max-width: 62%; }
-  .mix-result > span:first-of-type { margin: 0; font-size: 12px; }
-  .mix-tracks li { padding-block: 0; }
-  .mix-track-title strong { font-size: 14px; }
+  .mix-result h1 { height: 13dvh; flex: 0 0 58%; min-width: 0; }
+  .mix-result > span:first-of-type { margin: 0; font-size: 12px; white-space: normal; min-width: 0; }
   .mix-caption, .mix-position { font-size: 10px; }
-  .mix-track-title span { margin-top: 0; font-size: 12px; }
   .mix-tracks .rank-art { width: 38px; height: 38px; }
   .mix-tracks .cw-play-cover { display: grid; place-items: center; }
 }
